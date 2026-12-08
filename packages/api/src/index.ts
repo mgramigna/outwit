@@ -1,2 +1,6 @@
-// Outwit public Survivor HTTP API (Cloudflare Worker). Placeholder entry point; see AGENTS.md for direction.
-export const API_VERSION = "v1";
+// Outwit public Survivor HTTP API (Cloudflare Worker).
+export { OutwitApi } from "./api.ts";
+
+export { ApiLive, ApiLiveNoDeps, RepositoriesLive } from "./app.ts";
+
+export { seedSql } from "./seed.ts";

@@ -7,10 +7,10 @@
   "include": [
     "src/**/*.ts",
     "src/**/*.json",
-    "src/**/*.tsx",
+    "scripts/**/*.ts",
     "test/**/*.ts",
     "test/**/*.json",
     "*.config.ts"
   ],
-  "references": []
+  "references": [{ "path": "../domain" }]
 }
