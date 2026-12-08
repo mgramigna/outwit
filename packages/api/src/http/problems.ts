@@ -1,6 +1,7 @@
-import { Schema, SchemaTransformation } from "effect";
+import { Effect, Schema, SchemaTransformation } from "effect";
 import { ProblemDetails } from "effect/http";
 import { HttpApiSchema } from "effect/http-api";
+import type { PersistenceError } from "../persistence.ts";
 
 const PROBLEM_BASE_URI = "https://outwit.dev/api/docs#";
 
@@ -78,3 +79,12 @@ export const toNotFoundResponse = (detail: string) =>
   ProblemDetails.toResponse(notFoundProblem(detail));
 
 export const toInternalResponse = () => ProblemDetails.toResponse(internalProblem());
+
+// Handlers pipe repository calls through this: the failure is logged, and the client gets a generic 500.
+export const orInternalProblem = <A, R>(
+  effect: Effect.Effect<A, PersistenceError, R>,
+): Effect.Effect<A, InternalProblem, R> =>
+  effect.pipe(
+    Effect.tapError((error) => Effect.logError(`${error.operation} failed`, error.cause)),
+    Effect.mapError(() => new InternalProblem({ detail: INTERNAL_PROBLEM_DETAIL })),
+  );
