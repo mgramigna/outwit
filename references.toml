@@ -9,7 +9,7 @@
 [packages.effect]
 url = "https://github.com/Effect-TS/effect.git"
 path = "packages/effect"
-# Tags: effect@<version>. v4 "unstable" modules (HttpApi, HttpRouter, ...) live under packages/effect/src/unstable/.
+# Tags: effect@<version>. As of 4.2.x, http / http-api / sql are stable top-level modules (effect/http, effect/http-api, effect/sql).
 
 [packages."@effect/vitest"]
 url = "https://github.com/Effect-TS/effect.git"
@@ -30,7 +30,8 @@ url = "https://github.com/alchemy-run/alchemy.git"
 # Prior art
 
 [examples.outwit]
-# The original Outwit (Effect): Survivor API + scraper this repo rewrites. Source of the domain model and routes.
+# The original Outwit (Effect): Survivor API + scraper this repo rewrites from scratch. Prior art ONLY: read it to
+# answer a specific question, never port its domain model, routes, or code. Greenfield; no compatibility owed.
 url = "https://github.com/mgramigna/outwit.git"
 
 [examples.executor]
@@ -38,3 +39,10 @@ url = "https://github.com/mgramigna/outwit.git"
 # tsgo. Pattern reference only — unrelated domain.
 url = "https://github.com/UsefulSoftwareCo/executor.git"
 rev = "45e39ee12500bf3396535b13168a02831ed5c106"
+
+[examples.alchemist]
+# Production Effect 4 + Alchemy + Cloudflare Worker/D1 app by the same author (bun monorepo, vitest 5, Miniflare).
+# The stack pattern this repo follows: Alchemy-managed D1 migrations (docs/adr/0001), Alchemy confined to infra/
+# (docs/adr/0002), raw SQL with Schema-decoded rows (packages/api/src/d1.ts), Miniflare D1 tests. Unrelated domain.
+url = "https://github.com/mgramigna/alchemist.git"
+rev = "b5ed15002e13a4a4e5b24a99bf8c6af03556e51a"
