@@ -1,7 +1,13 @@
 # Outwit
 
-Outwit is a public Survivor (the TV show) HTTP API, written in TypeScript + Effect. This repo is a rewrite of
+Outwit is a Survivor (the TV show) HTTP API, written in TypeScript + Effect. This repo is a **greenfield** rewrite of
 [mgramigna/outwit](https://github.com/mgramigna/outwit) (see `references.toml` → `examples.outwit`).
+
+**Greenfield, not a port.** There are no users and nothing is public, so there is no compatibility to keep: routes,
+response shapes, IDs, domain models, and naming are all open, and breaking changes are free. Design from the decisions
+recorded in this repo (`GLOSSARY.md`, `docs/adr/`, the wayfinder map), never by porting the original. Read the original
+only to answer a specific question (e.g. "what Survivor edge cases did it hit?"); never copy its code, schemas, or route
+layout as a default, and never justify a design with "the original did it this way".
 
 Direction so far:
 
@@ -37,13 +43,14 @@ config, HTTP, and tests.
 
 For third-party API, implementation, or usage questions (Effect, Alchemy, the original Outwit, …), use the
 `reference-repos` skill before searching `node_modules`. Match the source to the importing workspace's dependency
-version and fetch missing references on demand. See `references.toml` for pinned upstreams and example repos.
+version and fetch missing references on demand. See `references.toml` for pinned upstreams and example repos. The
+original Outwit is a prior-art reference only (see "Greenfield, not a port" above).
 
 ## Agent skills
 
 ### Issue tracker
 
-Use GitHub Issues for `mgramigna/outwit`. See `docs/agents/issue-tracker.md` when filing, reading, or updating tickets.
+Use GitHub Issues for `mgramigna/outwit-rewrite` (not the original `mgramigna/outwit`). See `docs/agents/issue-tracker.md` when filing, reading, or updating tickets.
 
 ### Triage labels
 
