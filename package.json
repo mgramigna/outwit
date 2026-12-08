@@ -1,0 +1,62 @@
+{
+  "name": "outwit",
+  "private": true,
+  "workspaces": {
+    "packages": [
+      "packages/*"
+    ],
+    "catalog": {
+      "@effect/platform-bun": "4.2.1",
+      "@effect/tsgo": "0.76.0",
+      "@effect/vitest": "4.2.1",
+      "@types/node": "24.19.2",
+      "effect": "4.2.1",
+      "tsrs": "7.1.0-beta.tsrs9",
+      "typescript": "7.0.2",
+      "vitest": "5.0.5"
+    }
+  },
+  "type": "module",
+  "scripts": {
+    "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run test",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix --deny-warnings",
+    "prepare": "husky && effect-tsgo patch --tsrs --oxlint",
+    "test": "bun --bun vitest run",
+    "test:watch": "bun --bun vitest",
+    "typecheck": "tsrs -b"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@cloudflare/workers-types": "5.20261207.1",
+    "@effect/platform-bun": "catalog:",
+    "@effect/tsgo": "catalog:",
+    "@oxlint/plugins": "1.96.0",
+    "@types/node": "catalog:",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "catalog:",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.2",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "lint-staged": {
+    "*.{json,css,md}": [
+      "oxfmt --no-error-on-unmatched-pattern"
+    ],
+    "*.{js,jsx,ts,tsx}": [
+      "oxfmt --no-error-on-unmatched-pattern",
+      "oxlint --fix --deny-warnings --no-error-on-unmatched-pattern"
+    ]
+  },
+  "engines": {
+    "node": ">=24.11.1"
+  },
+  "packageManager": "bun@1.4.3"
+}

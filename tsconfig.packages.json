@@ -1,0 +1,10 @@
+{
+  "$schema": "http://json.schemastore.org/tsconfig",
+  "extends": "./tsconfig.shared.json",
+  "include": [],
+  "references": [
+    {
+      "path": "packages/api"
+    }
+  ]
+}

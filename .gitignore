@@ -1,0 +1,19 @@
+.cache/
+node_modules/
+
+# build output
+dist/
+*.tsbuildinfo
+**/.tsbuild/
+coverage/
+
+# alchemy / wrangler local state
+.alchemy/
+.wrangler/
+.env
+.env.*
+!.env.example
+
+# misc
+.DS_Store
+*.log
