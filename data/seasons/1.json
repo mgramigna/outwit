@@ -1,0 +1,12 @@
+{
+  "$schema": "../schema/season.schema.json",
+  "id": "szn_01M9BT4N54Y11B9EKFDRC461MT",
+  "number": 1,
+  "title": "Coral Shoals",
+  "location": "Isla Corales, Panama",
+  "filmingStart": "2024-03-04",
+  "filmingEnd": "2024-04-11",
+  "premiereDate": "2024-09-18",
+  "finaleDate": "2024-12-11",
+  "dayCount": 39
+}

@@ -6,11 +6,15 @@
       "packages/*"
     ],
     "catalog": {
+      "@cloudflare/workers-types": "5.20261207.1",
       "@effect/platform-bun": "4.2.1",
+      "@effect/platform-node": "4.2.1",
+      "@effect/sql-d1": "4.2.1",
       "@effect/tsgo": "0.76.0",
       "@effect/vitest": "4.2.1",
       "@types/node": "24.19.2",
       "effect": "4.2.1",
+      "miniflare": "4.20260730.0",
       "tsrs": "7.1.0-beta.tsrs9",
       "typescript": "7.0.2",
       "vitest": "5.0.5"
@@ -18,7 +22,7 @@
   },
   "type": "module",
   "scripts": {
-    "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run test",
+    "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run generate:check && bun run test",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint --deny-warnings",
@@ -26,12 +30,17 @@
     "prepare": "husky && effect-tsgo patch --tsrs --oxlint",
     "test": "bun --bun vitest run",
     "test:watch": "bun --bun vitest",
-    "typecheck": "tsrs -b"
+    "typecheck": "tsrs -b",
+    "generate": "bun packages/api/scripts/generate.ts",
+    "generate:check": "bun packages/api/scripts/generate.ts --check",
+    "mint-id": "bun packages/domain/scripts/mint-id.ts",
+    "dev": "bun alchemy dev"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
-    "@cloudflare/workers-types": "5.20261207.1",
+    "@cloudflare/workers-types": "catalog:",
     "@effect/platform-bun": "catalog:",
+    "@effect/platform-node": "catalog:",
     "@effect/tsgo": "catalog:",
     "@oxlint/plugins": "1.96.0",
     "@types/node": "catalog:",

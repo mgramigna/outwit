@@ -4,5 +4,6 @@
     "rootDir": ".",
     "outDir": ".tsbuild/tools"
   },
-  "include": ["vitest.config.ts"]
+  "include": ["vitest.config.ts", "alchemy.run.ts", "infra/**/*.ts"],
+  "references": [{ "path": "packages/api" }]
 }

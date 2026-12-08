@@ -1,0 +1,12 @@
+{
+  "$schema": "../schema/season.schema.json",
+  "id": "szn_01M9BT4N6HYTPMQXV0PV6DN1W2",
+  "number": 2,
+  "title": "Tempest",
+  "location": "Viti Levu, Fiji",
+  "filmingStart": "2025-03-10",
+  "filmingEnd": "2025-04-15",
+  "premiereDate": "2025-09-17",
+  "finaleDate": "2025-12-10",
+  "dayCount": 37
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "../schema/season.schema.json",
+  "id": "szn_01M9BT4N80K58AGX1BBTRWXCB8",
+  "number": 3,
+  "title": null,
+  "location": "Mamanuca Islands, Fiji",
+  "filmingStart": "2026-03-09",
+  "filmingEnd": "2026-04-03",
+  "premiereDate": "2026-09-16",
+  "finaleDate": null,
+  "dayCount": null
+}
