@@ -29,3 +29,33 @@ _Avoid_: Rank, finish, place
 **Billed**:
 Describes a fact as the show presented it for one Appearance (billed name, age, hometown, occupation), which can differ between a Returnee's Appearances.
 _Avoid_: Listed, official, current
+
+### Time and tribes
+
+**Episode**:
+One entry in a Season's numbered episode list, as the Survivor wiki numbers it. Recap specials and reunion-only broadcasts are not Episodes.
+_Avoid_: Show, broadcast, installment
+
+**Day**:
+The game's own clock within a Season, counted from Day 1 when the cast is marooned.
+_Avoid_: Game day, date
+
+**Tribe**:
+A named group of castaways living and competing together within one Season, identified by its name in that Season. A Tribe keeps its identity when a swap reshuffles its members.
+_Avoid_: Team, group, camp
+
+**Phase**:
+A stretch of a Season during which the tribe structure is stable: the original tribes, each swap, and the merge.
+_Avoid_: Stage, era, round
+
+**Swap**:
+A Phase that begins by reshuffling, adding or dissolving Tribes before the Merge.
+_Avoid_: Switch, shuffle, expansion
+
+**Merge**:
+The Phase in which the remaining castaways form a single Tribe and compete as individuals.
+_Avoid_: Merger, individual phase
+
+**Tribe Membership**:
+An Appearance belonging to one Tribe during one Phase.
+_Avoid_: Tribe assignment, affiliation, roster spot
