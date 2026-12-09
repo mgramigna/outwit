@@ -1,0 +1,390 @@
+import { afterAll, describe, expect, it } from "@effect/vitest";
+import { Effect, Schema } from "effect";
+import { ProblemDetails } from "effect/http";
+import { EpisodeDetail, EpisodeList } from "../src/episodes/api.ts";
+import { listCursor } from "../src/http/pagination.ts";
+import { Problem } from "../src/http/problems.ts";
+import { get, json, serveD1, startDatabases } from "./support/app.ts";
+
+const { mf, seeded } = await startDatabases();
+const web = serveD1(seeded);
+
+afterAll(async () => {
+  await web.dispose();
+  await mf.dispose();
+});
+
+const SEASON_1_ID = "szn_01M9BT4N54Y11B9EKFDRC461MT";
+const SEASON_2_ID = "szn_01M9BT4N6HYTPMQXV0PV6DN1W2";
+const SEASON_3_ID = "szn_01M9BT4N80K58AGX1BBTRWXCB8";
+
+const SEASON_1_SUMMARY = {
+  id: SEASON_1_ID,
+  number: 1,
+  title: "Coral Shoals",
+} as const;
+
+const SEASON_2_SUMMARY = {
+  id: SEASON_2_ID,
+  number: 2,
+  title: "Tempest",
+} as const;
+
+const SEASON_3_SUMMARY = {
+  id: SEASON_3_ID,
+  number: 3,
+  title: null,
+} as const;
+
+const S1_EP1_DETAIL = {
+  id: "epi_01M9C1Z6FRXR1KCKDAQDS0JFWB",
+  season: SEASON_1_SUMMARY,
+  number: 1,
+  title: "Marooned on the Reef",
+  airDate: "2024-09-18",
+  firstDay: 1,
+  lastDay: 4,
+  tribalCouncils: [{ id: "tc_01M9C1ZA44F0WP2T0ZAC8XXNN7", number: 1 }],
+  exits: [
+    {
+      id: "ext_01M9C1ZE8SP06QTX91QVKW0CFK",
+      appearance: {
+        id: "apr_01M9C1Z59NGKJWB128VD7KYS09",
+        castawayId: "cst_01M9C1Z4A6RQTQP6NF5TMP34R7",
+        billedName: "Gavin Mercer",
+      },
+      kind: "voted_out",
+      order: 1,
+      day: 4,
+      episode: {
+        id: "epi_01M9C1Z6FRXR1KCKDAQDS0JFWB",
+        number: 1,
+        title: "Marooned on the Reef",
+      },
+      tribalCouncil: { id: "tc_01M9C1ZA44F0WP2T0ZAC8XXNN7", number: 1 },
+    },
+  ],
+} as const;
+
+const S1_EP2_MEDEVAC_DETAIL = {
+  id: "epi_01M9C1Z6BDJVAZN2DRZ3GP8BEB",
+  season: SEASON_1_SUMMARY,
+  number: 2,
+  title: "Salt and Fever",
+  airDate: "2024-10-02",
+  firstDay: 5,
+  lastDay: 9,
+  tribalCouncils: [],
+  exits: [
+    {
+      id: "ext_01M9C1ZE9930441R5716TA15E1",
+      appearance: {
+        id: "apr_01M9C1Z5GT89RV22AAWYKVEX3S",
+        castawayId: "cst_01M9C1Z4CKAVVA1B0SESCRNZ06",
+        billedName: "Brielle Foster",
+      },
+      kind: "medevac",
+      order: 2,
+      day: 8,
+      episode: {
+        id: "epi_01M9C1Z6BDJVAZN2DRZ3GP8BEB",
+        number: 2,
+        title: "Salt and Fever",
+      },
+      tribalCouncil: null,
+    },
+  ],
+} as const;
+
+const S2_EP4_DOUBLE_BOOT_DETAIL = {
+  id: "epi_01M9C1Z6RYVYPP0MBDPZVHM7HT",
+  season: SEASON_2_SUMMARY,
+  number: 4,
+  title: "Mutiny in the Squall",
+  airDate: "2025-10-29",
+  firstDay: 11,
+  lastDay: 14,
+  tribalCouncils: [
+    { id: "tc_01M9C1ZAHFY0DF24MPQNP66AV7", number: 4 },
+    { id: "tc_01M9C1ZAEWSC7J0P8PEWE1C9B4", number: 5 },
+  ],
+  exits: [
+    {
+      id: "ext_01M9C1ZEPVH3TDCK3KQ1FZVTX7",
+      appearance: {
+        id: "apr_01M9C1Z5WFTSETV4VMHNCGAG4A",
+        castawayId: "cst_01M9C1Z4Q8Y95W574RXEBMYBBR",
+        billedName: "Simone Baptiste",
+      },
+      kind: "voted_out",
+      order: 4,
+      day: 14,
+      episode: {
+        id: "epi_01M9C1Z6RYVYPP0MBDPZVHM7HT",
+        number: 4,
+        title: "Mutiny in the Squall",
+      },
+      tribalCouncil: { id: "tc_01M9C1ZAHFY0DF24MPQNP66AV7", number: 4 },
+    },
+    {
+      id: "ext_01M9C1ZEVKTBKNYKB3984NB17T",
+      appearance: {
+        id: "apr_01M9C1Z5RXVX1RP31FZNXJBZ2M",
+        castawayId: "cst_01M9C1Z4JP6QR6GN4EP2Y0SVE0",
+        billedName: "Jalen Carter",
+      },
+      kind: "voted_out",
+      order: 5,
+      day: 14,
+      episode: {
+        id: "epi_01M9C1Z6RYVYPP0MBDPZVHM7HT",
+        number: 4,
+        title: "Mutiny in the Squall",
+      },
+      tribalCouncil: { id: "tc_01M9C1ZAEWSC7J0P8PEWE1C9B4", number: 5 },
+    },
+  ],
+} as const;
+
+const S3_EP5_AIRING_DETAIL = {
+  id: "epi_01M9C1Z74X0N11WZZTM9NRBMM6",
+  season: SEASON_3_SUMMARY,
+  number: 5,
+  title: null,
+  airDate: null,
+  firstDay: null,
+  lastDay: null,
+  tribalCouncils: [],
+  exits: [],
+} as const;
+
+const notFound = (detail: string) => ({
+  type: "https://outwit.dev/api/docs#problem-not-found",
+  title: "Not Found",
+  status: 404,
+  detail,
+});
+
+const decodeEpisodeList = Schema.decodeUnknownEffect(EpisodeList);
+const decodeEpisodeDetail = Schema.decodeUnknownEffect(EpisodeDetail);
+const decodeProblem = Schema.decodeUnknownEffect(Problem);
+
+const expectInvalidRequest = (response: Response, expectedParamNames: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    expect(response.status).toBe(400);
+    expect(response.headers.get("content-type")).toBe(ProblemDetails.contentType);
+
+    const body = yield* decodeProblem(yield* json(response));
+
+    expect(body.type).toBe("https://outwit.dev/api/docs#problem-invalid-request");
+    expect(body.title).toBe("Bad Request");
+    expect(body.status).toBe(400);
+    expect(body.detail.length).toBeGreaterThan(0);
+    expect(body.invalidParams?.map((param) => param.name)).toEqual(expectedParamNames);
+    expect(body.invalidParams?.every((param) => param.reason.length > 0)).toBe(true);
+  });
+
+const walkSeasonEpisodes = (seasonId: string, limit: number) =>
+  Effect.gen(function* () {
+    const pages: Array<EpisodeList> = [];
+    let cursor: string | null = null;
+
+    do {
+      const query: string = cursor === null ? `limit=${limit}` : `limit=${limit}&cursor=${cursor}`;
+      const response = yield* get(web, `/api/v1/seasons/${seasonId}/episodes?${query}`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+
+      const page: EpisodeList = yield* decodeEpisodeList(yield* json(response));
+
+      pages.push(page);
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+
+    return pages;
+  });
+
+describe("GET /api/v1/seasons/{id}/episodes", () => {
+  it.effect(
+    "lists a Season's Episodes in number order using the same representation as GET /episodes/{id}",
+    () =>
+      Effect.gen(function* () {
+        const listResponse = yield* get(web, `/api/v1/seasons/${SEASON_1_ID}/episodes`);
+
+        expect(listResponse.status).toBe(200);
+        expect(listResponse.headers.get("content-type")).toBe("application/json");
+
+        const listBody = yield* decodeEpisodeList(yield* json(listResponse));
+
+        expect(listBody.nextCursor).toBeNull();
+        expect(listBody.data.map((episode) => episode.number)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+        expect(listBody.data[0]).toEqual(S1_EP1_DETAIL);
+        expect(listBody.data[1]).toEqual(S1_EP2_MEDEVAC_DETAIL);
+
+        const detailResponse = yield* get(web, `/api/v1/episodes/${S1_EP1_DETAIL.id}`);
+        const detailBody = yield* decodeEpisodeDetail(yield* json(detailResponse));
+
+        expect(listBody.data[0]).toEqual(detailBody);
+      }),
+  );
+
+  it.effect("paginates through all Episodes with a small limit without overlap", () =>
+    Effect.gen(function* () {
+      const fullResponse = yield* get(web, `/api/v1/seasons/${SEASON_1_ID}/episodes`);
+      const fullList = yield* decodeEpisodeList(yield* json(fullResponse));
+
+      const pages = yield* walkSeasonEpisodes(SEASON_1_ID, 2);
+
+      expect(pages.map((page) => page.data.length)).toEqual([2, 2, 2, 1]);
+      expect(pages[0]?.nextCursor).not.toBeNull();
+      expect(pages[1]?.nextCursor).not.toBeNull();
+      expect(pages[2]?.nextCursor).not.toBeNull();
+      expect(pages[3]?.nextCursor).toBeNull();
+
+      const combined = pages.flatMap((page) => page.data);
+      const uniqueIds = new Set(combined.map((episode) => episode.id));
+
+      expect(uniqueIds.size).toBe(combined.length);
+      expect(combined).toEqual(fullList.data);
+    }),
+  );
+
+  it.effect(
+    "returns airing Season 3 Episodes with null airDate, firstDay, lastDay, and title",
+    () =>
+      Effect.gen(function* () {
+        const response = yield* get(web, `/api/v1/seasons/${SEASON_3_ID}/episodes`);
+
+        expect(response.status).toBe(200);
+
+        const listBody = yield* decodeEpisodeList(yield* json(response));
+
+        expect(listBody.data.map((episode) => episode.number)).toEqual([1, 2, 3, 4, 5, 6]);
+
+        // Ep 3: known airDate, unknown firstDay/lastDay, has TC #3 and Exit #3 (both day null).
+        const ep3 = listBody.data[2];
+
+        expect(ep3?.airDate).toBe("2026-09-30");
+        expect(ep3?.firstDay).toBeNull();
+        expect(ep3?.lastDay).toBeNull();
+        expect(ep3?.tribalCouncils).toEqual([{ id: "tc_01M9C1ZAS62PZ8QN1E2PS4HQNK", number: 3 }]);
+        expect(ep3?.exits[0]?.day).toBeNull();
+
+        // Ep 4: known title, unknown airDate/firstDay/lastDay.
+        const ep4 = listBody.data[3];
+
+        expect(ep4?.title).toBe("Squall Line");
+        expect(ep4?.airDate).toBeNull();
+        expect(ep4?.firstDay).toBeNull();
+        expect(ep4?.lastDay).toBeNull();
+
+        // Ep 5 & Ep 6: title, airDate, firstDay, lastDay all null.
+        expect(listBody.data[4]).toEqual(S3_EP5_AIRING_DETAIL);
+        expect(listBody.data[5]?.title).toBeNull();
+        expect(listBody.data[5]?.airDate).toBeNull();
+        expect(listBody.data[5]?.firstDay).toBeNull();
+        expect(listBody.data[5]?.lastDay).toBeNull();
+      }),
+  );
+
+  it.effect.each(["0", "-1", "101", "abc", ""])(
+    "returns a 400 invalid-request problem for limit=%s",
+    (limit) =>
+      Effect.gen(function* () {
+        const response = yield* get(web, `/api/v1/seasons/${SEASON_1_ID}/episodes?limit=${limit}`);
+
+        yield* expectInvalidRequest(response, ["limit"]);
+      }),
+  );
+
+  it.effect.each([
+    ["a garbage cursor", "not-a-valid-cursor!!!"],
+    ["an empty cursor", ""],
+    [
+      "a cursor with another list's tag",
+      listCursor("seasons", [Schema.Int]).encode([1, SEASON_1_ID]),
+    ],
+  ] as const)("returns a 400 invalid-request problem for %s", ([, cursor]) =>
+    Effect.gen(function* () {
+      const response = yield* get(
+        web,
+        `/api/v1/seasons/${SEASON_1_ID}/episodes?cursor=${encodeURIComponent(cursor)}`,
+      );
+
+      yield* expectInvalidRequest(response, ["cursor"]);
+    }),
+  );
+
+  it.effect.each([
+    ["an unknown Season ID", "szn_01M9BT4N54Y11B9EKFDRC461ZZ"],
+    ["a malformed Season ID", "not-a-valid-id"],
+    ["a wrong-prefix Season ID", "epi_01M9C1Z6FRXR1KCKDAQDS0JFWB"],
+  ])("returns a 404 not-found problem for %s", ([, id]) =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/seasons/${id}/episodes`);
+
+      expect(response.status).toBe(404);
+      expect(response.headers.get("content-type")).toBe(ProblemDetails.contentType);
+      expect(yield* json(response)).toEqual(notFound(`No Season with ID "${id}".`));
+    }),
+  );
+});
+
+describe("GET /api/v1/episodes/{id}", () => {
+  it.effect("returns Episode detail embedding its Season, Tribal Councils, and Exits", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/episodes/${S1_EP1_DETAIL.id}`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      expect(yield* json(response)).toEqual(S1_EP1_DETAIL);
+    }),
+  );
+
+  it.effect("double-boot Episode (S2 Ep 4) embeds two Tribal Councils and two Exits in order", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/episodes/${S2_EP4_DOUBLE_BOOT_DETAIL.id}`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      expect(yield* json(response)).toEqual(S2_EP4_DOUBLE_BOOT_DETAIL);
+    }),
+  );
+
+  it.effect(
+    "medevac Episode (S1 Ep 2) embeds its medevac Exit with tribalCouncil null and no Tribal Councils",
+    () =>
+      Effect.gen(function* () {
+        const response = yield* get(web, `/api/v1/episodes/${S1_EP2_MEDEVAC_DETAIL.id}`);
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get("content-type")).toBe("application/json");
+        expect(yield* json(response)).toEqual(S1_EP2_MEDEVAC_DETAIL);
+      }),
+  );
+
+  it.effect("airing Season 3 Episode returns null airDate, firstDay, lastDay, and title", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/episodes/${S3_EP5_AIRING_DETAIL.id}`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      expect(yield* json(response)).toEqual(S3_EP5_AIRING_DETAIL);
+    }),
+  );
+
+  it.effect.each([
+    ["an unknown ID", "epi_01M9C1Z6FRXR1KCKDAQDS0JFZZ"],
+    ["a malformed ID", "not-a-valid-id"],
+    ["a wrong-prefix ID", SEASON_1_ID],
+  ])("returns a 404 not-found problem for %s", ([, id]) =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/episodes/${id}`);
+
+      expect(response.status).toBe(404);
+      expect(response.headers.get("content-type")).toBe(ProblemDetails.contentType);
+      expect(yield* json(response)).toEqual(notFound(`No Episode with ID "${id}".`));
+    }),
+  );
+});
