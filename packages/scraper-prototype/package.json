@@ -1,0 +1,14 @@
+{
+  "name": "@outwit/scraper-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "bun src/fetch.ts",
+    "run": "bun src/run.ts"
+  },
+  "dependencies": {
+    "@outwit/domain": "workspace:*",
+    "effect": "catalog:",
+    "linkedom": "0.18.12"
+  }
+}
