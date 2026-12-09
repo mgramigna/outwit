@@ -65,7 +65,7 @@ const MembershipRow = Schema.Struct({
   startDay: Schema.NullOr(PositiveInt),
 });
 
-type MembershipRow = Schema.Schema.Type<typeof MembershipRow>;
+interface MembershipRow extends Schema.Schema.Type<typeof MembershipRow> {}
 
 const toPhaseTribeMembership = (row: MembershipRow): PhaseTribeMembership =>
   PhaseTribeMembership.make({

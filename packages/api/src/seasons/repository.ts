@@ -52,7 +52,7 @@ const SeasonRow = Season.pipe(
   }),
 );
 
-type SeasonRow = Schema.Schema.Type<typeof SeasonRow>;
+interface SeasonRow extends Schema.Schema.Type<typeof SeasonRow> {}
 
 const toSeasonDetail = (row: SeasonRow): SeasonDetail =>
   SeasonDetail.make({

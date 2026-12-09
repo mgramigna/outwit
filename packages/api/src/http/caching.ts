@@ -75,6 +75,9 @@ export const CachingMiddleware = HttpRouter.middleware(
         const conditional = request.method === "GET" || request.method === "HEAD";
         const ifNoneMatch = conditional ? request.headers["if-none-match"] : undefined;
 
+        // Answered before the handler runs, so before any D1 query. A matching tag skips query
+        // validation and ID lookup too, but only a hand-made request hits that: caches send a tag only
+        // for URLs that returned 200, and a URL's status can't change without a deploy changing the tag.
         if (matchesIfNoneMatch(ifNoneMatch, version) && methodsFor(request.url).includes("GET")) {
           return notModified();
         }

@@ -57,7 +57,7 @@ const CastawayAppearanceRow = Schema.Struct({
   seasonTitle: Schema.NullOr(Schema.String),
 });
 
-type CastawayAppearanceRow = Schema.Schema.Type<typeof CastawayAppearanceRow>;
+interface CastawayAppearanceRow extends Schema.Schema.Type<typeof CastawayAppearanceRow> {}
 
 const escapeLikePattern = (value: string): string =>
   value.replace(/[\\%_]/g, (character) => `\\${character}`);

@@ -57,8 +57,8 @@ export const AppearanceDetail = Schema.Struct({
   hometown: Appearance.fields.hometown,
   occupation: Appearance.fields.occupation,
   placement: Schema.NullOr(PositiveInt),
-  // Position in the order castaways left the game: 1 is the first out, the Winner last. `null` while
-  // the Appearance is still in the game, like `placement`.
+  // Boot Order (GLOSSARY.md): 1 is the first out, the Winner last. `null` while the Appearance is
+  // still in the game, like `placement`.
   bootOrder: Schema.NullOr(PositiveInt),
   isFinalist: Schema.Boolean,
   isWinner: Schema.Boolean,

@@ -10,7 +10,7 @@ import { Effect, Option, Schema } from "effect";
 import type { PersistenceError } from "../persistence.ts";
 import { type InternalProblem, NotFoundProblem, orInternalProblem } from "./problems.ts";
 
-// Path IDs arrive as plain strings so a malformed or wrong-prefix ID is a 404, not a 400 (ADR 0001).
+// Path IDs arrive as plain strings so a malformed or wrong-prefix ID is a 404, not a 400 (#16).
 // Handlers decode them here, before any query, so repositories only ever see branded IDs.
 export interface PathId<A> {
   readonly notFound: (raw: string) => NotFoundProblem;

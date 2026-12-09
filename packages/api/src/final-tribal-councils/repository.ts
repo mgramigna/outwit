@@ -56,7 +56,7 @@ const JuryVoteRow = Schema.Struct({
   finalistBilledName: Schema.String,
 });
 
-type JuryVoteRow = Schema.Schema.Type<typeof JuryVoteRow>;
+interface JuryVoteRow extends Schema.Schema.Type<typeof JuryVoteRow> {}
 
 const toJuryVoteDetail = (row: JuryVoteRow): JuryVoteDetail =>
   JuryVoteDetail.make({

@@ -41,7 +41,7 @@ const TribeByIdRow = Tribe.pipe(
   }),
 );
 
-type TribeByIdRow = Schema.Schema.Type<typeof TribeByIdRow>;
+interface TribeByIdRow extends Schema.Schema.Type<typeof TribeByIdRow> {}
 
 const toTribeDetailFromRow = (row: TribeByIdRow): TribeDetail =>
   TribeDetail.make({

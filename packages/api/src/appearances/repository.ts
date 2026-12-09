@@ -149,7 +149,7 @@ const AppearanceRow = Schema.Struct({
   isReturnee: SqliteBoolean,
 });
 
-type AppearanceRow = Schema.Schema.Type<typeof AppearanceRow>;
+interface AppearanceRow extends Schema.Schema.Type<typeof AppearanceRow> {}
 
 const ExitRow = Schema.Struct({
   id: ExitId,
@@ -164,7 +164,7 @@ const ExitRow = Schema.Struct({
   tribalCouncilNumber: Schema.NullOr(PositiveInt),
 });
 
-type ExitRow = Schema.Schema.Type<typeof ExitRow>;
+interface ExitRow extends Schema.Schema.Type<typeof ExitRow> {}
 
 const TribeMembershipRow = Schema.Struct({
   id: TribeMembershipId,
@@ -180,7 +180,7 @@ const TribeMembershipRow = Schema.Struct({
   startDay: Schema.NullOr(PositiveInt),
 });
 
-type TribeMembershipRow = Schema.Schema.Type<typeof TribeMembershipRow>;
+interface TribeMembershipRow extends Schema.Schema.Type<typeof TribeMembershipRow> {}
 
 const toAppearanceExit = (row: ExitRow): AppearanceExit =>
   AppearanceExit.make({
