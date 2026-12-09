@@ -38,6 +38,9 @@ type assertions need a `SAFETY:` comment. `bun install` runs `effect-tsgo patch 
 and `oxlint-tsgolint` must stay on versions the pinned `@effect/tsgo` supports (see its README's supported-versions
 table; tsgo rejects unsupported versions). `typescript` stays installed only because `@effect/tsgo` requires it.
 
+Comments carry what the code can't say: why a choice was made, a non-obvious constraint or gotcha, or what a value
+means (what `null` signals, which index backs a query's order). Code that reads clearly on its own gets no comment.
+
 ## Effect
 
 Use the `effect` skill (`.agents/skills/effect/SKILL.md`) when writing Effect code: services, layers, schemas,
