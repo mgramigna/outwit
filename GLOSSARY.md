@@ -27,17 +27,17 @@ An Appearance's finishing position in its Season, from 1 (the winner) to the siz
 _Avoid_: Rank, finish, place
 
 **Boot Order**:
-An Appearance's position in the order its Season's cast left the game, from 1 (the first to leave) to the size of the cast (the Winner). Unlike Placement it never ties, and it is unknown while the Appearance is still in the game.
+An Appearance's position in the order its Season's cast left the game, by each Appearance's last Exit from the game (a later loss on Redemption Island or the Edge of Extinction doesn't count), from 1 (the first to leave) to the size of the cast (the Winner). Unlike Placement it never ties, and it is unknown while the Appearance is still in the game.
 _Avoid_: Elimination order, exit order
 
 **Billed**:
-Describes a fact as the show presented it for one Appearance (billed name, age, hometown, occupation), which can differ between a Returnee's Appearances.
+Describes a fact as the show presented it for one Appearance (billed name, age, hometown, occupation), which can differ between a Returnee's Appearances. The billed name is the short name the Season knew them by (e.g. "Rob C."), not the Castaway's full name.
 _Avoid_: Listed, official, current
 
 ### Time and tribes
 
 **Episode**:
-One entry in a Season's numbered episode list, as the Survivor wiki numbers it. Recap specials and reunion-only broadcasts are not Episodes.
+One entry in a Season's numbered episode list, as the Survivor wiki numbers it. A mid-season **Recap Episode** is an Episode too: it keeps its place in the numbering but plays no Days, and no game event happens in it. Reunion-only broadcasts are not Episodes.
 _Avoid_: Show, broadcast, installment
 
 **Day**:
@@ -57,21 +57,21 @@ A Phase that begins by reshuffling, adding or dissolving Tribes before the Merge
 _Avoid_: Switch, shuffle, expansion
 
 **Merge**:
-The Phase in which the remaining castaways form a single Tribe and compete as individuals.
+The Phase in which the remaining castaways form a single Tribe and compete as individuals. It begins when the buffs drop, so an Earn the Merge stretch ("mergatory") and the losing group's council are already part of it.
 _Avoid_: Merger, individual phase
 
 **Tribe Membership**:
-An Appearance belonging to one Tribe during one Phase.
+An Appearance belonging to one Tribe during one Phase. It can start after its Phase does, for a move within the Phase or a late join (e.g. after sitting out the tribe division on Exile). An Appearance that leaves the game before any Tribe is formed (Season 10's unpicked castaways) has none.
 _Avoid_: Tribe assignment, affiliation, roster spot
 
 ### Tribal Council and leaving the game
 
 **Tribal Council**:
-A convened meeting, within one Episode, at which one or more Tribes vote someone out of the game. A council that was called off is not a Tribal Council.
+A convened meeting, within one Episode, at which members of one or more Tribes vote someone out of the game. It need not seat a whole Tribe: a split council seats part of one. A council that was called off is not a Tribal Council.
 _Avoid_: Council, tribal, vote-off
 
 **Vote**:
-One ballot cast at a Tribal Council by one voter against one target, in one round. A tie can lead to a **Revote**, a later round of Votes, and an idol can **nullify** a Vote so that it doesn't count.
+One ballot cast at a Tribal Council by one voter against one target (or one pair, in a **Double Duo**), in one round. A tie can lead to a **Revote**, a later round of Votes, and an idol can **nullify** a Vote so that it doesn't count.
 _Avoid_: Ballot, tally
 
 **Rock Draw**:
@@ -79,8 +79,12 @@ The resolution of a deadlocked Revote: the castaways who could still be voted ou
 _Avoid_: Purple rock, tiebreaker
 
 **Exit**:
-An Appearance's departure from the game, at most one per Appearance, classified by how it happened (voted out, Rock Draw, lost fire-making, medevac, quit, removed). Exits are ordered across the Season; Finalists have no Exit.
+An Appearance's departure from the game, or from Redemption Island or the Edge of Extinction after an earlier Exit, classified by how it happened from a closed set of kinds (voted out, Rock Draw, lost fire-making, broken tie on past votes, lost tiebreaker challenge, lost coin flip, out by default, unpicked, lost a duel, lost a return challenge, switched places, medevac, quit, removed); a departure none of them names is an unmodelled mechanic, never an "other". Exits are ordered across the Season. An Appearance can have several Exits when it Returns or goes on to lose a duel or a return challenge; its last one, with no Return after it, is its **final Exit**.
 _Avoid_: Elimination, boot, ouster
+
+**Return**:
+An Appearance re-entering the game after an Exit, from Redemption Island, the Edge of Extinction or the Outcasts, or by taking another castaway's place, classified by how it happened from a closed set of kinds (won a duel, won a return challenge, voted back in, switched places). An Appearance is in the game from the start of its Season, or from a Return, until its next Exit.
+_Avoid_: Re-entry, comeback, redemption
 
 ### The end of the game
 
@@ -89,7 +93,7 @@ The single closing council of a Season, at which Jurors vote for which Finalist 
 _Avoid_: FTC, finale, final vote
 
 **Finalist**:
-An Appearance still in the game at the Final Tribal Council, i.e. one with no Exit.
+An Appearance still in the game at the Final Tribal Council, i.e. one with no Exit, or none after its last Return.
 _Avoid_: Final three, runner-up (for all finalists)
 
 **Jury Vote**:

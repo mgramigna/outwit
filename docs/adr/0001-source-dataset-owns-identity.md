@@ -9,4 +9,4 @@ Every entity (Season, Castaway, Appearance, and those that follow) has an opaque
 
 ## Consequences
 
-Matching a re-scraped record to an existing entity is the scraper's job. It will key on a stable source reference (the Survivor wiki's numeric page ID, which also resolves nickname redirects) and mint an ID only for an entity it hasn't seen before. Natural keys such as season number remain ordinary facts; whether URLs also accept them is an API design question.
+Matching a re-scraped record to an existing entity is the scraper's job. It will key on a stable source reference (the Survivor wiki's numeric page ID, which a nickname redirect resolves to) and mint an ID only for an entity it hasn't seen before. ADR 0007 sets out how this matching works for every entity. Natural keys such as season number remain ordinary facts; whether URLs also accept them is an API design question.
