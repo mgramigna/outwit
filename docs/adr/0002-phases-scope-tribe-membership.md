@@ -11,4 +11,4 @@ A Tribe is identified by its name within a Season and keeps that identity throug
 
 - The Merge is the `merged` Phase. It is never stored as a separate event.
 - A move within a Phase that isn't a Swap (e.g. the Season 13 mutiny) adds a second Tribe Membership in the same Phase, with its own start Episode and Day. It does not create a new Phase.
-- Exile Island, Redemption Island and Edge of Extinction are not Tribes and have no Tribe Memberships.
+- Exile Island, Redemption Island, Edge of Extinction and Season 7's Outcasts are not Tribes and have no Tribe Memberships. The Outcasts are castaways out of the game (ADR 0006), even though they competed in a challenge, so the wiki's "Outcasts Twist" column is not a Phase.
