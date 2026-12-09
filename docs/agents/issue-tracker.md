@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs are tracked in `mgramigna/outwit-rewrite`. Run `gh` from this checkout and target `--repo mgramigna/outwit-rewrite` if it resolves to a different repo.
+Issues and specs are tracked in `mgramigna/outwit`. Run `gh` from this checkout and target `--repo mgramigna/outwit` if it resolves to a different repo.
 
 ## Issue operations
 
@@ -9,7 +9,7 @@ Issues and specs are tracked in `mgramigna/outwit-rewrite`. Run `gh` from this c
 - **List tickets**: `gh issue list --state open --json number,title,body,labels,comments`. Add `--label` or change `--state` as needed.
 - **Link a child ticket**: `gh issue create --parent <parent> ...` or `gh issue edit <parent> --add-sub-issue <child>` (`gh` 2.94+). If sub-issues aren't available, add the child to the parent's task list and put `Part of #<parent>` in the child body.
 - **Record a blocker**: use GitHub's native issue dependencies: `gh issue create --blocked-by <n>,<n> ...` or `gh issue edit <child> --add-blocked-by <blocker>` (`gh` 2.94+). If dependencies aren't available, put `Blocked by: #<n>, #<n>` in the ticket body.
-- **Check blockers**: `gh api repos/mgramigna/outwit-rewrite/issues/<n> --jq .issue_dependencies_summary.blocked_by` counts open blockers. A ticket is unblocked when every blocker is closed.
+- **Check blockers**: `gh api repos/mgramigna/outwit/issues/<n> --jq .issue_dependencies_summary.blocked_by` counts open blockers. A ticket is unblocked when every blocker is closed.
 - **Comment**: `gh issue comment <number> --body "..."`.
 - **Label**: `gh issue edit <number> --add-label "..."` or `--remove-label "..."`.
 - **Close**: post the reason with `gh issue comment`, then run `gh issue close <number>`. This also records the reason if the issue is already closed.

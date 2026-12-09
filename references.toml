@@ -32,7 +32,7 @@ url = "https://github.com/alchemy-run/alchemy.git"
 [examples.outwit]
 # The original Outwit (Effect): Survivor API + scraper this repo rewrites from scratch. Prior art ONLY: read it to
 # answer a specific question, never port its domain model, routes, or code. Greenfield; no compatibility owed.
-url = "https://github.com/mgramigna/outwit.git"
+url = "https://github.com/mgramigna/outwit-legacy.git"
 
 [examples.executor]
 # Production Effect 4 app (effect@4.1.4, bun monorepo): services/layers, schema, platform, sql, vitest,
