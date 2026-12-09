@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
+  castawaysJsonSchema,
   deriveDataset,
   formatDatasetViolation,
   seasonJsonSchema,
@@ -15,7 +16,9 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const DATA_DIR = path.join(REPO_ROOT, "data");
 const SEASONS_DIR = path.join(DATA_DIR, "seasons");
 const SEED_SQL_PATH = path.join(REPO_ROOT, "packages/api/seed/seed.sql");
+const CASTAWAYS_PATH = path.join(DATA_DIR, "castaways.json");
 const SEASON_SCHEMA_PATH = path.join(DATA_DIR, "schema/season.schema.json");
+const CASTAWAYS_SCHEMA_PATH = path.join(DATA_DIR, "schema/castaways.schema.json");
 
 const decodeJsonText = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Json));
 
@@ -38,7 +41,27 @@ interface LoadedSeasonFiles {
   readonly parseViolations: ReadonlyArray<DatasetViolation>;
 }
 
-function loadRawSeasonFiles(): LoadedSeasonFiles {
+function loadRawFile(
+  relativePath: string,
+  absolutePath: string,
+  files: Array<RawDatasetFile>,
+  parseViolations: Array<DatasetViolation>,
+): void {
+  const parsed = decodeJsonText(fs.readFileSync(absolutePath, "utf8"));
+
+  if (Result.isFailure(parsed)) {
+    parseViolations.push({
+      path: relativePath,
+      message: `Invalid JSON: ${parsed.failure.message}`,
+    });
+
+    return;
+  }
+
+  files.push({ path: relativePath, content: parsed.success });
+}
+
+function loadRawDatasetFiles(): LoadedSeasonFiles {
   const entries = fs
     .readdirSync(SEASONS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
@@ -47,24 +70,15 @@ function loadRawSeasonFiles(): LoadedSeasonFiles {
   const files: Array<RawDatasetFile> = [];
   const parseViolations: Array<DatasetViolation> = [];
 
+  loadRawFile("castaways.json", CASTAWAYS_PATH, files, parseViolations);
+
   for (const entry of entries) {
-    const relativePath = `seasons/${entry.name}`;
-    const rawText = fs.readFileSync(path.join(SEASONS_DIR, entry.name), "utf8");
-    const parsed = decodeJsonText(rawText);
-
-    if (Result.isFailure(parsed)) {
-      parseViolations.push({
-        path: relativePath,
-        message: `Invalid JSON: ${parsed.failure.message}`,
-      });
-
-      continue;
-    }
-
-    files.push({
-      path: relativePath,
-      content: parsed.success,
-    });
+    loadRawFile(
+      `seasons/${entry.name}`,
+      path.join(SEASONS_DIR, entry.name),
+      files,
+      parseViolations,
+    );
   }
 
   return { files, parseViolations };
@@ -86,7 +100,7 @@ function run(): void {
     return;
   }
 
-  const { files, parseViolations } = loadRawSeasonFiles();
+  const { files, parseViolations } = loadRawDatasetFiles();
   const validated = validateDataset(files);
 
   const violations: Array<DatasetViolation> = [...parseViolations];
@@ -121,6 +135,11 @@ function run(): void {
       relativePath: "data/schema/season.schema.json",
       absolutePath: SEASON_SCHEMA_PATH,
       content: formatJsonSchema(seasonJsonSchema()),
+    },
+    {
+      relativePath: "data/schema/castaways.schema.json",
+      absolutePath: CASTAWAYS_SCHEMA_PATH,
+      content: formatJsonSchema(castawaysJsonSchema()),
     },
   ];
 

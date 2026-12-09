@@ -40,3 +40,47 @@ const prefixedId = (prefix: IdPrefix) => {
 export const SeasonId = prefixedId("szn").pipe(Schema.brand("SeasonId"));
 
 export type SeasonId = typeof SeasonId.Type;
+
+export const CastawayId = prefixedId("cst").pipe(Schema.brand("CastawayId"));
+
+export type CastawayId = typeof CastawayId.Type;
+
+export const AppearanceId = prefixedId("apr").pipe(Schema.brand("AppearanceId"));
+
+export type AppearanceId = typeof AppearanceId.Type;
+
+export const EpisodeId = prefixedId("epi").pipe(Schema.brand("EpisodeId"));
+
+export type EpisodeId = typeof EpisodeId.Type;
+
+export const TribeId = prefixedId("trb").pipe(Schema.brand("TribeId"));
+
+export type TribeId = typeof TribeId.Type;
+
+export const PhaseId = prefixedId("phs").pipe(Schema.brand("PhaseId"));
+
+export type PhaseId = typeof PhaseId.Type;
+
+export const TribeMembershipId = prefixedId("mbr").pipe(Schema.brand("TribeMembershipId"));
+
+export type TribeMembershipId = typeof TribeMembershipId.Type;
+
+export const TribalCouncilId = prefixedId("tc").pipe(Schema.brand("TribalCouncilId"));
+
+export type TribalCouncilId = typeof TribalCouncilId.Type;
+
+export const VoteId = prefixedId("vot").pipe(Schema.brand("VoteId"));
+
+export type VoteId = typeof VoteId.Type;
+
+export const ExitId = prefixedId("ext").pipe(Schema.brand("ExitId"));
+
+export type ExitId = typeof ExitId.Type;
+
+export const FinalTribalCouncilId = prefixedId("ftc").pipe(Schema.brand("FinalTribalCouncilId"));
+
+export type FinalTribalCouncilId = typeof FinalTribalCouncilId.Type;
+
+export const JuryVoteId = prefixedId("jvt").pipe(Schema.brand("JuryVoteId"));
+
+export type JuryVoteId = typeof JuryVoteId.Type;

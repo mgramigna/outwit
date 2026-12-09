@@ -1,0 +1,56 @@
+import { Effect, Function as Fn, Layer } from "effect";
+import { HttpBody, HttpRouter, HttpServerResponse } from "effect/http";
+import { HttpApiScalar, OpenApi } from "effect/http-api";
+import { OutwitApi } from "../api.ts";
+
+export const OPENAPI_PATH = "/api/openapi.json" as const;
+
+export const DOCS_PATH = "/api/docs" as const;
+
+// GET routes served outside the HttpApi, so the problem boundary and caching know they exist.
+export const DOCS_GET_PATHS = [OPENAPI_PATH, DOCS_PATH] as const;
+
+// Matches the @scalar/api-reference version bundled in effect 4.2.1 whose heading-slug and
+// hash-routing logic we verified, while keeping the 4.9 MB inline bundle out of the Worker.
+export const SCALAR_VERSION = "1.81.0" as const;
+
+// Scalar 1.81.0 namespaces description headings under `#description/<slug>` (with DOM ids
+// `<docSlug>/description/<slug>`). Rewriting `#problem-*` fragments before Scalar boots lets
+// RFC 9457 problem `type` URIs (`https://outwit.dev/api/docs#problem-*`) jump directly to
+// their section in both Scalar's sidebar and page body.
+const PROBLEM_ANCHOR_SCRIPT = `<script>(function(){var r=/^#problem-(not-found|invalid-request|internal)$/;if(r.test(location.hash)){history.replaceState(null,"","#description/"+location.hash.slice(1))}addEventListener("hashchange",function(){if(r.test(location.hash)){location.hash="#description/"+location.hash.slice(1)}})})();</script>`;
+
+const injectProblemAnchorScript = (
+  response: HttpServerResponse.HttpServerResponse,
+): HttpServerResponse.HttpServerResponse => {
+  if (!(response.body instanceof HttpBody.Uint8Array)) {
+    return response;
+  }
+
+  const html = new TextDecoder().decode(response.body.body);
+  const patched = html.replace("<body>", `<body>\n    ${PROBLEM_ANCHOR_SCRIPT}`);
+
+  return HttpServerResponse.html(patched);
+};
+
+const ProblemAnchorMiddleware = HttpRouter.middleware((effect) =>
+  Effect.map(effect, injectProblemAnchorScript),
+).layer;
+
+const makeOpenApiResponse = Fn.memoize(
+  (api: typeof OutwitApi): HttpServerResponse.HttpServerResponse =>
+    HttpServerResponse.jsonUnsafe(OpenApi.fromApi(api)),
+);
+
+const OpenApiRoute = HttpRouter.add(
+  "GET",
+  OPENAPI_PATH,
+  Effect.sync(() => makeOpenApiResponse(OutwitApi)),
+);
+
+const DocsPageRoute = HttpApiScalar.layerCdn(OutwitApi, {
+  path: DOCS_PATH,
+  version: SCALAR_VERSION,
+}).pipe(Layer.provide(ProblemAnchorMiddleware));
+
+export const DocsRoutes = Layer.mergeAll(OpenApiRoute, DocsPageRoute);

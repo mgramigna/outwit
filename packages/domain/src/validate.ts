@@ -1,7 +1,19 @@
-import { Predicate, Result, Schema, SchemaIssue } from "effect";
+import { Predicate, Result, Schema, SchemaIssue, Struct } from "effect";
 import type { StandardSchemaV1 } from "effect/StandardSchema";
-import { AuthoredSeason, type Dataset } from "./dataset.ts";
-import type { Season } from "./season.ts";
+import type { Castaway } from "./castaway.ts";
+import {
+  AuthoredCastawaysFile,
+  AuthoredSeasonFile,
+  type Dataset,
+  type SeasonDataset,
+} from "./dataset.ts";
+import type { CastawayId } from "./ids.ts";
+import {
+  collectDuplicateViolations,
+  formatViolationPath,
+  recordOccurrence,
+} from "./rules/helpers.ts";
+import { collectSeasonIds, validateSeason, type DecodedSeasonFile } from "./rules/season.ts";
 
 export interface RawDatasetFile {
   readonly path: string;
@@ -25,27 +37,14 @@ export class DatasetValidationError extends Schema.TaggedError<
 const SEASON_FILE_PATTERN = /^seasons\/([1-9]\d*)\.json$/;
 const IDENTIFIER_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
-const decodeAuthoredSeason = Schema.decodeUnknownResult(AuthoredSeason);
+const CASTAWAYS_FILE_PATH = "castaways.json";
+
+const decodeAuthoredSeason = Schema.decodeUnknownResult(AuthoredSeasonFile);
+const decodeAuthoredCastaways = Schema.decodeUnknownResult(AuthoredCastawaysFile);
 const formatStandardIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 
-interface DecodedSeasonFile {
-  readonly path: string;
-  readonly fileNumber: number | undefined;
-  readonly season: Season;
-}
-
-function toSeason(authored: AuthoredSeason): Season {
-  return {
-    id: authored.id,
-    number: authored.number,
-    title: authored.title,
-    location: authored.location,
-    filmingStart: authored.filmingStart,
-    filmingEnd: authored.filmingEnd,
-    premiereDate: authored.premiereDate,
-    finaleDate: authored.finaleDate,
-    dayCount: authored.dayCount,
-  };
+function toSeason(authored: AuthoredSeasonFile): SeasonDataset {
+  return Struct.omit(authored, ["$schema"]);
 }
 
 function formatFieldPath(
@@ -78,47 +77,6 @@ function formatFieldPath(
   return formatted;
 }
 
-function formatViolationPath(filePath: string, fieldPath: string): string {
-  return fieldPath === "" ? filePath : `${filePath} › ${fieldPath}`;
-}
-
-function recordOccurrence<K>(map: Map<K, Array<string>>, key: K, path: string): void {
-  const existing = map.get(key);
-
-  if (existing === undefined) {
-    map.set(key, [path]);
-  } else {
-    existing.push(path);
-  }
-}
-
-function collectDuplicateViolations<K>(
-  occurrences: ReadonlyMap<K, ReadonlyArray<string>>,
-  describe: (key: K, otherPaths: ReadonlyArray<string>) => string,
-  violations: Array<DatasetViolation>,
-): void {
-  for (const [key, paths] of occurrences) {
-    if (paths.length <= 1) {
-      continue;
-    }
-
-    for (let index = 0; index < paths.length; index++) {
-      const currentPath = paths[index];
-
-      if (currentPath === undefined) {
-        continue;
-      }
-
-      const otherPaths = paths.filter((_, otherIndex) => otherIndex !== index);
-
-      violations.push({
-        path: currentPath,
-        message: describe(key, otherPaths),
-      });
-    }
-  }
-}
-
 export function formatDatasetViolation(violation: DatasetViolation): string {
   return `${violation.path}: ${violation.message}`;
 }
@@ -128,8 +86,43 @@ export function validateDataset(
 ): Result.Result<Dataset, DatasetValidationError> {
   const violations: Array<DatasetViolation> = [];
   const decodedSeasons: Array<DecodedSeasonFile> = [];
+  const castaways: Array<Castaway> = [];
+  let castawaysFileCount = 0;
+  let hasDecodedCastaways = false;
 
   for (const file of files) {
+    if (file.path === CASTAWAYS_FILE_PATH) {
+      castawaysFileCount += 1;
+
+      if (castawaysFileCount > 1) {
+        violations.push({
+          path: CASTAWAYS_FILE_PATH,
+          message: 'Duplicate file "castaways.json" (expected exactly once)',
+        });
+      }
+
+      const decodedCastaways = decodeAuthoredCastaways(file.content, {
+        errors: "all",
+        onExcessProperty: "error",
+      });
+
+      if (Result.isFailure(decodedCastaways)) {
+        const { issues } = formatStandardIssues(decodedCastaways.failure.issue);
+
+        for (const issue of issues) {
+          violations.push({
+            path: formatViolationPath(file.path, formatFieldPath(issue.path)),
+            message: issue.message,
+          });
+        }
+      } else if (castawaysFileCount === 1) {
+        hasDecodedCastaways = true;
+        castaways.push(...decodedCastaways.success.castaways);
+      }
+
+      continue;
+    }
+
     const seasonMatch = SEASON_FILE_PATTERN.exec(file.path);
 
     let fileNumber: number | undefined;
@@ -175,8 +168,33 @@ export function validateDataset(
     });
   }
 
+  if (castawaysFileCount === 0) {
+    violations.push({
+      path: CASTAWAYS_FILE_PATH,
+      message: 'Missing required file "castaways.json"',
+    });
+  }
+
   const idsByValue = new Map<string, Array<string>>();
+  const castawayIds = new Set<CastawayId>();
+
+  for (let index = 0; index < castaways.length; index++) {
+    const castaway = castaways[index];
+
+    if (castaway === undefined) {
+      continue;
+    }
+
+    castawayIds.add(castaway.id);
+    recordOccurrence(
+      idsByValue,
+      castaway.id,
+      formatViolationPath(CASTAWAYS_FILE_PATH, `castaways[${index}].id`),
+    );
+  }
+
   const seasonsByNumber = new Map<number, Array<string>>();
+  const referencedCastawayIds = new Set<CastawayId>();
 
   for (const entry of decodedSeasons) {
     if (entry.fileNumber !== undefined && entry.season.number !== entry.fileNumber) {
@@ -186,12 +204,16 @@ export function validateDataset(
       });
     }
 
-    recordOccurrence(idsByValue, entry.season.id, formatViolationPath(entry.path, "id"));
+    collectSeasonIds(entry, idsByValue);
     recordOccurrence(
       seasonsByNumber,
       entry.season.number,
       formatViolationPath(entry.path, "number"),
     );
+
+    for (const appearance of entry.season.appearances) {
+      referencedCastawayIds.add(appearance.castawayId);
+    }
   }
 
   collectDuplicateViolations(
@@ -207,11 +229,34 @@ export function validateDataset(
     violations,
   );
 
+  for (const entry of decodedSeasons) {
+    validateSeason(
+      entry,
+      {
+        castawayIds,
+        checkCastawayRefs: hasDecodedCastaways,
+      },
+      violations,
+    );
+  }
+
+  for (let index = 0; index < castaways.length; index++) {
+    const castaway = castaways[index];
+
+    if (castaway !== undefined && !referencedCastawayIds.has(castaway.id)) {
+      violations.push({
+        path: formatViolationPath(CASTAWAYS_FILE_PATH, `castaways[${index}].id`),
+        message: `Castaway "${castaway.name}" ("${castaway.id}") has no Appearances in any Season`,
+      });
+    }
+  }
+
   if (violations.length > 0) {
     return Result.fail(new DatasetValidationError({ violations }));
   }
 
   return Result.succeed({
+    castaways,
     seasons: decodedSeasons.map((entry) => entry.season).toSorted((a, b) => a.number - b.number),
   });
 }

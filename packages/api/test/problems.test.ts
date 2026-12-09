@@ -8,13 +8,12 @@ import {
   captureLogs,
   get,
   json,
+  request,
   serveD1,
   serveRepositories,
   startDatabases,
   type WebHandler,
 } from "./support/app.ts";
-
-// Cross-cutting problem behaviour: unknown routes, unexpected failures and the OpenAPI contract.
 
 const { mf, seeded, empty } = await startDatabases();
 const web = serveD1(seeded);
@@ -32,8 +31,8 @@ const internal = {
 };
 
 describe("unknown paths under /api", () => {
-  it.effect.each(["/api/nope", "/api/v1/castaways", "//bad:port", "//api/nope"])(
-    "returns a 404 not-found problem for %s",
+  it.effect.each(["/api/nope", "/api/v1/nope", "//bad:port", "//api/nope"])(
+    "returns a 404 not-found problem for GET %s",
     (path) =>
       Effect.gen(function* () {
         const response = yield* get(web, path);
@@ -47,6 +46,88 @@ describe("unknown paths under /api", () => {
           detail: `No route matches GET ${path}.`,
         });
       }),
+  );
+
+  it.effect("returns 404 (not 405) for POST to an unknown path", () =>
+    Effect.gen(function* () {
+      const response = yield* request(web, "POST", "/api/nope");
+
+      expect(response.status).toBe(404);
+      expect(response.headers.get("content-type")).toBe(ProblemDetails.contentType);
+      expect(response.headers.get("allow")).toBeNull();
+      expect(yield* json(response)).toEqual({
+        type: "https://outwit.dev/api/docs#problem-not-found",
+        title: "Not Found",
+        status: 404,
+        detail: "No route matches POST /api/nope.",
+      });
+    }),
+  );
+});
+
+describe("unsupported methods on existing /api paths", () => {
+  it.effect.each([
+    ["POST", "/api/v1/seasons"],
+    ["DELETE", "/api/v1/seasons"],
+    ["POST", "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT"],
+    ["DELETE", "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT"],
+  ] as const)("returns a 405 problem with Allow header for %s %s", ([method, path]) =>
+    Effect.gen(function* () {
+      const response = yield* request(web, method, path);
+
+      expect(response.status).toBe(405);
+      expect(response.headers.get("content-type")).toBe(ProblemDetails.contentType);
+      expect(response.headers.get("allow")).toBe("GET, HEAD");
+      expect(yield* json(response)).toEqual({
+        type: "about:blank",
+        title: "Method Not Allowed",
+        status: 405,
+        detail: `Method ${method} is not allowed for ${path}.`,
+      });
+    }),
+  );
+
+  it.effect("serves HEAD on GET routes with status 200 and an empty body", () =>
+    Effect.gen(function* () {
+      const response = yield* request(web, "HEAD", "/api/v1/seasons");
+      const text = yield* Effect.promise(() => response.text());
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      expect(text).toBe("");
+    }),
+  );
+});
+
+describe("malformed path IDs", () => {
+  // Every repository is a stub that dies when called, so a 404 here means no query ran.
+  const noRepositories = serveRepositories(Layer.empty);
+
+  afterAll(async () => {
+    await noRepositories.dispose();
+  });
+
+  it.effect.each([
+    ["/api/v1/seasons/not-a-valid-id", "Season"],
+    ["/api/v1/seasons/cst_01M9C1Z436S62Z54VVNZ2CG7J4/episodes", "Season"],
+    ["/api/v1/seasons/szn_bad/final-tribal-council", "Season"],
+    ["/api/v1/castaways/szn_01M9BT4N54Y11B9EKFDRC461MT", "Castaway"],
+    ["/api/v1/castaways/not-a-valid-id/appearances", "Castaway"],
+    ["/api/v1/appearances/not-a-valid-id", "Appearance"],
+    ["/api/v1/episodes/not-a-valid-id", "Episode"],
+    ["/api/v1/tribes/not-a-valid-id", "Tribe"],
+    ["/api/v1/tribal-councils/not-a-valid-id", "Tribal Council"],
+  ] as const)("returns a 404 for %s without querying (%s)", ([path, resource]) =>
+    Effect.gen(function* () {
+      const response = yield* get(noRepositories, path);
+      const body = yield* json(response);
+
+      expect(response.status).toBe(404);
+      expect(body).toMatchObject({
+        status: 404,
+        detail: expect.stringContaining(`No ${resource}`),
+      });
+    }),
   );
 });
 
@@ -90,13 +171,26 @@ describe("unexpected failures", () => {
 });
 
 describe("OpenAPI problem contract", () => {
-  it("declares one shared Problem component for 404 and 500 responses", () => {
+  it("declares one shared Problem component and only attaches applicable problems per operation", () => {
     const spec = OpenApi.fromApi(OutwitApi);
-    const responses = spec.paths["/api/v1/seasons/{id}"]?.get?.responses;
     const problemRef = { $ref: "#/components/schemas/Problem" };
+    const listResponses = spec.paths["/api/v1/seasons"]?.get?.responses;
+    const itemResponses = spec.paths["/api/v1/seasons/{id}"]?.get?.responses;
 
     expect(spec.components.schemas.Problem).toBeDefined();
-    expect(responses?.[404]?.content?.[ProblemDetails.contentType]?.schema).toEqual(problemRef);
-    expect(responses?.[500]?.content?.[ProblemDetails.contentType]?.schema).toEqual(problemRef);
+    expect(spec.components.schemas.Problem?.properties).toHaveProperty("invalidParams");
+    expect(spec.components.schemas.Problem?.required).not.toContain("invalidParams");
+
+    expect(spec.components.schemas.SeasonList).toBeDefined();
+    expect(listResponses?.[200]?.content?.["application/json"]?.schema).toEqual({
+      $ref: "#/components/schemas/SeasonList",
+    });
+    expect(listResponses?.[400]?.content?.[ProblemDetails.contentType]?.schema).toEqual(problemRef);
+    expect(listResponses?.[404]).toBeUndefined();
+    expect(listResponses?.[500]?.content?.[ProblemDetails.contentType]?.schema).toEqual(problemRef);
+
+    expect(itemResponses?.[400]).toBeUndefined();
+    expect(itemResponses?.[404]?.content?.[ProblemDetails.contentType]?.schema).toEqual(problemRef);
+    expect(itemResponses?.[500]?.content?.[ProblemDetails.contentType]?.schema).toEqual(problemRef);
   });
 });

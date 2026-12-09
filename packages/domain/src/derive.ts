@@ -1,16 +1,245 @@
 import { Schema } from "effect";
+import { Appearance } from "./appearance.ts";
+import { Castaway } from "./castaway.ts";
 import type { Dataset } from "./dataset.ts";
-import { Season } from "./season.ts";
+import { SeasonDataset } from "./dataset.ts";
+import type { AppearanceId, CastawayId, PhaseId, TribeId } from "./ids.ts";
+import { PositiveInt } from "./primitives.ts";
+import { compareText } from "./rules/helpers.ts";
+import type { Exit } from "./tribal-council.ts";
+import { Tribe } from "./tribes.ts";
 
-// Derived dataset computed at import time (ADR 0004). Seasons have no derived facts yet.
+// Derived facts computed at import and stored as columns (ADR 0004). Never authored.
+//
+// Appearance:
+// - placement: Exits fill places from last up (`castSize - exit.order + 1`). Finalists (no Exit, Season has a
+//   Final Tribal Council) are placed by Jury Vote count: `1 + number of Finalists with strictly more Jury
+//   Votes`, so the Winner is 1 and equal counts share a Placement. No Exit and no Final Tribal Council
+//   (still in the game in an airing Season) → `null`.
+// - bootOrder: 1…castSize, unique per Season. Exited Appearances first, by Exit order; then Finalists by
+//   Placement descending (worst first), Winner last, ties by billedName then id; or, in a Season with no
+//   Final Tribal Council, the Appearances still in the game by billedName then id.
+// - isFinalist: the Season has a Final Tribal Council and the Appearance has no Exit.
+// - isWinner: it is the Final Tribal Council's Winner.
+// - isJuror: it cast a Jury Vote (a tie-breaking Finalist included).
+// - isReturnee: the Castaway has an Appearance in a Season with a lower number.
+//
+// Tribe:
+// - firstPhaseOrdinal: the lowest ordinal of a Phase in which the Tribe has a Tribe Membership.
+export const DerivedAppearance = Appearance.pipe(
+  Schema.fieldsAssign({
+    placement: Schema.NullOr(PositiveInt),
+    bootOrder: PositiveInt,
+    isFinalist: Schema.Boolean,
+    isWinner: Schema.Boolean,
+    isJuror: Schema.Boolean,
+    isReturnee: Schema.Boolean,
+  }),
+);
+
+export interface DerivedAppearance extends Schema.Schema.Type<typeof DerivedAppearance> {}
+
+export const DerivedTribe = Tribe.pipe(
+  Schema.fieldsAssign({
+    firstPhaseOrdinal: PositiveInt,
+  }),
+);
+
+export interface DerivedTribe extends Schema.Schema.Type<typeof DerivedTribe> {}
+
+export const DerivedSeasonDataset = SeasonDataset.pipe(
+  Schema.fieldsAssign({
+    tribes: Schema.Array(DerivedTribe),
+    appearances: Schema.Array(DerivedAppearance),
+  }),
+);
+
+export interface DerivedSeasonDataset extends Schema.Schema.Type<typeof DerivedSeasonDataset> {}
+
 export const DerivedDataset = Schema.Struct({
-  seasons: Schema.Array(Season),
+  castaways: Schema.Array(Castaway),
+  seasons: Schema.Array(DerivedSeasonDataset),
 });
 
 export interface DerivedDataset extends Schema.Schema.Type<typeof DerivedDataset> {}
 
-export function deriveDataset(dataset: Dataset): DerivedDataset {
+function deriveSeason(
+  season: Dataset["seasons"][number],
+  seenCastaways: ReadonlySet<CastawayId>,
+): DerivedSeasonDataset {
+  const phaseOrdinalById = new Map<PhaseId, number>();
+
+  for (const phase of season.phases) {
+    phaseOrdinalById.set(phase.id, phase.ordinal);
+  }
+
+  const firstPhaseOrdinalByTribeId = new Map<TribeId, number>();
+
+  for (const membership of season.tribeMemberships) {
+    const ordinal = phaseOrdinalById.get(membership.phaseId);
+
+    if (ordinal === undefined) {
+      continue;
+    }
+
+    const current = firstPhaseOrdinalByTribeId.get(membership.tribeId);
+
+    if (current === undefined || ordinal < current) {
+      firstPhaseOrdinalByTribeId.set(membership.tribeId, ordinal);
+    }
+  }
+
+  const tribes: Array<DerivedTribe> = season.tribes.map((tribe) => ({
+    ...tribe,
+    firstPhaseOrdinal: firstPhaseOrdinalByTribeId.get(tribe.id) ?? 1,
+  }));
+
+  const castSize = season.appearances.length;
+  const exitByAppearanceId = new Map<AppearanceId, Exit>();
+
+  for (const exit of season.exits) {
+    exitByAppearanceId.set(exit.appearanceId, exit);
+  }
+
+  const ftc = season.finalTribalCouncil;
+  const jurorIds = new Set<AppearanceId>();
+  const juryVotesByFinalist = new Map<AppearanceId, number>();
+
+  if (ftc !== null) {
+    for (const juryVote of ftc.juryVotes) {
+      jurorIds.add(juryVote.jurorId);
+      juryVotesByFinalist.set(
+        juryVote.finalistId,
+        (juryVotesByFinalist.get(juryVote.finalistId) ?? 0) + 1,
+      );
+    }
+  }
+
+  const finalistIds: Array<AppearanceId> = [];
+
+  if (ftc !== null) {
+    for (const appearance of season.appearances) {
+      if (!exitByAppearanceId.has(appearance.id)) {
+        finalistIds.push(appearance.id);
+      }
+    }
+  }
+
+  const placementByAppearanceId = new Map<AppearanceId, number | null>();
+
+  for (const appearance of season.appearances) {
+    const exit = exitByAppearanceId.get(appearance.id);
+
+    if (exit !== undefined) {
+      placementByAppearanceId.set(appearance.id, castSize - exit.order + 1);
+      continue;
+    }
+
+    if (ftc === null) {
+      placementByAppearanceId.set(appearance.id, null);
+      continue;
+    }
+
+    const myVotes = juryVotesByFinalist.get(appearance.id) ?? 0;
+    let strictlyMoreVotes = 0;
+
+    for (const finalistId of finalistIds) {
+      if ((juryVotesByFinalist.get(finalistId) ?? 0) > myVotes) {
+        strictlyMoreVotes += 1;
+      }
+    }
+
+    placementByAppearanceId.set(appearance.id, 1 + strictlyMoreVotes);
+  }
+
+  const exitedAppearances: Array<Appearance> = [];
+  const remainingAppearances: Array<Appearance> = [];
+
+  for (const appearance of season.appearances) {
+    if (exitByAppearanceId.has(appearance.id)) {
+      exitedAppearances.push(appearance);
+    } else {
+      remainingAppearances.push(appearance);
+    }
+  }
+
+  const orderedExited = exitedAppearances.toSorted((a, b) => {
+    const aOrder = exitByAppearanceId.get(a.id)?.order ?? 0;
+    const bOrder = exitByAppearanceId.get(b.id)?.order ?? 0;
+
+    return aOrder - bOrder || compareText(a.id, b.id);
+  });
+
+  const orderedRemaining =
+    ftc !== null
+      ? remainingAppearances.toSorted((a, b) => {
+          const aIsWinner = a.id === ftc.winnerId ? 1 : 0;
+          const bIsWinner = b.id === ftc.winnerId ? 1 : 0;
+
+          if (aIsWinner !== bIsWinner) {
+            return aIsWinner - bIsWinner;
+          }
+
+          const aPlacement = placementByAppearanceId.get(a.id) ?? 0;
+          const bPlacement = placementByAppearanceId.get(b.id) ?? 0;
+
+          if (aPlacement !== bPlacement) {
+            return bPlacement - aPlacement;
+          }
+
+          return compareText(a.billedName, b.billedName) || compareText(a.id, b.id);
+        })
+      : remainingAppearances.toSorted(
+          (a, b) => compareText(a.billedName, b.billedName) || compareText(a.id, b.id),
+        );
+
+  const bootOrderByAppearanceId = new Map<AppearanceId, number>();
+  const orderedAll = [...orderedExited, ...orderedRemaining];
+
+  for (let index = 0; index < orderedAll.length; index++) {
+    const appearance = orderedAll[index];
+
+    if (appearance !== undefined) {
+      bootOrderByAppearanceId.set(appearance.id, index + 1);
+    }
+  }
+
+  const appearances: Array<DerivedAppearance> = season.appearances.map((appearance) => ({
+    ...appearance,
+    placement: placementByAppearanceId.get(appearance.id) ?? null,
+    bootOrder: bootOrderByAppearanceId.get(appearance.id) ?? 1,
+    isFinalist: ftc !== null && !exitByAppearanceId.has(appearance.id),
+    isWinner: ftc !== null && ftc.winnerId === appearance.id,
+    isJuror: jurorIds.has(appearance.id),
+    isReturnee: seenCastaways.has(appearance.castawayId),
+  }));
+
   return {
-    seasons: [...dataset.seasons].toSorted((a, b) => a.number - b.number),
+    ...season,
+    tribes,
+    appearances,
+  };
+}
+
+export function deriveDataset(dataset: Dataset): DerivedDataset {
+  const castaways = [...dataset.castaways].toSorted(
+    (a, b) => compareText(a.name, b.name) || compareText(a.id, b.id),
+  );
+
+  const sortedSeasons = [...dataset.seasons].toSorted((a, b) => a.number - b.number);
+  const seenCastaways = new Set<CastawayId>();
+  const seasons: Array<DerivedSeasonDataset> = [];
+
+  for (const season of sortedSeasons) {
+    seasons.push(deriveSeason(season, seenCastaways));
+
+    for (const appearance of season.appearances) {
+      seenCastaways.add(appearance.castawayId);
+    }
+  }
+
+  return {
+    castaways,
+    seasons,
   };
 }

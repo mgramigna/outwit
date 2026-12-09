@@ -26,6 +26,10 @@ _Avoid_: Returning player, veteran
 An Appearance's finishing position in its Season, from 1 (the winner) to the size of the cast (the first to leave).
 _Avoid_: Rank, finish, place
 
+**Boot Order**:
+An Appearance's position in the order its Season's cast left the game, from 1 (the first to leave) to the size of the cast (the Winner). Unlike Placement it never ties, and it is unknown while the Appearance is still in the game.
+_Avoid_: Elimination order, exit order
+
 **Billed**:
 Describes a fact as the show presented it for one Appearance (billed name, age, hometown, occupation), which can differ between a Returnee's Appearances.
 _Avoid_: Listed, official, current

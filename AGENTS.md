@@ -28,11 +28,18 @@ Commands:
 - `bun run typecheck` — `tsrs -b` across `tsconfig.packages.json` and `tsconfig.tools.json`
 - `bun run test` — vitest projects; tests live in `packages/*/test/**/*.test.ts` and use `@effect/vitest`
 
+D1 migrations in `packages/api/migrations/` are append-only: never edit, rename or delete an existing file; add the
+next numbered `.sql` file instead. Verify fails otherwise (`bun run check:migrations <base>`), and `alchemy dev`
+rejects a local database whose applied migrations were rewritten.
+
 Lint is oxlint with the `@effect/tsgo` recommended preset, every `effecttsgo/*` diagnostic, and the vendored
 anti-slop rules (`tools/oxlint/anti-slop`, see its `UPSTREAM.md`). Fix violations rather than disabling rules;
 type assertions need a `SAFETY:` comment. `bun install` runs `effect-tsgo patch --tsrs --oxlint`, so `tsrs`, `oxlint`,
 and `oxlint-tsgolint` must stay on versions the pinned `@effect/tsgo` supports (see its README's supported-versions
 table; tsgo rejects unsupported versions). `typescript` stays installed only because `@effect/tsgo` requires it.
+
+Comments carry what the code can't say: why a choice was made, a non-obvious constraint or gotcha, or what a value
+means (what `null` signals, which index backs a query's order). Code that reads clearly on its own gets no comment.
 
 ## Effect
 

@@ -1,0 +1,51 @@
+import { Schema } from "effect";
+import { AppearanceId, EpisodeId, ExitId, TribalCouncilId, TribeId, VoteId } from "./ids.ts";
+import { PositiveInt } from "./primitives.ts";
+
+// One ballot (#6). `voterId` is `null` when never revealed; `round` > 1 is a Revote.
+export const Vote = Schema.Struct({
+  id: VoteId,
+  round: PositiveInt,
+  voterId: Schema.NullOr(AppearanceId),
+  targetId: AppearanceId,
+  nullified: Schema.Boolean,
+});
+
+export interface Vote extends Schema.Schema.Type<typeof Vote> {}
+
+// A convened council within one Episode (#6). Owns its Votes and lists its attending Tribes.
+export const TribalCouncil = Schema.Struct({
+  id: TribalCouncilId,
+  number: PositiveInt,
+  episodeId: EpisodeId,
+  day: Schema.NullOr(PositiveInt),
+  tribeIds: Schema.Array(TribeId),
+  votes: Schema.Array(Vote),
+});
+
+export interface TribalCouncil extends Schema.Schema.Type<typeof TribalCouncil> {}
+
+export const ExitKind = Schema.Literals([
+  "voted_out",
+  "rock_draw",
+  "fire_making",
+  "medevac",
+  "quit",
+  "removed",
+  "other",
+]);
+
+export type ExitKind = typeof ExitKind.Type;
+
+// An Appearance's departure (#6). `order` is across the Season, copied from the source, never inferred.
+export const Exit = Schema.Struct({
+  id: ExitId,
+  appearanceId: AppearanceId,
+  order: PositiveInt,
+  kind: ExitKind,
+  episodeId: EpisodeId,
+  day: Schema.NullOr(PositiveInt),
+  tribalCouncilId: Schema.NullOr(TribalCouncilId),
+});
+
+export interface Exit extends Schema.Schema.Type<typeof Exit> {}

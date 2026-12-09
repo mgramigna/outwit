@@ -12,6 +12,7 @@
     ".roo/**",
     ".windsurf/**",
     ".cache/**",
-    "tools/oxlint/anti-slop/**"
+    "tools/oxlint/anti-slop/**",
+    "data/schema/**"
   ]
 }
