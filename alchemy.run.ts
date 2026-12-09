@@ -14,7 +14,9 @@ export default Alchemy.Stack(
       Effect.gen(function* () {
         const { dev } = yield* AlchemyContext;
 
-        return dev ? Alchemy.localState() : Cloudflare.state();
+        // Own store, not the account's shared `alchemy-state-store`, so upgrading or rotating
+        // it never touches other projects' state.
+        return dev ? Alchemy.localState() : Cloudflare.state({ workerName: "outwit-state-store" });
       }),
     ),
   },
