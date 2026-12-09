@@ -1,0 +1,150 @@
+{
+  "$schema": "./schema/castaways.schema.json",
+  "castaways": [
+    {
+      "id": "cst_01M9C1Z442TEFBMHVYA62Z1KFH",
+      "name": "Camila Reyes",
+      "birthDate": "1993-07-12"
+    },
+    {
+      "id": "cst_01M9C1Z44HHVTQZ2ZTKPCDZYNN",
+      "name": "Devon Brooks",
+      "birthDate": "1988-11-23"
+    },
+    {
+      "id": "cst_01M9C1Z436S62Z54VVNZ2CG7J4",
+      "name": "Priya Nair",
+      "birthDate": "1996-02-05"
+    },
+    {
+      "id": "cst_01M9C1Z4A6RQTQP6NF5TMP34R7",
+      "name": "Gavin Mercer",
+      "birthDate": "1981-05-19"
+    },
+    {
+      "id": "cst_01M9C1Z43EMY52QRCFM1H0T2DF",
+      "name": "Tessa Caldwell",
+      "birthDate": "1991-09-30"
+    },
+    {
+      "id": "cst_01M9C1Z4679KSRZMHDQN56CBFJ",
+      "name": "Hector Alvarez",
+      "birthDate": "1979-04-17"
+    },
+    {
+      "id": "cst_01M9C1Z47VBN06Q168DCNDTB0J",
+      "name": "Nadia Okafor",
+      "birthDate": "1997-08-21"
+    },
+    {
+      "id": "cst_01M9C1Z4834MEMB86YBZ9NS7FC",
+      "name": "Owen Gallagher",
+      "birthDate": "1985-01-14"
+    },
+    {
+      "id": "cst_01M9C1Z4BWT851QYX54HMGKYPK",
+      "name": "Sora Takahashi",
+      "birthDate": "1994-12-03"
+    },
+    {
+      "id": "cst_01M9C1Z4CKAVVA1B0SESCRNZ06",
+      "name": "Brielle Foster",
+      "birthDate": "1990-06-28"
+    },
+    {
+      "id": "cst_01M9C1Z4EKQTD2Z6YXD7K0NGZ6",
+      "name": "Marcus Delgado",
+      "birthDate": "1987-06-15"
+    },
+    {
+      "id": "cst_01M9C1Z4DMFK0KQ065J0Y5EE2V",
+      "name": "Elena Vance",
+      "birthDate": "1995-03-02"
+    },
+    {
+      "id": "cst_01M9C1Z4GH3E0E0Y5PD3VGXEZ4",
+      "name": "Tariq Hassan",
+      "birthDate": "1992-10-08"
+    },
+    {
+      "id": "cst_01M9C1Z4HCBNNRA7YKYDXRE5FK",
+      "name": "Clara Lindqvist",
+      "birthDate": "1984-04-22"
+    },
+    {
+      "id": "cst_01M9C1Z4JP6QR6GN4EP2Y0SVE0",
+      "name": "Jalen Carter",
+      "birthDate": "1998-09-14"
+    },
+    {
+      "id": "cst_01M9C1Z4Q8Y95W574RXEBMYBBR",
+      "name": "Simone Baptiste",
+      "birthDate": "1990-01-29"
+    },
+    {
+      "id": "cst_01M9C1Z4NTDF9FSJND6Y31KCH4",
+      "name": "Kieran O'Malley",
+      "birthDate": "1986-08-03"
+    },
+    {
+      "id": "cst_01M9C1Z4MJ9T65912HZ9WDM50G",
+      "name": "Mei-Ling Zhou",
+      "birthDate": "1993-05-19"
+    },
+    {
+      "id": "cst_01M9C1Z4VJEWF93ZWF8ZXN3HHK",
+      "name": "Dante Romano",
+      "birthDate": "1989-12-11"
+    },
+    {
+      "id": "cst_01M9C1Z4PXRXTC1864S74SSHFW",
+      "name": "Liam Henderson",
+      "birthDate": "1994-01-18"
+    },
+    {
+      "id": "cst_01M9C1Z4RKJQYNQM26QPX3HF1N",
+      "name": "Amara Mensah",
+      "birthDate": "1997-11-06"
+    },
+    {
+      "id": "cst_01M9C1Z4VBRQ216VA8E6NYF7BE",
+      "name": "Cole Whitaker",
+      "birthDate": "1989-07-24"
+    },
+    {
+      "id": "cst_01M9C1Z51ETWBG8RPB60JGF59D",
+      "name": "Rina Patel",
+      "birthDate": "1999-04-09"
+    },
+    {
+      "id": "cst_01M9C1Z4X0M0E3NYHQGEYZ6YF6",
+      "name": "Victor Kowalski",
+      "birthDate": "1982-09-15"
+    },
+    {
+      "id": "cst_01M9C1Z4X103062M0KNTQR1TCT",
+      "name": "Freya Lindholm",
+      "birthDate": "1995-06-30"
+    },
+    {
+      "id": "cst_01M9C1Z50G49MV2VK7RADTT4SW",
+      "name": "Mateo Silva",
+      "birthDate": "1991-02-14"
+    },
+    {
+      "id": "cst_01M9C1Z58F1AZX938GFMS4JJCF",
+      "name": "Zoe Beaumont",
+      "birthDate": "1998-08-22"
+    },
+    {
+      "id": "cst_01M9C1Z4ZEKK11V1MEBN6FNJ84",
+      "name": "Noah Sterling",
+      "birthDate": "1990-10-03"
+    },
+    {
+      "id": "cst_01M9C1Z543H26H5T3S4SBS9SVN",
+      "name": "Talia O'Connor",
+      "birthDate": null
+    }
+  ]
+}

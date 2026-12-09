@@ -1,68 +1,43 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Result } from "effect";
 import {
-  deriveDataset,
+  castawaysJsonSchema,
   seasonJsonSchema,
   validateDataset,
+  type DatasetViolation,
   type RawDatasetFile,
 } from "../src/index.ts";
+import {
+  at,
+  createBaseDatasetFixture,
+  makeId,
+  type MutableFinalTribalCouncil,
+} from "./fixtures.ts";
 
-const SEASON_1_ID = "szn_01M9BT4N54Y11B9EKFDRC461MT";
-const SEASON_2_ID = "szn_01M9BT4N6HYTPMQXV0PV6DN1W2";
-const SEASON_3_ID = "szn_01M9BT4N80K58AGX1BBTRWXCB8";
+function expectViolations(files: ReadonlyArray<RawDatasetFile>): ReadonlyArray<DatasetViolation> {
+  const result = validateDataset(files);
 
-interface SeasonFixtureInput {
-  readonly $schema?: string;
-  readonly id?: string;
-  readonly number?: number;
-  readonly title?: string | null;
-  readonly location?: string | null;
-  readonly filmingStart?: string | null;
-  readonly filmingEnd?: string | null;
-  readonly premiereDate?: string | null;
-  readonly finaleDate?: string | null;
-  readonly dayCount?: number | null;
+  expect(Result.isFailure(result)).toBe(true);
+
+  if (Result.isSuccess(result)) {
+    return [];
+  }
+
+  return result.failure.violations;
 }
 
-function seasonFixture(overrides: SeasonFixtureInput = {}) {
-  return {
-    $schema: "../schema/season.schema.json",
-    id: SEASON_1_ID,
-    number: 1,
-    title: "Coral Shoals",
-    location: "Isla Corales, Panama",
-    filmingStart: "2024-03-04",
-    filmingEnd: "2024-04-11",
-    premiereDate: "2024-09-18",
-    finaleDate: "2024-12-11",
-    dayCount: 39,
-    ...overrides,
-  };
+function requireFtc(ftc: MutableFinalTribalCouncil | null): MutableFinalTribalCouncil {
+  if (ftc === null) {
+    throw new Error("Expected Final Tribal Council in fixture");
+  }
+
+  return ftc;
 }
 
 describe("validateDataset", () => {
-  it("accepts a valid dataset, strips $schema, and sorts seasons by number", () => {
-    const files: ReadonlyArray<RawDatasetFile> = [
-      {
-        path: "seasons/3.json",
-        content: seasonFixture({
-          id: SEASON_3_ID,
-          number: 3,
-          title: null,
-          finaleDate: null,
-          dayCount: null,
-        }),
-      },
-      {
-        path: "seasons/1.json",
-        content: seasonFixture({
-          id: SEASON_1_ID,
-          number: 1,
-        }),
-      },
-    ];
-
-    const result = validateDataset(files);
+  it("accepts a valid multi-season dataset, strips $schema, and sorts seasons by number", () => {
+    const fixture = createBaseDatasetFixture();
+    const result = validateDataset(fixture.toFiles());
 
     expect(Result.isSuccess(result)).toBe(true);
 
@@ -70,164 +45,1004 @@ describe("validateDataset", () => {
       return;
     }
 
-    expect(result.success.seasons.map((season) => season.number)).toEqual([1, 3]);
+    expect(result.success.seasons.map((season) => season.number)).toEqual([1, 2]);
     expect(result.success.seasons[0]).not.toHaveProperty("$schema");
     expect(result.success.seasons[1]?.title).toBeNull();
-
-    const derived = deriveDataset(result.success);
-
-    expect(derived.seasons).toEqual(result.success.seasons);
+    expect(result.success.castaways).toHaveLength(9);
   });
 
-  it("reports a duplicate ID across two seasons with both paths", () => {
-    const files: ReadonlyArray<RawDatasetFile> = [
-      {
-        path: "seasons/1.json",
-        content: seasonFixture({ id: SEASON_1_ID, number: 1 }),
-      },
-      {
-        path: "seasons/2.json",
-        content: seasonFixture({ id: SEASON_1_ID, number: 2 }),
-      },
-    ];
+  describe("files and schema decoding", () => {
+    it("reports missing castaways.json at path castaways.json", () => {
+      const fixture = createBaseDatasetFixture();
+      const violations = expectViolations([{ path: "seasons/1.json", content: fixture.season1 }]);
 
-    const result = validateDataset(files);
-
-    expect(Result.isFailure(result)).toBe(true);
-
-    if (Result.isSuccess(result)) {
-      return;
-    }
-
-    const paths = result.failure.violations.map((violation) => violation.path);
-
-    expect(paths).toContain("seasons/1.json › id");
-    expect(paths).toContain("seasons/2.json › id");
-    expect(result.failure.violations).toHaveLength(2);
-  });
-
-  it("reports a bad ID prefix with its field path", () => {
-    const files: ReadonlyArray<RawDatasetFile> = [
-      {
-        path: "seasons/1.json",
-        content: seasonFixture({
-          id: "cst_01M9BT4N54Y11B9EKFDRC461MT",
-          number: 1,
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "castaways.json",
+          message: expect.stringContaining("Missing required file"),
         }),
-      },
-    ];
+      );
+    });
 
-    const result = validateDataset(files);
+    it("reports duplicate castaways.json files", () => {
+      const fixture = createBaseDatasetFixture();
 
-    expect(Result.isFailure(result)).toBe(true);
+      const violations = expectViolations([
+        ...fixture.toFiles(),
+        { path: "castaways.json", content: fixture.castawaysFile },
+      ]);
 
-    if (Result.isSuccess(result)) {
-      return;
-    }
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "castaways.json",
+          message: expect.stringContaining("Duplicate file"),
+        }),
+      );
+    });
 
-    expect(result.failure.violations).toEqual([
-      expect.objectContaining({
-        path: "seasons/1.json › id",
-        message: expect.stringContaining("szn_"),
-      }),
-    ]);
+    it("reports a bad ID prefix with its field path", () => {
+      const fixture = createBaseDatasetFixture();
+
+      fixture.season1.id = "cst_01M9BT4N54Y11B9EKFDRC461MT";
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › id",
+          message: expect.stringContaining("szn_"),
+        }),
+      );
+    });
+
+    it("reports file-number mismatch and duplicate season numbers", () => {
+      const fixture = createBaseDatasetFixture();
+
+      fixture.season2.number = 1;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › number",
+          message: expect.stringContaining("does not match file path"),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › number",
+          message: expect.stringContaining("Duplicate season number 1"),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › number",
+          message: expect.stringContaining("Duplicate season number 1"),
+        }),
+      );
+    });
+
+    it("reports non-object root content at the file path", () => {
+      const violations = expectViolations([
+        { path: "castaways.json", content: { castaways: [] } },
+        { path: "seasons/1.json", content: "not an object" },
+      ]);
+
+      expect(violations[0]?.path).toBe("seasons/1.json");
+    });
+
+    it("collects schema and cross-row violations across multiple files in a single pass", () => {
+      const fixture = createBaseDatasetFixture();
+
+      // Schema errors in season 1
+      const badSeason1 = {
+        ...fixture.season1,
+        id: "cst_01M9BT4N54Y11B9EKFDRC461MT",
+        number: 0,
+        premiereDate: "not-a-date",
+        unexpectedField: true,
+      };
+
+      // Cross-row errors in castaways.json + season 2
+      fixture.castawaysFile.castaways.push({
+        id: makeId("cst", 999),
+        name: "Orphan Player",
+        birthDate: null,
+      });
+
+      const exitedInTc1 = at(fixture.season2.appearances, 2).id;
+
+      at(at(fixture.season2.tribalCouncils, 1).votes, 0).targetId = exitedInTc1;
+
+      const violations = expectViolations([
+        { path: "castaways.json", content: fixture.castawaysFile },
+        { path: "seasons/1.json", content: badSeason1 },
+        { path: "seasons/2.json", content: fixture.season2 },
+        { path: "seasons/not-a-number.json", content: fixture.season2 },
+        { path: "other.json", content: {} },
+      ]);
+
+      const paths = violations.map((violation) => violation.path);
+
+      expect(paths).toContain("seasons/1.json › id");
+      expect(paths).toContain("seasons/1.json › number");
+      expect(paths).toContain("seasons/1.json › premiereDate");
+      expect(paths).toContain("seasons/1.json › unexpectedField");
+      expect(paths).toContain("seasons/2.json › tribalCouncils[1].votes[0].targetId");
+      expect(paths).toContain("castaways.json › castaways[9].id");
+      expect(paths).toContain("seasons/not-a-number.json");
+      expect(paths).toContain("other.json");
+    });
   });
 
-  it("reports file-number mismatch and duplicate season numbers", () => {
-    const files: ReadonlyArray<RawDatasetFile> = [
-      {
-        path: "seasons/1.json",
-        content: seasonFixture({ id: SEASON_1_ID, number: 1 }),
-      },
-      {
-        path: "seasons/2.json",
-        content: seasonFixture({ id: SEASON_2_ID, number: 1 }),
-      },
-    ];
+  describe("identity rules", () => {
+    it("reports duplicate IDs across castaways, seasons, and nested entities", () => {
+      const fixture = createBaseDatasetFixture();
+      const duplicateCastawayId = at(fixture.castawaysFile.castaways, 0).id;
 
-    const result = validateDataset(files);
+      at(fixture.castawaysFile.castaways, 1).id = duplicateCastawayId;
 
-    expect(Result.isFailure(result)).toBe(true);
+      const duplicateVoteId = at(at(fixture.season1.tribalCouncils, 0).votes, 0).id;
 
-    if (Result.isSuccess(result)) {
-      return;
-    }
+      at(at(fixture.season2.tribalCouncils, 0).votes, 0).id = duplicateVoteId;
 
-    const paths = result.failure.violations.map((violation) => violation.path);
+      const duplicateSeasonId = fixture.season1.id;
 
-    expect(paths).toContain("seasons/1.json › number");
-    expect(paths).toContain("seasons/2.json › number");
-    expect(
-      result.failure.violations.some(
-        (violation) =>
-          violation.path === "seasons/2.json › number" &&
-          violation.message.includes("does not match file path"),
-      ),
-    ).toBe(true);
+      fixture.season2.id = duplicateSeasonId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "castaways.json › castaways[0].id",
+          message: expect.stringContaining(duplicateCastawayId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "castaways.json › castaways[1].id",
+          message: expect.stringContaining(duplicateCastawayId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › id",
+          message: expect.stringContaining(duplicateSeasonId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › id",
+          message: expect.stringContaining(duplicateSeasonId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].votes[0].id",
+          message: expect.stringContaining(duplicateVoteId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › tribalCouncils[0].votes[0].id",
+          message: expect.stringContaining(duplicateVoteId),
+        }),
+      );
+    });
+
+    it("reports unresolved references including cross-season references", () => {
+      const fixture = createBaseDatasetFixture();
+      const unknownCastaway = makeId("cst", 888);
+      const unknownTribe = makeId("trb", 888);
+      const unknownCouncil = makeId("tc", 888);
+      const season1EpisodeId = at(fixture.season1.episodes, 0).id;
+      const season1AppearanceId = at(fixture.season1.appearances, 0).id;
+      const season2AppearanceId = at(fixture.season2.appearances, 0).id;
+
+      at(fixture.season2.appearances, 1).castawayId = unknownCastaway;
+      at(fixture.season2.tribalCouncils, 0).episodeId = season1EpisodeId;
+      at(at(fixture.season2.tribalCouncils, 0).votes, 0).targetId = season1AppearanceId;
+      at(fixture.season2.tribeMemberships, 0).tribeId = unknownTribe;
+      at(fixture.season2.exits, 0).tribalCouncilId = unknownCouncil;
+      at(requireFtc(fixture.season1.finalTribalCouncil).juryVotes, 0).jurorId = season2AppearanceId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › appearances[1].castawayId",
+          message: expect.stringContaining(unknownCastaway),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › tribalCouncils[0].episodeId",
+          message: expect.stringContaining(season1EpisodeId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › tribalCouncils[0].votes[0].targetId",
+          message: expect.stringContaining(season1AppearanceId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › tribeMemberships[0].tribeId",
+          message: expect.stringContaining(unknownTribe),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › exits[0].tribalCouncilId",
+          message: expect.stringContaining(unknownCouncil),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › finalTribalCouncil.juryVotes[0].jurorId",
+          message: expect.stringContaining(season2AppearanceId),
+        }),
+      );
+    });
+
+    it("reports duplicate Appearance per (Season, Castaway)", () => {
+      const fixture = createBaseDatasetFixture();
+      const duplicateCastawayId = at(fixture.season2.appearances, 0).castawayId;
+
+      at(fixture.season2.appearances, 1).castawayId = duplicateCastawayId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › appearances[0].castawayId",
+          message: expect.stringContaining(duplicateCastawayId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › appearances[1].castawayId",
+          message: expect.stringContaining(duplicateCastawayId),
+        }),
+      );
+    });
+
+    it("reports duplicate Tribe name within a Season", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(fixture.season1.tribes, 1).name = "Coral";
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribes[0].name",
+          message: expect.stringContaining("Coral"),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribes[1].name",
+          message: expect.stringContaining("Coral"),
+        }),
+      );
+    });
+
+    it("reports duplicate Exit per Appearance", () => {
+      const fixture = createBaseDatasetFixture();
+      const duplicateAppearanceId = at(fixture.season2.exits, 0).appearanceId;
+
+      at(fixture.season2.exits, 1).appearanceId = duplicateAppearanceId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › exits[0].appearanceId",
+          message: expect.stringContaining(duplicateAppearanceId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › exits[1].appearanceId",
+          message: expect.stringContaining(duplicateAppearanceId),
+        }),
+      );
+    });
+
+    it("reports duplicate Jury Vote per Juror", () => {
+      const fixture = createBaseDatasetFixture();
+      const ftc = requireFtc(fixture.season1.finalTribalCouncil);
+      const jurorId = at(ftc.juryVotes, 0).jurorId;
+
+      at(ftc.juryVotes, 1).jurorId = jurorId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › finalTribalCouncil.juryVotes[0].jurorId",
+          message: expect.stringContaining(jurorId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › finalTribalCouncil.juryVotes[1].jurorId",
+          message: expect.stringContaining(jurorId),
+        }),
+      );
+    });
+
+    it("reports duplicate tribeIds on a Tribal Council", () => {
+      const fixture = createBaseDatasetFixture();
+      const council = at(fixture.season1.tribalCouncils, 0);
+      const tribeId = at(council.tribeIds, 0);
+
+      council.tribeIds.push(tribeId);
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].tribeIds[0]",
+          message: expect.stringContaining(tribeId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].tribeIds[1]",
+          message: expect.stringContaining(tribeId),
+        }),
+      );
+    });
   });
 
-  it("collects every schema and cross-row violation in a single pass", () => {
-    const files: ReadonlyArray<RawDatasetFile> = [
-      {
-        path: "seasons/1.json",
-        content: {
-          ...seasonFixture({
-            id: "cst_01M9BT4N54Y11B9EKFDRC461MT",
-            number: 0,
-            premiereDate: "not-a-date",
-          }),
-          unexpectedField: true,
+  describe("episode rules", () => {
+    it("reports gaps in Episode numbers", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(fixture.season1.episodes, 3).number = 5;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › episodes",
+          message: expect.stringContaining("missing: 4"),
+        }),
+      );
+    });
+
+    it("reports Episode with firstDay greater than lastDay", () => {
+      const fixture = createBaseDatasetFixture();
+      const episode = at(fixture.season1.episodes, 0);
+
+      episode.firstDay = 5;
+      episode.lastDay = 3;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › episodes[0].lastDay",
+          message: expect.stringContaining("lastDay (3) cannot be earlier than firstDay (5)"),
+        }),
+      );
+    });
+  });
+
+  describe("phase rules", () => {
+    it("reports gaps in Phase ordinals", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(fixture.season1.phases, 2).ordinal = 4;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › phases",
+          message: expect.stringContaining("missing: 3"),
+        }),
+      );
+    });
+
+    it("reports when ordinal-1 Phase is not original or does not start at Episode 1", () => {
+      const fixture = createBaseDatasetFixture();
+      const firstPhase = at(fixture.season2.phases, 0);
+
+      firstPhase.kind = "swap";
+      firstPhase.startEpisodeId = at(fixture.season2.episodes, 1).id;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › phases[0].kind",
+          message: expect.stringContaining('must have kind "original"'),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › phases[0].startEpisodeId",
+          message: expect.stringContaining("must start at Episode 1"),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › phases",
+          message: expect.stringContaining('must have an "original" Phase'),
+        }),
+      );
+    });
+
+    it("reports multiple original Phases", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(fixture.season1.phases, 1).kind = "original";
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › phases[1].kind",
+          message: expect.stringContaining('exactly one "original" Phase'),
+        }),
+      );
+    });
+
+    it("reports Phase start Episodes that do not strictly increase with ordinal", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(fixture.season1.phases, 2).startEpisodeId = at(fixture.season1.episodes, 1).id;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › phases[2].startEpisodeId",
+          message: expect.stringContaining("must be after Phase 2 start Episode (2)"),
+        }),
+      );
+    });
+
+    it("reports merged Phase that is not last and multiple merged Phases", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(fixture.season1.phases, 1).kind = "merged";
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › phases[1].kind",
+          message: expect.stringContaining('at most one "merged" Phase'),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › phases[1].kind",
+          message: expect.stringContaining("must be the last Phase"),
+        }),
+      );
+    });
+
+    it("reports merged Phase whose memberships do not use exactly one Tribe", () => {
+      const fixture = createBaseDatasetFixture();
+      const coralTribeId = at(fixture.season1.tribes, 0).id;
+      const mergedPhaseId = at(fixture.season1.phases, 2).id;
+
+      const mergedMembership = fixture.season1.tribeMemberships.find(
+        (m) => m.phaseId === mergedPhaseId,
+      );
+
+      if (mergedMembership === undefined) {
+        throw new Error("Expected merged phase membership");
+      }
+
+      mergedMembership.tribeId = coralTribeId;
+
+      const twoTribeViolations = expectViolations(fixture.toFiles());
+
+      expect(twoTribeViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › phases[2]",
+          message: expect.stringContaining("must use exactly one Tribe (found 2"),
+        }),
+      );
+
+      // Remove all merged phase memberships -> found 0
+      fixture.season1.tribeMemberships = fixture.season1.tribeMemberships.filter(
+        (m) => m.phaseId !== mergedPhaseId,
+      );
+
+      const zeroTribeViolations = expectViolations(fixture.toFiles());
+
+      expect(zeroTribeViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › phases[2]",
+          message: expect.stringContaining("must use exactly one Tribe (found 0)"),
+        }),
+      );
+    });
+  });
+
+  describe("tribe membership rules", () => {
+    it("reports an Appearance missing a membership in the first Phase", () => {
+      const fixture = createBaseDatasetFixture();
+      const missingAppearance = at(fixture.season2.appearances, 0);
+
+      fixture.season2.tribeMemberships = fixture.season2.tribeMemberships.filter(
+        (m) => m.appearanceId !== missingAppearance.id,
+      );
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › appearances[0].id",
+          message: expect.stringContaining(missingAppearance.id),
+        }),
+      );
+    });
+
+    it("reports a membership starting after its Appearance's Exit by Episode", () => {
+      const fixture = createBaseDatasetFixture();
+      const zaraId = at(fixture.season1.appearances, 5).id; // exited in Ep 1
+      const swapPhaseId = at(fixture.season1.phases, 1).id; // starts Ep 2
+      const coralTribeId = at(fixture.season1.tribes, 0).id;
+
+      fixture.season1.tribeMemberships.push({
+        id: makeId("mbr", 901),
+        appearanceId: zaraId,
+        phaseId: swapPhaseId,
+        tribeId: coralTribeId,
+        startEpisodeId: null,
+        startDay: null,
+      });
+
+      const membershipIndex = fixture.season1.tribeMemberships.length - 1;
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: `seasons/1.json › tribeMemberships[${membershipIndex}].phaseId`,
+          message: expect.stringContaining("starts at Episode 2, after its Exit in Episode 1"),
+        }),
+      );
+    });
+
+    it("reports a membership starting after its Appearance's Exit by Day in the same Episode", () => {
+      const fixture = createBaseDatasetFixture();
+      const eliId = at(fixture.season1.appearances, 4).id; // exited Ep 2 Day 6
+      const swapPhaseId = at(fixture.season1.phases, 1).id;
+      const coralTribeId = at(fixture.season1.tribes, 0).id;
+      const ep2Id = at(fixture.season1.episodes, 1).id;
+
+      fixture.season1.tribeMemberships.push({
+        id: makeId("mbr", 902),
+        appearanceId: eliId,
+        phaseId: swapPhaseId,
+        tribeId: coralTribeId,
+        startEpisodeId: ep2Id,
+        startDay: 7,
+      });
+
+      const membershipIndex = fixture.season1.tribeMemberships.length - 1;
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: `seasons/1.json › tribeMemberships[${membershipIndex}].startDay`,
+          message: expect.stringContaining("starts on Day 7, after its Exit on Day 6"),
+        }),
+      );
+    });
+
+    it("reports a within-Phase move starting outside its Phase bounds", () => {
+      const fixture = createBaseDatasetFixture();
+      const ep1Id = at(fixture.season1.episodes, 0).id;
+      const ep3Id = at(fixture.season1.episodes, 2).id;
+
+      // Move in Phase 2 (Ep 2..before Ep 3): set to Ep 1 (too early)
+      const moveIndex = fixture.season1.tribeMemberships.findIndex(
+        (m) => m.startEpisodeId !== null,
+      );
+
+      at(fixture.season1.tribeMemberships, moveIndex).startEpisodeId = ep1Id;
+
+      const earlyViolations = expectViolations(fixture.toFiles());
+
+      expect(earlyViolations).toContainEqual(
+        expect.objectContaining({
+          path: `seasons/1.json › tribeMemberships[${moveIndex}].startEpisodeId`,
+          message: expect.stringContaining("before Phase 2 start Episode 2"),
+        }),
+      );
+
+      // Set to Ep 3 (at/after next Phase 3 start Episode 3)
+      at(fixture.season1.tribeMemberships, moveIndex).startEpisodeId = ep3Id;
+
+      const lateViolations = expectViolations(fixture.toFiles());
+
+      expect(lateViolations).toContainEqual(
+        expect.objectContaining({
+          path: `seasons/1.json › tribeMemberships[${moveIndex}].startEpisodeId`,
+          message: expect.stringContaining("before Phase 3 start Episode 3"),
+        }),
+      );
+    });
+
+    it("reports a Tribe with no Tribe Memberships", () => {
+      const fixture = createBaseDatasetFixture();
+      const unusedTribeId = makeId("trb", 999);
+
+      fixture.season2.tribes.push({
+        id: unusedTribeId,
+        name: "Unused",
+        color: null,
+      });
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › tribes[2].id",
+          message: expect.stringContaining(unusedTribeId),
+        }),
+      );
+    });
+  });
+
+  describe("tribal council and vote rules", () => {
+    it("reports gaps in Tribal Council numbers", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(fixture.season1.tribalCouncils, 1).number = 3;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils",
+          message: expect.stringContaining("missing: 2"),
+        }),
+      );
+    });
+
+    it("reports a Tribal Council with no attending Tribes", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(fixture.season1.tribalCouncils, 0).tribeIds = [];
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].tribeIds",
+          message: expect.stringContaining("must have at least one Tribe"),
+        }),
+      );
+    });
+
+    it("reports a Tribal Council with no linked Exit", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(fixture.season1.exits, 0).tribalCouncilId = null;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].id",
+          message: expect.stringContaining("has no linked Exit"),
+        }),
+      );
+    });
+
+    it("reports an attending Tribe with no members in the council's active Phase", () => {
+      const fixture = createBaseDatasetFixture();
+      // TC 2 is in Ep 3 (Phase 3 = merged, only Atoll has members); Reef has no members in Phase 3
+      const reefTribeId = at(fixture.season1.tribes, 1).id;
+
+      at(fixture.season1.tribalCouncils, 1).tribeIds = [reefTribeId];
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[1].tribeIds[0]",
+          message: expect.stringContaining("has no members in Phase 3"),
+        }),
+      );
+    });
+
+    it("reports gaps in Vote rounds per Tribal Council", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(at(fixture.season1.tribalCouncils, 0).votes, 3).round = 3;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].votes",
+          message: expect.stringContaining("missing: 2"),
+        }),
+      );
+    });
+
+    it("reports a Vote cast by or targeting an Appearance that exited in an earlier Episode", () => {
+      const fixture = createBaseDatasetFixture();
+      const zaraId = at(fixture.season1.appearances, 5).id; // exited Ep 1
+      const eliId = at(fixture.season1.appearances, 4).id; // exited Ep 2
+
+      // TC 2 is in Ep 3
+      const tc2Votes = at(fixture.season1.tribalCouncils, 1).votes;
+
+      at(tc2Votes, 0).voterId = zaraId;
+      at(tc2Votes, 1).targetId = eliId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[1].votes[0].voterId",
+          message: expect.stringContaining(zaraId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[1].votes[1].targetId",
+          message: expect.stringContaining(eliId),
+        }),
+      );
+    });
+
+    it("reports a Vote cast by an Appearance that exited at a lower-numbered council in the same Episode", () => {
+      const fixture = createBaseDatasetFixture();
+      // Season 2 Ep 2 has TC 1 (Owen exits) and TC 2 (Priya exits)
+      const owenId = at(fixture.season2.appearances, 2).id;
+
+      at(at(fixture.season2.tribalCouncils, 1).votes, 0).voterId = owenId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › tribalCouncils[1].votes[0].voterId",
+          message: expect.stringContaining(owenId),
+        }),
+      );
+    });
+
+    it("reports a Vote by an Appearance that left earlier in the same Episode without a council (camp medevac)", () => {
+      const fixture = createBaseDatasetFixture();
+      // Season 2 Ep 2: Exit order 1 becomes a camp medevac before TC 2 (whose Exit is order 2).
+      const medevacked = at(fixture.season2.exits, 0);
+
+      medevacked.kind = "medevac";
+      medevacked.tribalCouncilId = null;
+      at(at(fixture.season2.tribalCouncils, 1).votes, 0).voterId = medevacked.appearanceId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › tribalCouncils[1].votes[0].voterId",
+          message: expect.stringContaining(medevacked.appearanceId),
+        }),
+      );
+    });
+
+    it("does not check Vote tallies or require Votes on a fire-making Tribal Council", () => {
+      const fixture = createBaseDatasetFixture();
+
+      // Season 2 TC 2 is a fire_making exit -> empty votes allowed
+      at(fixture.season2.tribalCouncils, 1).votes = [];
+
+      // Season 1 TC 1 has votes not targeting the exited player -> tallies not checked
+      const aliceId = at(fixture.season1.appearances, 0).id;
+
+      for (const vote of at(fixture.season1.tribalCouncils, 0).votes) {
+        vote.targetId = aliceId;
+      }
+
+      const result = validateDataset(fixture.toFiles());
+
+      expect(Result.isSuccess(result)).toBe(true);
+    });
+  });
+
+  describe("exit rules", () => {
+    it("reports gaps in Exit orders", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(fixture.season1.exits, 2).order = 4;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › exits",
+          message: expect.stringContaining("missing: 3"),
+        }),
+      );
+    });
+
+    it("reports Exit order disagreeing with Episode order", () => {
+      const fixture = createBaseDatasetFixture();
+
+      // Order 2 is Ep 2, order 3 is Ep 3 -> swap orders so order 3 is in Ep 2 (earlier than order 2 in Ep 3)
+      at(fixture.season1.exits, 1).order = 3;
+      at(fixture.season1.exits, 2).order = 2;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › exits[1].episodeId",
+          message: expect.stringContaining("Exit order 3"),
+        }),
+      );
+    });
+
+    it("reports Exit whose linked Tribal Council is in a different Episode", () => {
+      const fixture = createBaseDatasetFixture();
+
+      // Exit 2 (medevac in Ep 2) linked to TC 1 (in Ep 1)
+      at(fixture.season1.exits, 1).tribalCouncilId = at(fixture.season1.tribalCouncils, 0).id;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › exits[1].tribalCouncilId",
+          message: expect.stringContaining("linked Tribal Council 1"),
+        }),
+      );
+    });
+  });
+
+  describe("final tribal council rules", () => {
+    it("reports Winner who has an Exit (not a Finalist)", () => {
+      const fixture = createBaseDatasetFixture();
+      const exitedDevonId = at(fixture.season1.appearances, 3).id;
+
+      requireFtc(fixture.season1.finalTribalCouncil).winnerId = exitedDevonId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › finalTribalCouncil.winnerId",
+          message: expect.stringContaining("not a Finalist"),
+        }),
+      );
+    });
+
+    it("reports Jury Vote targeting an Appearance who has an Exit", () => {
+      const fixture = createBaseDatasetFixture();
+      const exitedDevonId = at(fixture.season1.appearances, 3).id;
+
+      at(requireFtc(fixture.season1.finalTribalCouncil).juryVotes, 0).finalistId = exitedDevonId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › finalTribalCouncil.juryVotes[0].finalistId",
+          message: expect.stringContaining("not a Finalist"),
+        }),
+      );
+    });
+
+    it("reports Winner who is beaten or tied in Jury Votes", () => {
+      const fixture = createBaseDatasetFixture();
+      const ftc = requireFtc(fixture.season1.finalTribalCouncil);
+      const bobId = at(fixture.season1.appearances, 1).id;
+      const caraId = at(fixture.season1.appearances, 2).id;
+
+      // 1-1-1 three-way tie -> Alice (winner) does not have strictly the most
+      at(ftc.juryVotes, 1).finalistId = bobId;
+      at(ftc.juryVotes, 2).finalistId = caraId;
+
+      const tieViolations = expectViolations(fixture.toFiles());
+
+      expect(tieViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › finalTribalCouncil.winnerId",
+          message: expect.stringContaining("strictly more Jury Votes"),
+        }),
+      );
+
+      // Bob 2 votes, Alice 1 vote -> Alice beaten
+      at(ftc.juryVotes, 2).finalistId = bobId;
+
+      const beatenViolations = expectViolations(fixture.toFiles());
+
+      expect(beatenViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › finalTribalCouncil.winnerId",
+          message: expect.stringContaining("strictly more Jury Votes"),
+        }),
+      );
+    });
+
+    it("allows a Finalist to cast a tie-breaking Jury Vote", () => {
+      const fixture = createBaseDatasetFixture();
+      const aliceId = at(fixture.season1.appearances, 0).id;
+      const bobId = at(fixture.season1.appearances, 1).id;
+      const caraId = at(fixture.season1.appearances, 2).id;
+
+      // 1-1 tie between Alice and Bob from two exited jurors, broken by Finalist Cara for Alice
+      requireFtc(fixture.season1.finalTribalCouncil).juryVotes = [
+        {
+          id: makeId("jvt", 101),
+          jurorId: at(fixture.season1.appearances, 3).id,
+          finalistId: aliceId,
         },
-      },
-      {
-        path: "seasons/2.json",
-        content: seasonFixture({ id: SEASON_2_ID, number: 2 }),
-      },
-      {
-        path: "seasons/3.json",
-        content: seasonFixture({ id: SEASON_2_ID, number: 4 }),
-      },
-      {
-        path: "seasons/not-a-number.json",
-        content: seasonFixture({ id: SEASON_3_ID, number: 5 }),
-      },
-    ];
+        {
+          id: makeId("jvt", 102),
+          jurorId: at(fixture.season1.appearances, 4).id,
+          finalistId: bobId,
+        },
+        { id: makeId("jvt", 103), jurorId: caraId, finalistId: aliceId },
+      ];
 
-    const result = validateDataset(files);
+      const result = validateDataset(fixture.toFiles());
 
-    expect(Result.isFailure(result)).toBe(true);
-
-    if (Result.isSuccess(result)) {
-      return;
-    }
-
-    const paths = result.failure.violations.map((violation) => violation.path);
-
-    expect(paths).toContain("seasons/1.json › id");
-    expect(paths).toContain("seasons/1.json › number");
-    expect(paths).toContain("seasons/1.json › premiereDate");
-    expect(paths).toContain("seasons/1.json › unexpectedField");
-    expect(paths).toContain("seasons/2.json › id");
-    expect(paths).toContain("seasons/3.json › id");
-    expect(paths).toContain("seasons/3.json › number");
-    expect(paths).toContain("seasons/not-a-number.json");
+      expect(Result.isSuccess(result)).toBe(true);
+    });
   });
 
-  it("reports non-object root content at the file path", () => {
-    const result = validateDataset([{ path: "seasons/1.json", content: "not an object" }]);
+  describe("castaway rules", () => {
+    it("reports a Castaway with no Appearances in any Season", () => {
+      const fixture = createBaseDatasetFixture();
+      const orphanId = makeId("cst", 777);
 
-    expect(Result.isFailure(result)).toBe(true);
+      fixture.castawaysFile.castaways.push({
+        id: orphanId,
+        name: "No Season",
+        birthDate: null,
+      });
 
-    if (Result.isSuccess(result)) {
-      return;
-    }
+      const violations = expectViolations(fixture.toFiles());
 
-    expect(result.failure.violations[0]?.path).toBe("seasons/1.json");
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "castaways.json › castaways[9].id",
+          message: expect.stringContaining(orphanId),
+        }),
+      );
+    });
   });
 });
 
-describe("seasonJsonSchema", () => {
-  it("generates a Draft 2020-12 schema allowing $schema and rejecting excess keys", () => {
+describe("JSON schema generators", () => {
+  it("generates seasonJsonSchema as Draft 2020-12 allowing $schema and rejecting excess keys", () => {
     const schema = seasonJsonSchema();
 
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
@@ -242,6 +1057,22 @@ describe("seasonJsonSchema", () => {
       "premiereDate",
       "finaleDate",
       "dayCount",
+      "episodes",
+      "tribes",
+      "phases",
+      "appearances",
+      "tribeMemberships",
+      "tribalCouncils",
+      "exits",
+      "finalTribalCouncil",
     ]);
+  });
+
+  it("generates castawaysJsonSchema as Draft 2020-12 allowing $schema and rejecting excess keys", () => {
+    const schema = castawaysJsonSchema();
+
+    expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
+    expect(schema.additionalProperties).toBe(false);
+    expect(schema.required).toEqual(["castaways"]);
   });
 });

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "castaways": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^cst_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a cst_ ID (cst_ followed by an uppercase ULID)"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a value with a length of at least 1"
+          },
+          "birthDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+                "description": "a calendar date as YYYY-MM-DD"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "birthDate"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "castaways"
+  ],
+  "additionalProperties": false,
+  "title": "Outwit Castaways",
+  "description": "Every Castaway in the dataset."
+}

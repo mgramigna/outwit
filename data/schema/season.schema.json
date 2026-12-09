@@ -114,6 +114,637 @@
         }
       ]
     },
+    "episodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^epi_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a epi_ ID (epi_ followed by an uppercase ULID)"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "an integer",
+            "allOf": [
+              {
+                "minimum": 1,
+                "description": "a value greater than or equal to 1"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "a value with a length of at least 1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "airDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+                "description": "a calendar date as YYYY-MM-DD"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "firstDay": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "an integer",
+                "allOf": [
+                  {
+                    "minimum": 1,
+                    "description": "a value greater than or equal to 1"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastDay": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "an integer",
+                "allOf": [
+                  {
+                    "minimum": 1,
+                    "description": "a value greater than or equal to 1"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "airDate",
+          "firstDay",
+          "lastDay"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "tribes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^trb_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a trb_ ID (trb_ followed by an uppercase ULID)"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a value with a length of at least 1"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$",
+                "description": "a hex color as #RRGGBB"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "color"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "phases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^phs_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a phs_ ID (phs_ followed by an uppercase ULID)"
+          },
+          "ordinal": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "an integer",
+            "allOf": [
+              {
+                "minimum": 1,
+                "description": "a value greater than or equal to 1"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "original",
+              "swap",
+              "merged"
+            ]
+          },
+          "startEpisodeId": {
+            "type": "string",
+            "pattern": "^epi_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a epi_ ID (epi_ followed by an uppercase ULID)"
+          },
+          "startDay": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "an integer",
+                "allOf": [
+                  {
+                    "minimum": 1,
+                    "description": "a value greater than or equal to 1"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ordinal",
+          "kind",
+          "startEpisodeId",
+          "startDay"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "appearances": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a apr_ ID (apr_ followed by an uppercase ULID)"
+          },
+          "castawayId": {
+            "type": "string",
+            "pattern": "^cst_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a cst_ ID (cst_ followed by an uppercase ULID)"
+          },
+          "billedName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a value with a length of at least 1"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "an integer",
+                "allOf": [
+                  {
+                    "minimum": 0,
+                    "description": "a value greater than or equal to 0"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hometown": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "a value with a length of at least 1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occupation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "a value with a length of at least 1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "castawayId",
+          "billedName",
+          "age",
+          "hometown",
+          "occupation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "tribeMemberships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^mbr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a mbr_ ID (mbr_ followed by an uppercase ULID)"
+          },
+          "appearanceId": {
+            "type": "string",
+            "pattern": "^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a apr_ ID (apr_ followed by an uppercase ULID)"
+          },
+          "phaseId": {
+            "type": "string",
+            "pattern": "^phs_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a phs_ ID (phs_ followed by an uppercase ULID)"
+          },
+          "tribeId": {
+            "type": "string",
+            "pattern": "^trb_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a trb_ ID (trb_ followed by an uppercase ULID)"
+          },
+          "startEpisodeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^epi_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+                "description": "a epi_ ID (epi_ followed by an uppercase ULID)"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startDay": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "an integer",
+                "allOf": [
+                  {
+                    "minimum": 1,
+                    "description": "a value greater than or equal to 1"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "appearanceId",
+          "phaseId",
+          "tribeId",
+          "startEpisodeId",
+          "startDay"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "tribalCouncils": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^tc_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a tc_ ID (tc_ followed by an uppercase ULID)"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "an integer",
+            "allOf": [
+              {
+                "minimum": 1,
+                "description": "a value greater than or equal to 1"
+              }
+            ]
+          },
+          "episodeId": {
+            "type": "string",
+            "pattern": "^epi_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a epi_ ID (epi_ followed by an uppercase ULID)"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "an integer",
+                "allOf": [
+                  {
+                    "minimum": 1,
+                    "description": "a value greater than or equal to 1"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tribeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^trb_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+              "description": "a trb_ ID (trb_ followed by an uppercase ULID)"
+            }
+          },
+          "votes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^vot_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+                  "description": "a vot_ ID (vot_ followed by an uppercase ULID)"
+                },
+                "round": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "an integer",
+                  "allOf": [
+                    {
+                      "minimum": 1,
+                      "description": "a value greater than or equal to 1"
+                    }
+                  ]
+                },
+                "voterId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+                      "description": "a apr_ ID (apr_ followed by an uppercase ULID)"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "targetId": {
+                  "type": "string",
+                  "pattern": "^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+                  "description": "a apr_ ID (apr_ followed by an uppercase ULID)"
+                },
+                "nullified": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "round",
+                "voterId",
+                "targetId",
+                "nullified"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "episodeId",
+          "day",
+          "tribeIds",
+          "votes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "exits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^ext_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a ext_ ID (ext_ followed by an uppercase ULID)"
+          },
+          "appearanceId": {
+            "type": "string",
+            "pattern": "^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a apr_ ID (apr_ followed by an uppercase ULID)"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "an integer",
+            "allOf": [
+              {
+                "minimum": 1,
+                "description": "a value greater than or equal to 1"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voted_out",
+              "rock_draw",
+              "fire_making",
+              "medevac",
+              "quit",
+              "removed",
+              "other"
+            ]
+          },
+          "episodeId": {
+            "type": "string",
+            "pattern": "^epi_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a epi_ ID (epi_ followed by an uppercase ULID)"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "an integer",
+                "allOf": [
+                  {
+                    "minimum": 1,
+                    "description": "a value greater than or equal to 1"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tribalCouncilId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^tc_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+                "description": "a tc_ ID (tc_ followed by an uppercase ULID)"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "appearanceId",
+          "order",
+          "kind",
+          "episodeId",
+          "day",
+          "tribalCouncilId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "finalTribalCouncil": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^ftc_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+              "description": "a ftc_ ID (ftc_ followed by an uppercase ULID)"
+            },
+            "episodeId": {
+              "type": "string",
+              "pattern": "^epi_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+              "description": "a epi_ ID (epi_ followed by an uppercase ULID)"
+            },
+            "day": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "an integer",
+                  "allOf": [
+                    {
+                      "minimum": 1,
+                      "description": "a value greater than or equal to 1"
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "winnerId": {
+              "type": "string",
+              "pattern": "^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+              "description": "a apr_ ID (apr_ followed by an uppercase ULID)"
+            },
+            "juryVotes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^jvt_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+                    "description": "a jvt_ ID (jvt_ followed by an uppercase ULID)"
+                  },
+                  "jurorId": {
+                    "type": "string",
+                    "pattern": "^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+                    "description": "a apr_ ID (apr_ followed by an uppercase ULID)"
+                  },
+                  "finalistId": {
+                    "type": "string",
+                    "pattern": "^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+                    "description": "a apr_ ID (apr_ followed by an uppercase ULID)"
+                  }
+                },
+                "required": [
+                  "id",
+                  "jurorId",
+                  "finalistId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "episodeId",
+            "day",
+            "winnerId",
+            "juryVotes"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "$schema": {
       "type": "string"
     }
@@ -127,9 +758,17 @@
     "filmingEnd",
     "premiereDate",
     "finaleDate",
-    "dayCount"
+    "dayCount",
+    "episodes",
+    "tribes",
+    "phases",
+    "appearances",
+    "tribeMemberships",
+    "tribalCouncils",
+    "exits",
+    "finalTribalCouncil"
   ],
   "additionalProperties": false,
   "title": "Outwit Season",
-  "description": "Authored Season-level facts for a single US Survivor season."
+  "description": "One US Survivor Season and everything scoped to it."
 }
