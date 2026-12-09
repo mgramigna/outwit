@@ -4,6 +4,9 @@ import type Api from "./worker.ts";
 
 export const PRODUCTION_DOMAIN = "outwit.dev";
 export const PRODUCTION_API_ROUTE_PATTERN = `${PRODUCTION_DOMAIN}/api*`;
+
+// No trailing wildcard: matches only the bare domain's root, which the Worker redirects to the docs.
+export const PRODUCTION_ROOT_ROUTE_PATTERN = `${PRODUCTION_DOMAIN}/`;
 export const PRODUCTION_API_URL = `https://${PRODUCTION_DOMAIN}/api`;
 
 export const productionRouting = Effect.fn("productionRouting")(function* (
@@ -26,5 +29,11 @@ export const productionRouting = Effect.fn("productionRouting")(function* (
     script: api.workerName,
   });
 
-  return { apexRecord, apiRoute };
+  const rootRoute = yield* Cloudflare.Workers.WorkerRoute("RootRoute", {
+    zoneId: zone.zoneId,
+    pattern: PRODUCTION_ROOT_ROUTE_PATTERN,
+    script: api.workerName,
+  });
+
+  return { apexRecord, apiRoute, rootRoute };
 });
