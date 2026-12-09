@@ -3,6 +3,7 @@ import * as Alchemy from "alchemy";
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import { Stage } from "alchemy/Stage";
 import { Effect, Layer } from "effect";
+import { PRODUCTION_API_URL, productionRouting } from "./infra/production.ts";
 import Api from "./infra/worker.ts";
 
 export default Alchemy.Stack(
@@ -27,6 +28,12 @@ export default Alchemy.Stack(
 
     const api = yield* Api;
 
-    return { url: api.url };
+    if (dev) {
+      return { url: api.url };
+    }
+
+    yield* productionRouting(api);
+
+    return { url: PRODUCTION_API_URL };
   }),
 );
