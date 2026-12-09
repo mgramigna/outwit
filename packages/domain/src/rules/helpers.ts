@@ -1,17 +1,5 @@
 import type { DatasetViolation } from "../validate.ts";
 
-export function compareText(a: string, b: string): number {
-  if (a < b) {
-    return -1;
-  }
-
-  if (a > b) {
-    return 1;
-  }
-
-  return 0;
-}
-
 export function formatViolationPath(filePath: string, fieldPath: string): string {
   return fieldPath === "" ? filePath : `${filePath} › ${fieldPath}`;
 }

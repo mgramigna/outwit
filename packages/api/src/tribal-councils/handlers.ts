@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { OutwitApi } from "../api.ts";
-import { fetchLimit, paginate, resolveLimit } from "../http/pagination.ts";
+import { fetchPage } from "../http/pagination.ts";
 import { SeasonPathId, TribalCouncilPathId } from "../http/path-ids.ts";
 import { TribalCouncilList, TribalCouncilsCursor } from "./api.ts";
 import { TribalCouncilRepository } from "./repository.ts";
@@ -14,29 +14,22 @@ export const TribalCouncilsHandlers = HttpApiBuilder.group(
       const tribalCouncils = yield* TribalCouncilRepository;
 
       return handlers
-        .handle("listBySeason", ({ params, query }) => {
-          const limit = resolveLimit(query.limit);
-
-          return SeasonPathId.find(params.id, (seasonId) =>
-            tribalCouncils.listBySeason({
-              seasonId,
-              limit: fetchLimit(limit),
-              after: query.cursor,
-              episode: query.episode,
-            }),
-          ).pipe(
-            Effect.map((rows) =>
-              TribalCouncilList.make(
-                paginate(
-                  rows,
+        .handle("listBySeason", ({ params, query }) =>
+          fetchPage(
+            TribalCouncilsCursor,
+            query.limit,
+            (limit) =>
+              SeasonPathId.find(params.id, (seasonId) =>
+                tribalCouncils.listBySeason({
+                  seasonId,
                   limit,
-                  TribalCouncilsCursor,
-                  (council) => [council.number, council.id] as const,
-                ),
+                  after: query.cursor,
+                  episode: query.episode,
+                }),
               ),
-            ),
-          );
-        })
+            (council) => [council.number, council.id] as const,
+          ).pipe(Effect.map((page) => TribalCouncilList.make(page))),
+        )
         .handle("get", ({ params }) =>
           TribalCouncilPathId.find(params.id, tribalCouncils.findById),
         );

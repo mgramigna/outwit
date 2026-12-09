@@ -1,5 +1,5 @@
 import { AppearanceId, Castaway, CastawayId, PositiveInt, SeasonId } from "@outwit/domain";
-import { Context, Effect, Layer, Option, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { persistenceError, type PersistenceError } from "../persistence.ts";
 import { SeasonSummary } from "../summaries.ts";
@@ -74,25 +74,6 @@ const toCastawayAppearance = (row: CastawayAppearanceRow): CastawayAppearance =>
     }),
     placement: row.placement,
   });
-
-const groupAppearancesByCastaway = (
-  rows: ReadonlyArray<CastawayAppearanceRow>,
-): ReadonlyMap<CastawayId, ReadonlyArray<CastawayAppearance>> => {
-  const byCastaway = new Map<CastawayId, Array<CastawayAppearance>>();
-
-  for (const row of rows) {
-    const appearance = toCastawayAppearance(row);
-    const existing = byCastaway.get(row.castawayId);
-
-    if (existing !== undefined) {
-      existing.push(appearance);
-    } else {
-      byCastaway.set(row.castawayId, [appearance]);
-    }
-  }
-
-  return byCastaway;
-};
 
 export const CastawayRepositoryLive = Layer.effect(
   CastawayRepository,
@@ -177,12 +158,12 @@ export const CastawayRepositoryLive = Layer.effect(
         { concurrency: "unbounded" },
       ).pipe(persistenceError("CastawayRepository.list"));
 
-      const appearancesByCastaway = groupAppearancesByCastaway(appearanceRows);
+      const appearancesByCastaway = Arr.groupBy(appearanceRows, (row) => row.castawayId);
 
       return castaways.map((castaway) =>
         CastawayDetail.make({
           ...castaway,
-          appearances: appearancesByCastaway.get(castaway.id) ?? [],
+          appearances: (appearancesByCastaway[castaway.id] ?? []).map(toCastawayAppearance),
         }),
       );
     });
