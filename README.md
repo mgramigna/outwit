@@ -1,0 +1,120 @@
+# Outwit
+
+A read-only HTTP API for US _Survivor_ data — seasons, castaways, appearances, episodes, tribes, phases, tribal councils, votes, exits, and final tribal councils.
+
+- **Base URL:** `https://outwit.dev/api`
+- **Interactive Docs:** [https://outwit.dev/api/docs](https://outwit.dev/api/docs)
+- **OpenAPI Spec:** [https://outwit.dev/api/openapi.json](https://outwit.dev/api/openapi.json)
+- **Authentication:** None required
+
+## Quick Start
+
+Fetch a season by number:
+
+```bash
+curl "https://outwit.dev/api/v1/seasons?number=1"
+```
+
+```json
+{
+  "data": [
+    {
+      "id": "szn_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+      "number": 1,
+      "title": "Borneo",
+      "location": "Pulau Tiga, Malaysia",
+      "filmingStart": "2000-03-13",
+      "filmingEnd": "2000-04-20",
+      "premiereDate": "2000-05-31",
+      "finaleDate": "2000-08-23",
+      "dayCount": 39,
+      "winner": {
+        "id": "apr_01ARZ3NDEKTSV4RRFFQ69G5FAW",
+        "castawayId": "cst_01ARZ3NDEKTSV4RRFFQ69G5FAX",
+        "billedName": "Richard Hatch"
+      }
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+Search castaways by name:
+
+```bash
+curl "https://outwit.dev/api/v1/castaways?name=hatch"
+```
+
+List a season's tribal councils (or filter to one episode):
+
+```bash
+curl "https://outwit.dev/api/v1/seasons/szn_01ARZ3NDEKTSV4RRFFQ69G5FAV/tribal-councils?episode=1"
+```
+
+## Endpoints
+
+All endpoints are `GET` (and `HEAD`) under `https://outwit.dev/api/v1`. Full request and response schemas are documented in the [interactive API reference](https://outwit.dev/api/docs) and [OpenAPI specification](https://outwit.dev/api/openapi.json).
+
+| Endpoint                                   | Query Parameters             | Description                                                           |
+| ------------------------------------------ | ---------------------------- | --------------------------------------------------------------------- |
+| `GET /v1/seasons`                          | `limit`, `cursor`, `number`  | List seasons, or filter by season number                              |
+| `GET /v1/seasons/:id`                      |                              | Get a season by ID                                                    |
+| `GET /v1/castaways`                        | `limit`, `cursor`, `name`    | List castaways, or filter by case-insensitive name substring          |
+| `GET /v1/castaways/:id`                    |                              | Get a castaway and their appearances                                  |
+| `GET /v1/castaways/:id/appearances`        | `limit`, `cursor`            | List a castaway's appearances across seasons                          |
+| `GET /v1/seasons/:id/appearances`          | `limit`, `cursor`            | List all castaway appearances in a season                             |
+| `GET /v1/appearances/:id`                  |                              | Get an appearance with placement, exit, and tribe memberships         |
+| `GET /v1/seasons/:id/episodes`             | `limit`, `cursor`            | List a season's episodes                                              |
+| `GET /v1/episodes/:id`                     |                              | Get an episode with its tribal councils and exits                     |
+| `GET /v1/seasons/:id/tribes`               | `limit`, `cursor`            | List a season's tribes                                                |
+| `GET /v1/tribes/:id`                       |                              | Get a tribe by ID                                                     |
+| `GET /v1/seasons/:id/phases`               | `limit`, `cursor`            | List a season's tribe phases (original, swaps, merge) and memberships |
+| `GET /v1/seasons/:id/tribal-councils`      | `limit`, `cursor`, `episode` | List a season's tribal councils, votes, and exits                     |
+| `GET /v1/tribal-councils/:id`              |                              | Get a tribal council by ID                                            |
+| `GET /v1/seasons/:id/final-tribal-council` |                              | Get a season's final tribal council, winner, and jury votes           |
+
+## Data Model
+
+A few concepts to keep in mind when navigating the API (see [GLOSSARY.md](./GLOSSARY.md) for full definitions):
+
+- **Castaway vs. Appearance:** A **Castaway** is a person; an **Appearance** is one Castaway competing in one **Season**. Returning castaways have one Castaway record and one Appearance per Season, with per-season billed details (name, age, hometown, occupation), placement, exit, and tribe memberships.
+- **Phases & Tribes:** A **Phase** captures each stretch where tribe structure is stable (original tribes, each swap, and the merge), along with every Appearance's tribe membership in that Phase.
+- **Tribal Council vs. Final Tribal Council:** **Tribal Councils** are meetings where castaways are voted out of the game; the **Final Tribal Council** is a separate resource where jurors vote for the Winner (and returns `404` for a Season that has not yet reached it).
+
+## Conventions
+
+### IDs
+
+Resources use prefixed ULIDs: `szn_` (Season), `cst_` (Castaway), `apr_` (Appearance), `epi_` (Episode), `trb_` (Tribe), `phs_` (Phase), `mbr_` (Tribe Membership), `tc_` (Tribal Council), `vot_` (Vote), `ext_` (Exit), `ftc_` (Final Tribal Council), and `jvt_` (Jury Vote).
+
+### Pagination
+
+List endpoints return `{ "data": [...], "nextCursor": string | null }`:
+
+- `limit` — Items per page (`1`–`100`, default `50`).
+- `cursor` — Opaque token from the previous response's `nextCursor`. `nextCursor` is `null` on the final page.
+
+### Caching
+
+`200` responses include `Cache-Control: public, max-age=300` and a weak `ETag`. Send `If-None-Match` with that `ETag` to receive `304 Not Modified` when the data has not changed. Error responses return `Cache-Control: no-store`.
+
+### Errors
+
+Errors use [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`):
+
+```json
+{
+  "type": "https://outwit.dev/api/docs#problem-invalid-request",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "One or more request parameters are invalid.",
+  "invalidParams": [
+    {
+      "name": "limit",
+      "reason": "Must be an integer between 1 and 100."
+    }
+  ]
+}
+```
+
+Branch on `type` rather than `detail`. See the [Errors section in the docs](https://outwit.dev/api/docs#problem-not-found) for the full list of problem types (`400`, `404`, `405`, `500`).
