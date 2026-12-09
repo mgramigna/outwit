@@ -178,8 +178,19 @@ describe("GET /api/docs", () => {
   );
 });
 
+describe("GET /", () => {
+  it.effect("redirects to the docs page", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/");
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe(DOCS_PATH);
+    }),
+  );
+});
+
 describe("wrong methods on the docs routes", () => {
-  it.effect.each([OPENAPI_PATH, DOCS_PATH])("returns 405 with Allow for POST %s", (path) =>
+  it.effect.each([OPENAPI_PATH, DOCS_PATH, "/"])("returns 405 with Allow for POST %s", (path) =>
     Effect.gen(function* () {
       const response = yield* request(web, "POST", path);
 

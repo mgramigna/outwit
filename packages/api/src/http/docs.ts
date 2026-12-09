@@ -7,8 +7,11 @@ export const OPENAPI_PATH = "/api/openapi.json" as const;
 
 export const DOCS_PATH = "/api/docs" as const;
 
+// The bare domain has nothing of its own to serve, so it sends visitors to the docs.
+export const ROOT_PATH = "/" as const;
+
 // GET routes served outside the HttpApi, so the problem boundary and caching know they exist.
-export const DOCS_GET_PATHS = [OPENAPI_PATH, DOCS_PATH] as const;
+export const DOCS_GET_PATHS = [OPENAPI_PATH, DOCS_PATH, ROOT_PATH] as const;
 
 // Matches the @scalar/api-reference version bundled in effect 4.2.1 whose heading-slug and
 // hash-routing logic we verified, while keeping the 4.9 MB inline bundle out of the Worker.
@@ -53,4 +56,11 @@ const DocsPageRoute = HttpApiScalar.layerCdn(OutwitApi, {
   version: SCALAR_VERSION,
 }).pipe(Layer.provide(ProblemAnchorMiddleware));
 
-export const DocsRoutes = Layer.mergeAll(OpenApiRoute, DocsPageRoute);
+// 302, not 301: browsers cache a permanent redirect indefinitely, and the root may serve its own page later.
+const RootRedirectRoute = HttpRouter.add(
+  "GET",
+  ROOT_PATH,
+  Effect.succeed(HttpServerResponse.redirect(DOCS_PATH)),
+);
+
+export const DocsRoutes = Layer.mergeAll(OpenApiRoute, DocsPageRoute, RootRedirectRoute);
