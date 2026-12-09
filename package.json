@@ -34,7 +34,8 @@
     "generate": "bun packages/api/scripts/generate.ts",
     "generate:check": "bun packages/api/scripts/generate.ts --check",
     "mint-id": "bun packages/domain/scripts/mint-id.ts",
-    "dev": "bun alchemy dev"
+    "dev": "bun alchemy dev",
+    "check:migrations": "node scripts/check-migrations.mjs"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
