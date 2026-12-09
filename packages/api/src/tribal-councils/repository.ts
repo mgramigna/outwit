@@ -8,7 +8,7 @@ import {
   TribeId,
   VoteId,
 } from "@outwit/domain";
-import { Context, Effect, Layer, Option, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { ExitRepository, ExitRepositoryLive } from "../exits/repository.ts";
 import { persistenceError, type PersistenceError, SqliteBoolean } from "../persistence.ts";
@@ -111,49 +111,6 @@ const toTribalCouncilVote = (row: VoteRow): TribalCouncilVote =>
     }),
     nullified: row.nullified,
   });
-
-const groupBy = <Item, Key>(
-  items: ReadonlyArray<Item>,
-  keyOf: (item: Item) => Key,
-): ReadonlyMap<Key, ReadonlyArray<Item>> => {
-  const grouped = new Map<Key, Array<Item>>();
-
-  for (const item of items) {
-    const key = keyOf(item);
-    const existing = grouped.get(key);
-
-    if (existing !== undefined) {
-      existing.push(item);
-    } else {
-      grouped.set(key, [item]);
-    }
-  }
-
-  return grouped;
-};
-
-const groupExitsByTribalCouncil = (
-  exits: ReadonlyArray<ExitSummary>,
-): ReadonlyMap<TribalCouncilId, ReadonlyArray<ExitSummary>> => {
-  const grouped = new Map<TribalCouncilId, Array<ExitSummary>>();
-
-  for (const exit of exits) {
-    if (exit.tribalCouncil === null) {
-      continue;
-    }
-
-    const key = exit.tribalCouncil.id;
-    const existing = grouped.get(key);
-
-    if (existing !== undefined) {
-      existing.push(exit);
-    } else {
-      grouped.set(key, [exit]);
-    }
-  }
-
-  return grouped;
-};
 
 const TribalCouncilRepositoryLayer = Layer.effect(
   TribalCouncilRepository,
@@ -309,39 +266,32 @@ const TribalCouncilRepositoryLayer = Layer.effect(
       // Every query needs only the Season ID, so they run concurrently.
       const [seasonOption, rows, tribeRows, voteRows, exits] = yield* Effect.all(
         [
-          findSeasonSummary(query.seasonId).pipe(
-            persistenceError("TribalCouncilRepository.listBySeason"),
-          ),
-          listTribalCouncilRows(query).pipe(
-            persistenceError("TribalCouncilRepository.listBySeason"),
-          ),
-          listSeasonTribes(query.seasonId).pipe(
-            persistenceError("TribalCouncilRepository.listBySeason"),
-          ),
-          listSeasonVotes(query.seasonId).pipe(
-            persistenceError("TribalCouncilRepository.listBySeason"),
-          ),
+          findSeasonSummary(query.seasonId),
+          listTribalCouncilRows(query),
+          listSeasonTribes(query.seasonId),
+          listSeasonVotes(query.seasonId),
           exitRepository.listBySeasonWithTribalCouncil(query.seasonId),
         ],
         { concurrency: "unbounded" },
-      );
+      ).pipe(persistenceError("TribalCouncilRepository.listBySeason"));
 
       if (Option.isNone(seasonOption)) {
         return Option.none<ReadonlyArray<TribalCouncilDetail>>();
       }
 
-      const tribesByCouncil = groupBy(tribeRows, (row) => row.tribalCouncilId);
-      const votesByCouncil = groupBy(voteRows, (row) => row.tribalCouncilId);
-      const exitsByCouncil = groupExitsByTribalCouncil(exits);
+      const tribesByCouncil = Arr.groupBy(tribeRows, (row) => row.tribalCouncilId);
+      const votesByCouncil = Arr.groupBy(voteRows, (row) => row.tribalCouncilId);
+      // Every exit here was at a Tribal Council (the query filters on it), so none land under "".
+      const exitsByCouncil = Arr.groupBy(exits, (exit) => exit.tribalCouncil?.id ?? "");
       const season = seasonOption.value;
 
       const details = rows.map((row) => {
-        const tribes = (tribesByCouncil.get(row.id) ?? []).map((tribe) =>
+        const tribes = (tribesByCouncil[row.id] ?? []).map((tribe) =>
           TribeSummary.make({ id: tribe.id, name: tribe.name }),
         );
 
-        const votes = (votesByCouncil.get(row.id) ?? []).map(toTribalCouncilVote);
-        const councilExits: ReadonlyArray<ExitSummary> = exitsByCouncil.get(row.id) ?? [];
+        const votes = (votesByCouncil[row.id] ?? []).map(toTribalCouncilVote);
+        const councilExits: ReadonlyArray<ExitSummary> = exitsByCouncil[row.id] ?? [];
 
         return TribalCouncilDetail.make({
           id: row.id,
@@ -365,15 +315,13 @@ const TribalCouncilRepositoryLayer = Layer.effect(
     const findById = Effect.fn("TribalCouncilRepository.findById")(function* (id: TribalCouncilId) {
       const [councilOption, tribes, voteRows, exits] = yield* Effect.all(
         [
-          findTribalCouncilWithSeason(id).pipe(
-            persistenceError("TribalCouncilRepository.findById"),
-          ),
-          listTribalCouncilTribes(id).pipe(persistenceError("TribalCouncilRepository.findById")),
-          listTribalCouncilVotes(id).pipe(persistenceError("TribalCouncilRepository.findById")),
+          findTribalCouncilWithSeason(id),
+          listTribalCouncilTribes(id),
+          listTribalCouncilVotes(id),
           exitRepository.listByTribalCouncil(id),
         ],
         { concurrency: "unbounded" },
-      );
+      ).pipe(persistenceError("TribalCouncilRepository.findById"));
 
       if (Option.isNone(councilOption)) {
         return Option.none<TribalCouncilDetail>();

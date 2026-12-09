@@ -165,3 +165,18 @@ export const paginate = <Item, Key extends ReadonlyArray<CursorScalar>>(
 
   return { data, nextCursor };
 };
+
+// One list request end to end: resolves the page size, asks `fetch` for the lookahead row count,
+// and cuts the rows into a page whose cursor is built from the last item's key.
+export const fetchPage = <Item, Key extends ReadonlyArray<CursorScalar>, E, R>(
+  cursor: CursorCodec<Key>,
+  limit: number | undefined,
+  fetch: (fetchLimit: number) => Effect.Effect<ReadonlyArray<Item>, E, R>,
+  keyOf: (item: Item) => NoInfer<Key>,
+): Effect.Effect<Page<Item>, E, R> => {
+  const pageLimit = resolveLimit(limit);
+
+  return Effect.map(fetch(fetchLimit(pageLimit)), (rows) =>
+    paginate(rows, pageLimit, cursor, keyOf),
+  );
+};

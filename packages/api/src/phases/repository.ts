@@ -9,7 +9,7 @@ import {
   TribeId,
   TribeMembershipId,
 } from "@outwit/domain";
-import { Context, Effect, Layer, Option, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { persistenceError, type PersistenceError } from "../persistence.ts";
 import { AppearanceSummary, EpisodeSummary, TribeSummary } from "../summaries.ts";
@@ -90,25 +90,6 @@ const toPhaseTribeMembership = (row: MembershipRow): PhaseTribeMembership =>
     startDay: row.startDay,
   });
 
-const groupMembershipsByPhase = (
-  rows: ReadonlyArray<MembershipRow>,
-): ReadonlyMap<PhaseId, ReadonlyArray<PhaseTribeMembership>> => {
-  const byPhase = new Map<PhaseId, Array<PhaseTribeMembership>>();
-
-  for (const row of rows) {
-    const existing = byPhase.get(row.phaseId);
-    const membership = toPhaseTribeMembership(row);
-
-    if (existing !== undefined) {
-      existing.push(membership);
-    } else {
-      byPhase.set(row.phaseId, [membership]);
-    }
-  }
-
-  return byPhase;
-};
-
 export const PhaseRepositoryLive = Layer.effect(
   PhaseRepository,
   Effect.gen(function* () {
@@ -186,7 +167,7 @@ export const PhaseRepositoryLive = Layer.effect(
       ).pipe(persistenceError("PhaseRepository.listBySeason"));
 
       return Option.map(season, () => {
-        const membershipsByPhase = groupMembershipsByPhase(memberships);
+        const membershipsByPhase = Arr.groupBy(memberships, (row) => row.phaseId);
 
         return phases.map((phase) =>
           PhaseDetail.make({
@@ -199,7 +180,7 @@ export const PhaseRepositoryLive = Layer.effect(
               title: phase.startEpisodeTitle,
             }),
             startDay: phase.startDay,
-            tribeMemberships: membershipsByPhase.get(phase.id) ?? [],
+            tribeMemberships: (membershipsByPhase[phase.id] ?? []).map(toPhaseTribeMembership),
           }),
         );
       });

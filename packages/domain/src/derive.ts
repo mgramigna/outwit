@@ -1,11 +1,10 @@
-import { Schema } from "effect";
+import { Order, Schema } from "effect";
 import { Appearance } from "./appearance.ts";
 import { Castaway } from "./castaway.ts";
 import type { Dataset } from "./dataset.ts";
 import { SeasonDataset } from "./dataset.ts";
 import type { AppearanceId, CastawayId, PhaseId, TribeId } from "./ids.ts";
 import { PositiveInt } from "./primitives.ts";
-import { compareText } from "./rules/helpers.ts";
 import type { Exit } from "./tribal-council.ts";
 import { Tribe } from "./tribes.ts";
 
@@ -62,6 +61,17 @@ export const DerivedDataset = Schema.Struct({
 });
 
 export interface DerivedDataset extends Schema.Schema.Type<typeof DerivedDataset> {}
+
+interface Identified {
+  readonly id: string;
+}
+
+const byId = Order.mapInput(Order.String, (item: Identified) => item.id);
+
+const byBilledNameThenId = Order.combine(
+  Order.mapInput(Order.String, (appearance: Appearance) => appearance.billedName),
+  byId,
+);
 
 function deriveSeason(
   season: Dataset["seasons"][number],
@@ -163,35 +173,31 @@ function deriveSeason(
     }
   }
 
-  const orderedExited = exitedAppearances.toSorted((a, b) => {
-    const aOrder = exitByAppearanceId.get(a.id)?.order ?? 0;
-    const bOrder = exitByAppearanceId.get(b.id)?.order ?? 0;
+  const orderedExited = exitedAppearances.toSorted(
+    Order.combine(
+      Order.mapInput(
+        Order.Number,
+        (appearance: Appearance) => exitByAppearanceId.get(appearance.id)?.order ?? 0,
+      ),
+      byId,
+    ),
+  );
 
-    return aOrder - bOrder || compareText(a.id, b.id);
-  });
-
-  const orderedRemaining =
-    ftc !== null
-      ? remainingAppearances.toSorted((a, b) => {
-          const aIsWinner = a.id === ftc.winnerId ? 1 : 0;
-          const bIsWinner = b.id === ftc.winnerId ? 1 : 0;
-
-          if (aIsWinner !== bIsWinner) {
-            return aIsWinner - bIsWinner;
-          }
-
-          const aPlacement = placementByAppearanceId.get(a.id) ?? 0;
-          const bPlacement = placementByAppearanceId.get(b.id) ?? 0;
-
-          if (aPlacement !== bPlacement) {
-            return bPlacement - aPlacement;
-          }
-
-          return compareText(a.billedName, b.billedName) || compareText(a.id, b.id);
-        })
-      : remainingAppearances.toSorted(
-          (a, b) => compareText(a.billedName, b.billedName) || compareText(a.id, b.id),
-        );
+  // With a Final Tribal Council: the Winner sorts last, then higher placements before lower ones.
+  const orderedRemaining = remainingAppearances.toSorted(
+    ftc === null
+      ? byBilledNameThenId
+      : Order.combineAll([
+          Order.mapInput(Order.Boolean, (appearance: Appearance) => appearance.id === ftc.winnerId),
+          Order.flip(
+            Order.mapInput(
+              Order.Number,
+              (appearance: Appearance) => placementByAppearanceId.get(appearance.id) ?? 0,
+            ),
+          ),
+          byBilledNameThenId,
+        ]),
+  );
 
   const bootOrderByAppearanceId = new Map<AppearanceId, number>();
   const orderedAll = [...orderedExited, ...orderedRemaining];
@@ -222,11 +228,17 @@ function deriveSeason(
 }
 
 export function deriveDataset(dataset: Dataset): DerivedDataset {
-  const castaways = [...dataset.castaways].toSorted(
-    (a, b) => compareText(a.name, b.name) || compareText(a.id, b.id),
+  const castaways = dataset.castaways.toSorted(
+    Order.combine(
+      Order.mapInput(Order.String, (castaway: Castaway) => castaway.name),
+      byId,
+    ),
   );
 
-  const sortedSeasons = [...dataset.seasons].toSorted((a, b) => a.number - b.number);
+  const sortedSeasons = dataset.seasons.toSorted(
+    Order.mapInput(Order.Number, (season: SeasonDataset) => season.number),
+  );
+
   const seenCastaways = new Set<CastawayId>();
   const seasons: Array<DerivedSeasonDataset> = [];
 

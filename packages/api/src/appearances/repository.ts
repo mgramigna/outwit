@@ -13,7 +13,7 @@ import {
   TribeId,
   TribeMembershipId,
 } from "@outwit/domain";
-import { Context, Effect, Layer, Option, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { persistenceError, type PersistenceError, SqliteBoolean } from "../persistence.ts";
 import {
@@ -267,25 +267,6 @@ const indexExitsByAppearance = (
   return byAppearance;
 };
 
-const groupMembershipsByAppearance = (
-  rows: ReadonlyArray<TribeMembershipRow>,
-): ReadonlyMap<AppearanceId, ReadonlyArray<AppearanceTribeMembership>> => {
-  const byAppearance = new Map<AppearanceId, Array<AppearanceTribeMembership>>();
-
-  for (const row of rows) {
-    const membership = toAppearanceTribeMembership(row);
-    const existing = byAppearance.get(row.appearanceId);
-
-    if (existing !== undefined) {
-      existing.push(membership);
-    } else {
-      byAppearance.set(row.appearanceId, [membership]);
-    }
-  }
-
-  return byAppearance;
-};
-
 export const AppearanceRepositoryLive = Layer.effect(
   AppearanceRepository,
   Effect.gen(function* () {
@@ -462,14 +443,14 @@ export const AppearanceRepositoryLive = Layer.effect(
       }
 
       const exitsByAppearance = indexExitsByAppearance(exitRows);
-      const membershipsByAppearance = groupMembershipsByAppearance(membershipRows);
+      const membershipsByAppearance = Arr.groupBy(membershipRows, (row) => row.appearanceId);
 
       return Option.some(
         appearanceRows.map((row) =>
           toAppearanceDetail(
             row,
             exitsByAppearance.get(row.id) ?? null,
-            membershipsByAppearance.get(row.id) ?? [],
+            (membershipsByAppearance[row.id] ?? []).map(toAppearanceTribeMembership),
           ),
         ),
       );
@@ -493,7 +474,7 @@ export const AppearanceRepositoryLive = Layer.effect(
       }
 
       const exitsByAppearance = indexExitsByAppearance(exitRows);
-      const membershipsByAppearance = groupMembershipsByAppearance(membershipRows);
+      const membershipsByAppearance = Arr.groupBy(membershipRows, (row) => row.appearanceId);
 
       return Option.some(
         appearanceRows.map((row) => ({
@@ -501,7 +482,7 @@ export const AppearanceRepositoryLive = Layer.effect(
           appearance: toAppearanceDetail(
             row,
             exitsByAppearance.get(row.id) ?? null,
-            membershipsByAppearance.get(row.id) ?? [],
+            (membershipsByAppearance[row.id] ?? []).map(toAppearanceTribeMembership),
           ),
         })),
       );

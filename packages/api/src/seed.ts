@@ -1,3 +1,4 @@
+import { Order } from "effect";
 import type {
   Castaway,
   DerivedAppearance,
@@ -36,9 +37,15 @@ const DELETE_TABLES = [
   "season",
 ] as const;
 
-function compareStrings(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+interface Identified {
+  readonly id: string;
 }
+
+const byId = Order.mapInput(Order.String, (row: Identified) => row.id);
+
+// Orders rows by a numeric key, breaking ties by ID so the generated SQL is deterministic.
+const byNumberThenId = <A extends Identified>(key: (row: A) => number): Order.Order<A> =>
+  Order.combine(Order.mapInput(Order.Number, key), byId);
 
 function sqlString(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
@@ -269,13 +276,11 @@ function buildLookups(season: DerivedSeasonDataset): SeasonOrderLookups {
   return { episodeNumber, phaseOrdinal, appearanceBootOrder, tribeById };
 }
 
-function compareTribes(a: DerivedTribe, b: DerivedTribe): number {
-  return (
-    a.firstPhaseOrdinal - b.firstPhaseOrdinal ||
-    compareStrings(a.name, b.name) ||
-    compareStrings(a.id, b.id)
-  );
-}
+const compareTribes = Order.combineAll([
+  Order.mapInput(Order.Number, (tribe: DerivedTribe) => tribe.firstPhaseOrdinal),
+  Order.mapInput(Order.String, (tribe: DerivedTribe) => tribe.name),
+  byId,
+]);
 
 function compareTribeIds(
   aId: TribeId,
@@ -289,16 +294,17 @@ function compareTribeIds(
     return compareTribes(a, b);
   }
 
-  return compareStrings(aId, bId);
+  return Order.String(aId, bId);
 }
 
 export function seedSql(dataset: DerivedDataset): string {
-  const orderedSeasons = [...dataset.seasons].toSorted(
-    (a, b) => a.number - b.number || compareStrings(a.id, b.id),
-  );
+  const orderedSeasons = dataset.seasons.toSorted(byNumberThenId((season) => season.number));
 
-  const orderedCastaways = [...dataset.castaways].toSorted(
-    (a, b) => compareStrings(a.name, b.name) || compareStrings(a.id, b.id),
+  const orderedCastaways = dataset.castaways.toSorted(
+    Order.combine(
+      Order.mapInput(Order.String, (castaway: Castaway) => castaway.name),
+      byId,
+    ),
   );
 
   const lookupsBySeason = new Map<SeasonId, SeasonOrderLookups>();
@@ -315,9 +321,7 @@ export function seedSql(dataset: DerivedDataset): string {
   ];
 
   for (const season of orderedSeasons) {
-    const episodes = [...season.episodes].toSorted(
-      (a, b) => a.number - b.number || compareStrings(a.id, b.id),
-    );
+    const episodes = season.episodes.toSorted(byNumberThenId((episode) => episode.number));
 
     for (const episode of episodes) {
       lines.push(episodeInsert(season.id, episode));
@@ -325,7 +329,7 @@ export function seedSql(dataset: DerivedDataset): string {
   }
 
   for (const season of orderedSeasons) {
-    const tribes = [...season.tribes].toSorted(compareTribes);
+    const tribes = season.tribes.toSorted(compareTribes);
 
     for (const tribe of tribes) {
       lines.push(tribeInsert(season.id, tribe));
@@ -333,9 +337,7 @@ export function seedSql(dataset: DerivedDataset): string {
   }
 
   for (const season of orderedSeasons) {
-    const phases = [...season.phases].toSorted(
-      (a, b) => a.ordinal - b.ordinal || compareStrings(a.id, b.id),
-    );
+    const phases = season.phases.toSorted(byNumberThenId((phase) => phase.ordinal));
 
     for (const phase of phases) {
       lines.push(phaseInsert(season.id, phase));
@@ -343,8 +345,8 @@ export function seedSql(dataset: DerivedDataset): string {
   }
 
   for (const season of orderedSeasons) {
-    const appearances = [...season.appearances].toSorted(
-      (a, b) => a.bootOrder - b.bootOrder || compareStrings(a.id, b.id),
+    const appearances = season.appearances.toSorted(
+      byNumberThenId((appearance) => appearance.bootOrder),
     );
 
     for (const appearance of appearances) {
@@ -355,7 +357,7 @@ export function seedSql(dataset: DerivedDataset): string {
   for (const season of orderedSeasons) {
     const lookups = lookupsBySeason.get(season.id);
 
-    const memberships = [...season.tribeMemberships].toSorted((a, b) => {
+    const memberships = season.tribeMemberships.toSorted((a, b) => {
       const aPhase = lookups?.phaseOrdinal.get(a.phaseId) ?? Number.MAX_SAFE_INTEGER;
       const bPhase = lookups?.phaseOrdinal.get(b.phaseId) ?? Number.MAX_SAFE_INTEGER;
 
@@ -380,7 +382,7 @@ export function seedSql(dataset: DerivedDataset): string {
           ? 0
           : (lookups?.episodeNumber.get(b.startEpisodeId) ?? Number.MAX_SAFE_INTEGER);
 
-      return aEpisode - bEpisode || compareStrings(a.id, b.id);
+      return aEpisode - bEpisode || byId(a, b);
     });
 
     for (const membership of memberships) {
@@ -391,9 +393,7 @@ export function seedSql(dataset: DerivedDataset): string {
   const orderedCouncilsBySeason = new Map<SeasonId, ReadonlyArray<TribalCouncil>>();
 
   for (const season of orderedSeasons) {
-    const councils = [...season.tribalCouncils].toSorted(
-      (a, b) => a.number - b.number || compareStrings(a.id, b.id),
-    );
+    const councils = season.tribalCouncils.toSorted(byNumberThenId((council) => council.number));
 
     orderedCouncilsBySeason.set(season.id, councils);
 
@@ -407,8 +407,8 @@ export function seedSql(dataset: DerivedDataset): string {
     const councils = orderedCouncilsBySeason.get(season.id) ?? [];
 
     for (const council of councils) {
-      const tribeIds = [...council.tribeIds].toSorted((a, b) =>
-        lookups === undefined ? compareStrings(a, b) : compareTribeIds(a, b, lookups.tribeById),
+      const tribeIds = council.tribeIds.toSorted((a, b) =>
+        lookups === undefined ? Order.String(a, b) : compareTribeIds(a, b, lookups.tribeById),
       );
 
       for (const tribeId of tribeIds) {
@@ -421,9 +421,7 @@ export function seedSql(dataset: DerivedDataset): string {
     const councils = orderedCouncilsBySeason.get(season.id) ?? [];
 
     for (const council of councils) {
-      const votes = [...council.votes].toSorted(
-        (a, b) => a.round - b.round || compareStrings(a.id, b.id),
-      );
+      const votes = council.votes.toSorted(byNumberThenId((vote) => vote.round));
 
       for (const vote of votes) {
         lines.push(voteInsert(season.id, council.id, vote));
@@ -432,9 +430,7 @@ export function seedSql(dataset: DerivedDataset): string {
   }
 
   for (const season of orderedSeasons) {
-    const exits = [...season.exits].toSorted(
-      (a, b) => a.order - b.order || compareStrings(a.id, b.id),
-    );
+    const exits = season.exits.toSorted(byNumberThenId((exit) => exit.order));
 
     for (const exit of exits) {
       lines.push(exitInsert(season.id, exit));
@@ -455,11 +451,11 @@ export function seedSql(dataset: DerivedDataset): string {
     const lookups = lookupsBySeason.get(season.id);
     const ftc = season.finalTribalCouncil;
 
-    const juryVotes = [...ftc.juryVotes].toSorted((a, b) => {
+    const juryVotes = ftc.juryVotes.toSorted((a, b) => {
       const aBoot = lookups?.appearanceBootOrder.get(a.jurorId) ?? Number.MAX_SAFE_INTEGER;
       const bBoot = lookups?.appearanceBootOrder.get(b.jurorId) ?? Number.MAX_SAFE_INTEGER;
 
-      return aBoot - bBoot || compareStrings(a.id, b.id);
+      return aBoot - bBoot || byId(a, b);
     });
 
     for (const juryVote of juryVotes) {

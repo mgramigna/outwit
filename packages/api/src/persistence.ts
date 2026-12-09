@@ -10,10 +10,13 @@ export class PersistenceError extends Schema.TaggedError<
 }) {}
 
 // Classifies every failure of a repository operation as a PersistenceError labelled with that operation.
+// A PersistenceError from a nested repository call passes through, keeping its more specific label.
 export const persistenceError =
   (operation: string) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, PersistenceError, R> =>
-    Effect.mapError(effect, (cause) => new PersistenceError({ operation, cause }));
+    Effect.mapError(effect, (cause) =>
+      cause instanceof PersistenceError ? cause : new PersistenceError({ operation, cause }),
+    );
 
 export const SqliteBoolean = Schema.Literals([0, 1]).pipe(
   Schema.decodeTo(
