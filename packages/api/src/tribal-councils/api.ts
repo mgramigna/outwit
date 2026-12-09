@@ -20,8 +20,6 @@ import {
   TribeSummary,
 } from "../summaries.ts";
 
-// Wire contract for Tribal Council routes. Handlers live in ./handlers.ts, D1 reads in ./repository.ts.
-
 export const TribalCouncilVote = Schema.Struct({
   id: VoteId,
   round: PositiveInt,
@@ -67,7 +65,6 @@ export const TribalCouncilsApi = HttpApiGroup.make("tribal-councils")
       error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("get", "/tribal-councils/:id", {
-      // IDs are opaque: never validate the prefix on the way in; an unknown ID is just a 404.
       params: { id: Schema.String },
       success: TribalCouncilDetail,
       error: [NotFoundProblemSchema, InternalProblemSchema],

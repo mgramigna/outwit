@@ -2,7 +2,6 @@ import { Schema } from "effect";
 import { AppearanceId, EpisodeId, FinalTribalCouncilId, JuryVoteId } from "./ids.ts";
 import { PositiveInt } from "./primitives.ts";
 
-// One Juror's vote for a Finalist (ADR 0003).
 export const JuryVote = Schema.Struct({
   id: JuryVoteId,
   jurorId: AppearanceId,

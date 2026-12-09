@@ -69,7 +69,6 @@ export const PhaseSummary = Schema.Struct({
 
 export interface PhaseSummary extends Schema.Schema.Type<typeof PhaseSummary> {}
 
-// An Exit as listed on an Episode or Tribal Council.
 export const ExitSummary = Schema.Struct({
   id: ExitId,
   appearance: AppearanceSummary,

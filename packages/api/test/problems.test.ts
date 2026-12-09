@@ -15,8 +15,6 @@ import {
   type WebHandler,
 } from "./support/app.ts";
 
-// Cross-cutting problem behaviour: unknown routes, unsupported methods, unexpected failures and the OpenAPI contract.
-
 const { mf, seeded, empty } = await startDatabases();
 const web = serveD1(seeded);
 

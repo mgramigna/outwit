@@ -9,8 +9,6 @@ import {
 } from "../http/problems.ts";
 import { AppearanceSummary, SeasonSummary } from "../summaries.ts";
 
-// Wire contract for Castaway routes. Handlers live in ./handlers.ts, D1 reads in ./repository.ts.
-
 export const CastawayAppearance = AppearanceSummary.pipe(
   Schema.fieldsAssign({
     season: SeasonSummary,
@@ -64,7 +62,6 @@ export const CastawaysApi = HttpApiGroup.make("castaways")
       error: [InvalidRequestProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("get", "/:id", {
-      // IDs are opaque: never validate the prefix on the way in; an unknown ID is just a 404.
       params: { id: Schema.String },
       success: CastawayDetail,
       error: [NotFoundProblemSchema, InternalProblemSchema],

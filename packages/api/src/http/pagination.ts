@@ -1,33 +1,7 @@
-/**
- * Shared keyset pagination machinery for Outwit list endpoints.
- *
- * ## How to add a list endpoint
- *
- * 1. Define the list's cursor codec with its contract tag (see `LIST_TAGS`) and
- *    sort-key column schemas (excluding the trailing `id`, which is always appended):
- *    ```ts
- *    export const TribesCursor = listCursor("tribes", [PositiveInt, Schema.String]);
- *    ```
- * 2. Define the response envelope schema with a unique OpenAPI identifier:
- *    ```ts
- *    export const TribeList = listResponse("TribeList", TribeDetail);
- *    export interface TribeList extends Schema.Schema.Type<typeof TribeList> {}
- *    ```
- * 3. Declare the endpoint with `listQueryParams(cursor)` (plus any endpoint-specific
- *    filter params such as `positiveIntQueryParam(description)`) and `InvalidRequestProblemSchema`:
- *    ```ts
- *    HttpApiEndpoint.get("list", "/", {
- *      query: { ...listQueryParams(TribesCursor) },
- *      success: TribeList,
- *      error: [InvalidRequestProblemSchema, InternalProblemSchema],
- *    })
- *    ```
- * 4. In the repository, query in the list's exact `(k..., id)` order, filter with
- *    `WHERE (k..., id) > (?..., ?)` when `after` is set, and fetch `LIMIT ${limit}`
- *    where the caller passes `fetchLimit(pageSize)` (`limit + 1`).
- * 5. In the handler, resolve the page size with `resolveLimit(query.limit)`, fetch
- *    `fetchLimit(limit)` rows, and build `{ data, nextCursor }` via `paginate(rows, limit, cursor, keyOf)`.
- */
+// Keyset pagination. Each list orders by (sort keys..., id), and its cursor is base64url JSON of
+// [list tag, ...the last row's sort keys, id], so a cursor from another list is a 400. Repositories
+// filter with a row-value `(k..., id) > (...)` and fetch `fetchLimit(limit)` (limit + 1) rows: the
+// extra row only signals that a next page exists.
 import { Effect, Result, Schema, SchemaIssue, SchemaTransformation } from "effect";
 import { Base64Url } from "effect/encoding";
 
@@ -105,7 +79,6 @@ export const LimitQueryParam = intQueryParam(
   ),
 );
 
-// A filter that must be a positive integer, e.g. `?number=` or `?episode=`.
 export const positiveIntQueryParam = (description: string) =>
   intQueryParam(description).pipe(
     Schema.check(

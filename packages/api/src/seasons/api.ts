@@ -14,8 +14,6 @@ import {
 } from "../http/problems.ts";
 import { AppearanceSummary } from "../summaries.ts";
 
-// Wire contract for Season routes. Handlers live in ./handlers.ts, D1 reads in ./repository.ts.
-
 export const SeasonDetail = Season.pipe(
   Schema.fieldsAssign({
     // The Season's Winner (from its Final Tribal Council), or `null` if it has no Final Tribal Council yet.
@@ -46,7 +44,6 @@ export const SeasonsApi = HttpApiGroup.make("seasons")
       error: [InvalidRequestProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("get", "/:id", {
-      // IDs are opaque: never validate the prefix on the way in; an unknown ID is just a 404.
       params: { id: Schema.String },
       success: SeasonDetail,
       error: [NotFoundProblemSchema, InternalProblemSchema],

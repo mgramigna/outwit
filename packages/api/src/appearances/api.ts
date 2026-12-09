@@ -23,8 +23,6 @@ import {
   TribeSummary,
 } from "../summaries.ts";
 
-// Wire contract for Appearance routes. Handlers live in ./handlers.ts, D1 reads in ./repository.ts.
-
 export const AppearanceExit = Schema.Struct({
   id: ExitId,
   kind: ExitKind,
@@ -99,7 +97,6 @@ export const AppearancesApi = HttpApiGroup.make("appearances")
       error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("get", "/appearances/:id", {
-      // IDs are opaque: never validate the prefix on the way in; an unknown ID is just a 404.
       params: { id: Schema.String },
       success: AppearanceDetail,
       error: [NotFoundProblemSchema, InternalProblemSchema],

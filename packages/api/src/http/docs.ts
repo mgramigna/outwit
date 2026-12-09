@@ -53,5 +53,4 @@ const DocsPageRoute = HttpApiScalar.layerCdn(OutwitApi, {
   version: SCALAR_VERSION,
 }).pipe(Layer.provide(ProblemAnchorMiddleware));
 
-// Serves `/api/openapi.json` and the interactive Scalar page at `/api/docs` outside `/api/v1`.
 export const DocsRoutes = Layer.mergeAll(OpenApiRoute, DocsPageRoute);

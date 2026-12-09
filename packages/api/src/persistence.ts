@@ -15,7 +15,6 @@ export const persistenceError =
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, PersistenceError, R> =>
     Effect.mapError(effect, (cause) => new PersistenceError({ operation, cause }));
 
-// A D1 boolean column (INTEGER 0/1 with a CHECK), decoded to a boolean.
 export const SqliteBoolean = Schema.Literals([0, 1]).pipe(
   Schema.decodeTo(
     Schema.Boolean,

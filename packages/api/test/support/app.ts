@@ -126,7 +126,6 @@ const unusedRepositories: Layer.Layer<Repositories> = Layer.mergeAll(
 );
 
 // The production routes over stand-in repositories, e.g. `Layer.mock(SeasonRepository, …)`.
-// Repositories not overridden are stubs that die when used.
 export const serveRepositories = <Overridden extends Repositories>(
   overrides: Layer.Layer<Overridden>,
   logger: Layer.Layer<never> = Layer.empty,

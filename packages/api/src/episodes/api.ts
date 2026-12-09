@@ -9,8 +9,6 @@ import {
 } from "../http/problems.ts";
 import { ExitSummary, SeasonSummary, TribalCouncilSummary } from "../summaries.ts";
 
-// Wire contract for Episode routes. Handlers live in ./handlers.ts, D1 reads in ./repository.ts.
-
 export const EpisodeDetail = Schema.Struct({
   id: Episode.fields.id,
   season: SeasonSummary,
@@ -42,7 +40,6 @@ export const EpisodesApi = HttpApiGroup.make("episodes")
       error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("get", "/episodes/:id", {
-      // IDs are opaque: never validate the prefix on the way in; an unknown ID is just a 404.
       params: { id: Schema.String },
       success: EpisodeDetail,
       error: [NotFoundProblemSchema, InternalProblemSchema],

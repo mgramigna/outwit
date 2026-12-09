@@ -151,7 +151,6 @@ export const PhaseRepositoryLive = Layer.effect(
       },
     });
 
-    // One season_id-filtered child query, ordered by (tribe name, billedName, id), grouped in TS.
     const listMemberships = SqlSchema.findAll({
       Request: SeasonId,
       Result: MembershipRow,

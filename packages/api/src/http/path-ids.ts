@@ -15,7 +15,6 @@ import { type InternalProblem, NotFoundProblem, orInternalProblem } from "./prob
 export interface PathId<A> {
   readonly notFound: (raw: string) => NotFoundProblem;
   readonly decode: (raw: string) => Effect.Effect<A, NotFoundProblem>;
-  // Decodes `raw`, then looks it up; a decode failure or `None` is this resource's 404.
   readonly find: <B, R>(
     raw: string,
     lookup: (id: A) => Effect.Effect<Option.Option<B>, PersistenceError, R>,

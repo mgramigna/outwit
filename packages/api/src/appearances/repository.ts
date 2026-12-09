@@ -303,7 +303,6 @@ export const AppearanceRepositoryLive = Layer.effect(
       execute: (id) => sql`SELECT id FROM season WHERE id = ${id}`,
     });
 
-    // Ordered by (season.number, appearance.id).
     const listCastawayAppearances = SqlSchema.findAll({
       Request: CastawayAppearancesRequest,
       Result: AppearanceRow,

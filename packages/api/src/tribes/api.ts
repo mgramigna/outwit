@@ -9,8 +9,6 @@ import {
 } from "../http/problems.ts";
 import { SeasonSummary } from "../summaries.ts";
 
-// Wire contract for Tribe routes. Handlers live in ./handlers.ts, D1 reads in ./repository.ts.
-
 export const TribeDetail = Schema.Struct({
   id: Tribe.fields.id,
   season: SeasonSummary,

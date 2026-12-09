@@ -21,10 +21,8 @@ import { TribalCouncilRepositoryLive } from "./tribal-councils/repository.ts";
 import { TribesHandlers } from "./tribes/handlers.ts";
 import { TribeRepositoryLive } from "./tribes/repository.ts";
 
-// Routes, docs, error boundary, and HTTP caching; needs every repository and ResponseVersion.
 // CachingMiddleware is provided to ProblemBoundary so it always registers first on HttpRouter
 // (running outermost around ProblemBoundary's 400/404/405/500 responses).
-// One line per resource group: add yours to both lists.
 const Handlers = Layer.mergeAll(
   SeasonsHandlers,
   CastawaysHandlers,

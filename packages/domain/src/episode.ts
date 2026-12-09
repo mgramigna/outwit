@@ -3,7 +3,6 @@ import { CalendarDate } from "./date.ts";
 import { EpisodeId } from "./ids.ts";
 import { PositiveInt } from "./primitives.ts";
 
-// One entry in a Season's numbered episode list (#5).
 export const Episode = Schema.Struct({
   id: EpisodeId,
   number: PositiveInt,

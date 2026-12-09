@@ -4,8 +4,6 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { InternalProblemSchema, NotFoundProblemSchema } from "../http/problems.ts";
 import { AppearanceSummary, EpisodeSummary, SeasonSummary } from "../summaries.ts";
 
-// Wire contract for Final Tribal Council routes. Handlers live in ./handlers.ts, D1 reads in ./repository.ts.
-
 export const JuryVoteDetail = Schema.Struct({
   id: JuryVoteId,
   juror: AppearanceSummary,

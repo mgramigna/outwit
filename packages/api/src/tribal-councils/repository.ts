@@ -306,7 +306,7 @@ const TribalCouncilRepositoryLayer = Layer.effect(
     const listBySeason = Effect.fn("TribalCouncilRepository.listBySeason")(function* (
       query: TribalCouncilListQuery,
     ) {
-      // Every query is keyed by the Season ID, so they all run in one concurrent round trip.
+      // Every query needs only the Season ID, so they run concurrently.
       const [seasonOption, rows, tribeRows, voteRows, exits] = yield* Effect.all(
         [
           findSeasonSummary(query.seasonId).pipe(

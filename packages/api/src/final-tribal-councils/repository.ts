@@ -103,7 +103,6 @@ export const FinalTribalCouncilRepositoryLive = Layer.effect(
         `,
     });
 
-    // Ordered by juror boot_order, then jury_vote id.
     const listJuryVotes = SqlSchema.findAll({
       Request: SeasonId,
       Result: JuryVoteRow,

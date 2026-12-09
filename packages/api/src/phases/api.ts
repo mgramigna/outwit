@@ -9,8 +9,6 @@ import {
 } from "../http/problems.ts";
 import { AppearanceSummary, EpisodeSummary, TribeSummary } from "../summaries.ts";
 
-// Wire contract for Phase routes. Handlers live in ./handlers.ts, D1 reads in ./repository.ts.
-
 export const PhaseTribeMembership = Schema.Struct({
   id: TribeMembershipId,
   appearance: AppearanceSummary,
