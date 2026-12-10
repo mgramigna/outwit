@@ -5,6 +5,7 @@ import {
   Effect,
   Layer,
   Option,
+  Predicate,
   Ref,
   Result,
   Schedule,
@@ -399,13 +400,73 @@ export const WikiClientLive = Layer.effect(
 
         const response = yield* requestJson("api.php", params, WikiQueryMetadataResponse);
 
-        // Template checks pass a narrow tltitles filter with tllimit=max so a 50-page batch fits
-        // in one response; a continuation token means results were truncated and cannot be trusted.
-        if (checkTemplates.length > 0 && response.continue !== undefined) {
-          return yield* new WikiDecodeError({
-            url: `${config.wikiBaseUrl}/api.php`,
-            detail: `MediaWiki truncated template check for batch (${checkTemplates.join(", ")})`,
-          });
+        const templatesByTitle = new Map<string, Set<string>>();
+
+        const recordPageTemplates = (
+          pages: ReadonlyArray<{
+            readonly title: string;
+            readonly templates?: ReadonlyArray<{ readonly title: string }> | undefined;
+          }>,
+        ): void => {
+          for (const page of pages) {
+            let set = templatesByTitle.get(page.title);
+
+            if (set === undefined) {
+              set = new Set<string>();
+              templatesByTitle.set(page.title, set);
+            }
+
+            for (const entry of page.templates ?? []) {
+              set.add(entry.title);
+            }
+          }
+        };
+
+        if (checkTemplates.length > 0) {
+          recordPageTemplates(response.query.pages);
+
+          // Follow MediaWiki `tlcontinue` pagination when templates span responses; ignore
+          // non-template continuations (such as `rvcontinue` on multi-revision pages).
+          const seenTlContinue = new Set<string>();
+          let currentContinue = response.continue;
+
+          while (
+            currentContinue !== undefined &&
+            Predicate.isString(currentContinue["tlcontinue"])
+          ) {
+            const tlcontinue = currentContinue["tlcontinue"];
+
+            if (seenTlContinue.has(tlcontinue)) {
+              return yield* new WikiDecodeError({
+                url: `${config.wikiBaseUrl}/api.php`,
+                detail: `MediaWiki repeated tlcontinue token "${tlcontinue}" for batch (${checkTemplates.join(", ")})`,
+              });
+            }
+
+            seenTlContinue.add(tlcontinue);
+
+            const continueToken = Predicate.isString(currentContinue["continue"])
+              ? currentContinue["continue"]
+              : "||";
+
+            const nextResponse = yield* requestJson(
+              "api.php",
+              {
+                action: "query",
+                titles: batch.join("|"),
+                redirects: "1",
+                prop: "templates",
+                tltitles: checkTemplates.join("|"),
+                tllimit: "max",
+                tlcontinue,
+                continue: continueToken,
+              },
+              WikiQueryMetadataResponse,
+            );
+
+            recordPageTemplates(nextResponse.query.pages);
+            currentContinue = nextResponse.continue;
+          }
         }
 
         const normalized = new Map<string, string>();
@@ -467,7 +528,7 @@ export const WikiClientLive = Layer.effect(
 
           const matchedTemplates =
             checkTemplates.length > 0
-              ? (page.templates ?? []).map((entry) => entry.title)
+              ? Array.from(templatesByTitle.get(page.title) ?? [])
               : undefined;
 
           const resolvedPage =

@@ -263,9 +263,73 @@ describe("extract: cast table", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported Swap tribe phase column", () =>
+  it.effect("extracts Swap and Post-Mutiny tribe phase columns in cast table", () =>
     Effect.gen(function* () {
       const html = yield* readFixture("cast", "swap-phase-unsupported.html");
+      const rows = yield* extractCastTable(html, castSource).pipe(Effect.provide(TestLayer));
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.tribes).toEqual([
+        { phaseLabel: "Original", slug: "kestrel", name: "Kestrel", status: null },
+        { phaseLabel: "Swapped", slug: "osprey", name: "Osprey", status: null },
+        { phaseLabel: "Merged", slug: "vespera", name: "Vespera", status: null },
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "extracts double-boot Finish cells (11th & 12th Voted Out / 2nd & 3rd Jury Members)",
+    () =>
+      Effect.gen(function* () {
+        const html = (yield* readFixture("cast", "swap-phase-unsupported.html")).replace(
+          "<td>Sole Survivor</td>",
+          "<td>11th &amp; 12th Voted Out<br />2nd &amp; 3rd Jury Members<br />Day 17</td>",
+        );
+
+        const rows = yield* extractCastTable(html, castSource).pipe(Effect.provide(TestLayer));
+
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.finish).toEqual([
+          {
+            events: [
+              { kind: "voted_out", ordinal: 11 },
+              { kind: "voted_out", ordinal: 12 },
+            ],
+            juryOrdinal: 2,
+            day: 17,
+            raw: "11th & 12th Voted Out / 2nd & 3rd Jury Members / Day 17",
+          },
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "extracts {{tribebox3}} tribe cells and structurally empty out-of-game cells without data-mw",
+    () =>
+      Effect.gen(function* () {
+        const html = (yield* readFixture("cast", "swap-phase-unsupported.html"))
+          .replace('"wt":"tribebox"', '"wt":"tribebox3"')
+          .replace(
+            `<td\n          data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Vespera"}}}}]}'\n        >\n          Vespera\n        </td>`,
+            `<td style="background-color: rgb(166, 166, 166);"></td>`,
+          );
+
+        const rows = yield* extractCastTable(html, castSource).pipe(Effect.provide(TestLayer));
+
+        expect(rows[0]?.tribes).toEqual([
+          { phaseLabel: "Original", slug: "kestrel", name: "Kestrel", status: null },
+          { phaseLabel: "Swapped", slug: "osprey", name: "Osprey", status: null },
+          { phaseLabel: "Merged", slug: null, name: null, status: "out" },
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("fails loudly on unsupported Outcasts tribe phase column", () =>
+    Effect.gen(function* () {
+      const html = (yield* readFixture("cast", "swap-phase-unsupported.html")).replace(
+        "<th>Swapped</th>",
+        "<th>Outcasts Twist</th>",
+      );
 
       yield* expectExtractError(
         extractCastTable(html, castSource).pipe(Effect.provide(TestLayer)),
@@ -494,34 +558,73 @@ describe("extract: episode guide", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported revote tally in episode guide", () =>
+  it.effect("extracts multi-round revote and tiebreaker tallies in episode guide", () =>
     Effect.gen(function* () {
       const html = yield* readFixture("epguide", "revote-unsupported.html");
 
-      yield* expectExtractError(
-        extractEpisodeGuide(html, epguideSource).pipe(Effect.provide(TestLayer)),
-        {
-          kind: "unsupported_shape",
-          table: "epguide",
-          source: epguideSource,
-          cellIncludes: "ep 1",
-        },
+      const episodes = yield* extractEpisodeGuide(html, epguideSource).pipe(
+        Effect.provide(TestLayer),
       );
+
+      expect(episodes).toHaveLength(1);
+      expect(episodes[0]?.departures).toEqual([
+        {
+          names: ["Caleb"],
+          rounds: ["2-2", "2-1"],
+          tribeKey: "kestrel",
+          finish: [
+            {
+              events: [{ kind: "voted_out", ordinal: 1 }],
+              juryOrdinal: null,
+              day: 3,
+              raw: "1st Voted Out / Day 3",
+            },
+          ],
+        },
+      ]);
+
+      const deadlockHtml = html
+        .replace("Caleb (2-2; 2-1)", "Caleb (3-3; 2-2; Tiebreaker)")
+        .replace("Caleb (2-2; 2-1)", "Caleb (3-3; 2-2; Tiebreaker)");
+
+      const deadlockEpisodes = yield* extractEpisodeGuide(deadlockHtml, epguideSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(deadlockEpisodes[0]?.departures[0]?.rounds).toEqual(["3-3", "2-2", "Tiebreaker"]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported double-boot departure in episode guide", () =>
+  it.effect("extracts double-boot departures (A & B, 11th & 12th Voted Out) in episode guide", () =>
     Effect.gen(function* () {
-      const html = yield* readFixture("epguide", "double-boot-unsupported.html");
-
-      yield* expectExtractError(
-        extractEpisodeGuide(html, epguideSource).pipe(Effect.provide(TestLayer)),
-        {
-          kind: "unsupported_shape",
-          table: "epguide",
-          source: epguideSource,
-        },
+      const html = (yield* readFixture("epguide", "double-boot-unsupported.html")).replace(
+        "<td>1st Voted Out<br />Day 3</td>",
+        "<td>11th &amp; 12th Voted Out<br />2nd &amp; 3rd Jury Members<br />Day 17</td>",
       );
+
+      const episodes = yield* extractEpisodeGuide(html, epguideSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(episodes).toHaveLength(1);
+      expect(episodes[0]?.departures).toEqual([
+        {
+          names: ["Caleb", "Owen"],
+          rounds: ["4-2"],
+          tribeKey: "kestrel",
+          finish: [
+            {
+              events: [
+                { kind: "voted_out", ordinal: 11 },
+                { kind: "voted_out", ordinal: 12 },
+              ],
+              juryOrdinal: 2,
+              day: 17,
+              raw: "11th & 12th Voted Out / 2nd & 3rd Jury Members / Day 17",
+            },
+          ],
+        },
+      ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -541,20 +644,56 @@ describe("extract: episode guide", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported Exiled column in episode guide", () =>
-    Effect.gen(function* () {
-      const html = yield* readFixture("epguide", "exiled-unsupported.html");
+  it.effect(
+    "ignores optional Exiled, Journey, and plural Ratings/Share headers, stray empty rows, Jury Vote summary rows, and {{tribebox3}} cells",
+    () =>
+      Effect.gen(function* () {
+        const html = (yield* readFixture("epguide", "exiled-unsupported.html"))
+          .replace(
+            '<th rowspan="2">Exiled</th>',
+            '<th rowspan="2">Exiled</th><th rowspan="2">Journey</th>',
+          )
+          .replace("<td>1</td>", '<td rowspan="2">1</td>')
+          .replace('<td>"First Tide"</td>', '<td rowspan="2">"First Tide"</td>')
+          .replace("<td>May 1, 2025</td>", '<td rowspan="2">May 1, 2025</td>')
+          .replace("<td>Owen</td>", "<td>Owen</td><td>None</td>")
+          .replace(
+            '<th rowspan="2">Finish</th>',
+            '<th rowspan="2">Finish</th><th rowspan="2">Ratings/Share (18-49)</th>',
+          )
+          .replace(
+            "<td>1st Voted Out<br />Day 3</td>",
+            '<td>1st Voted Out<br />Day 3</td><td rowspan="2">2.1/7</td>',
+          )
+          .replace('"wt":"tribebox"', '"wt":"tribebox3"')
+          .replace(
+            "</tbody>",
+            `<tr><td colspan="4">Jury Vote</td><td>Maya (2-0)</td><td>Sole Survivor</td></tr><tr></tr></tbody>`,
+          );
 
-      yield* expectExtractError(
-        extractEpisodeGuide(html, epguideSource).pipe(Effect.provide(TestLayer)),
-        {
-          kind: "unsupported_shape",
-          table: "epguide",
-          source: epguideSource,
-          cellIncludes: "header",
-        },
-      );
-    }).pipe(Effect.provide(NodeServices.layer)),
+        const episodes = yield* extractEpisodeGuide(html, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(episodes).toHaveLength(1);
+        expect(episodes[0]?.departures[0]?.names).toEqual(["Caleb"]);
+        expect(episodes[0]?.departures[0]?.tribeKey).toBe("kestrel");
+
+        const riHtml = (yield* readFixture("epguide", "exiled-unsupported.html")).replace(
+          '<th rowspan="2">Exiled</th>',
+          '<th rowspan="2">Redemption Island</th>',
+        );
+
+        yield* expectExtractError(
+          extractEpisodeGuide(riHtml, epguideSource).pipe(Effect.provide(TestLayer)),
+          {
+            kind: "unsupported_shape",
+            table: "epguide",
+            source: epguideSource,
+            cellIncludes: "header",
+          },
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("fails loudly on unknown template in episode guide departure cell", () =>
@@ -730,67 +869,236 @@ describe("extract: vote table", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported Tie / revote round marker", () =>
+  it.effect("extracts Tie, Deadlock, and Null round markers in vote table", () =>
     Effect.gen(function* () {
       const html = yield* readFixture("votetable", "tie-revote-unsupported.html");
 
-      yield* expectExtractError(
-        extractVoteTable(html, votetableSource).pipe(Effect.provide(TestLayer)),
-        {
-          kind: "unsupported_shape",
-          table: "votetable",
-          source: votetableSource,
-          cellIncludes: "ep 1",
-        },
+      const voteTable = yield* extractVoteTable(html, votetableSource).pipe(
+        Effect.provide(TestLayer),
       );
+
+      expect(voteTable.columns).toEqual([
+        {
+          col: 2,
+          phaseLabel: "Original Tribes",
+          episode: 1,
+          votedOut: { text: "Tie", page: null, key: "tie", marker: true },
+          tally: "2-2",
+          tallyId: "3:2",
+          isJury: false,
+        },
+        {
+          col: 3,
+          phaseLabel: "Original Tribes",
+          episode: 1,
+          votedOut: { text: "Caleb", page: null, key: "kestrel", marker: false },
+          tally: "2-1",
+          tallyId: "3:3",
+          isJury: false,
+        },
+      ]);
+
+      const nullDeadlockHtml = html
+        .replace("<i>Tie</i>", "<i>Null</i>")
+        .replace('"2":{"wt":"Tie"}', '"2":{"wt":"Null"}');
+
+      const nullTable = yield* extractVoteTable(nullDeadlockHtml, votetableSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(nullTable.columns[0]?.votedOut).toEqual({
+        text: "Null",
+        page: null,
+        key: "tie",
+        marker: true,
+      });
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported two-row voter", () =>
-    Effect.gen(function* () {
-      const html = yield* readFixture("votetable", "two-row-voter-unsupported.html");
+  it.effect(
+    "extracts two-row voters with multiple ballots in extra-vote columns and deduplicated rowspan cells",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* readFixture("votetable", "two-row-voter-unsupported.html");
 
-      yield* expectExtractError(
-        extractVoteTable(html, votetableSource).pipe(Effect.provide(TestLayer)),
-        {
-          kind: "unsupported_shape",
-          table: "votetable",
-          source: votetableSource,
-        },
-      );
-    }).pipe(Effect.provide(NodeServices.layer)),
+        const voteTable = yield* extractVoteTable(html, votetableSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(voteTable.voters).toEqual([
+          {
+            name: "Maya",
+            page: null,
+            rows: [4, 5],
+            cells: [
+              [
+                {
+                  kind: "vote",
+                  target: "Caleb",
+                  page: null,
+                  nullified: false,
+                  groupKey: "kestrel",
+                },
+                {
+                  kind: "vote",
+                  target: "Caleb",
+                  page: null,
+                  nullified: false,
+                  groupKey: "kestrel",
+                },
+              ],
+            ],
+          },
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported Swap phase in vote table", () =>
+  it.effect("extracts Swap phase headers and ragged trailing phase header rows in vote table", () =>
     Effect.gen(function* () {
       const html = yield* readFixture("votetable", "swap-phase-unsupported.html");
 
-      yield* expectExtractError(
-        extractVoteTable(html, votetableSource).pipe(Effect.provide(TestLayer)),
-        {
-          kind: "unsupported_shape",
-          table: "votetable",
-          source: votetableSource,
-          cellIncludes: "ep 2",
-        },
+      const voteTable = yield* extractVoteTable(html, votetableSource).pipe(
+        Effect.provide(TestLayer),
       );
+
+      expect(voteTable.columns.map((c) => c.phaseLabel)).toEqual([
+        "Original Tribes",
+        "Swapped Tribes",
+        "Merged Tribe",
+      ]);
+
+      // Ragged phase header row (omitting trailing Merged Tribe cell, as in Season 50).
+      const raggedPhaseHtml = html.replace("<th>Merged Tribe</th>", "");
+
+      const raggedTable = yield* extractVoteTable(raggedPhaseHtml, votetableSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(raggedTable.columns.map((c) => c.phaseLabel)).toEqual([
+        "Original Tribes",
+        "Swapped Tribes",
+        "",
+      ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported non-jury multi-column double-boot tally", () =>
-    Effect.gen(function* () {
-      const html = yield* readFixture("votetable", "double-boot-tally-unsupported.html");
+  it.effect(
+    "extracts multi-column non-jury double-boot tally with separate and spanned ballots",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* readFixture("votetable", "double-boot-tally-unsupported.html");
 
-      yield* expectExtractError(
-        extractVoteTable(html, votetableSource).pipe(Effect.provide(TestLayer)),
-        {
-          kind: "unsupported_shape",
-          table: "votetable",
-          source: votetableSource,
-          cellIncludes: "ep 3",
-        },
+        const voteTable = yield* extractVoteTable(html, votetableSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(voteTable.columns.map((c) => [c.votedOut.text, c.tally, c.tallyId])).toEqual([
+          ["Owen", "3-2-1", "3:2"],
+          ["Tessa", "3-2-1", "3:2"],
+        ]);
+        // Two distinct <td> cells in the two columns emit one ballot per column.
+        expect(voteTable.voters[0]?.cells).toEqual([
+          [{ kind: "vote", target: "Owen", page: null, nullified: false, groupKey: "vespera" }],
+          [{ kind: "vote", target: "Tessa", page: null, nullified: false, groupKey: "vespera" }],
+        ]);
+
+        // One <td colspan="2"> ballot spanning both columns emits the ballot once (no double-count).
+        const spannedHtml = `<table class="wikitable vote-hover"><tbody>
+        <tr><th colspan="2"></th><th colspan="2">Merged Tribe</th></tr>
+        <tr><th colspan="2">Episode</th><th colspan="2">3</th></tr>
+        <tr><th colspan="2">Voted Out</th>
+          <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Owen"}}}}]}'>Owen</td>
+          <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Tessa"}}}}]}'>Tessa</td>
+        </tr>
+        <tr><th colspan="2">Vote</th><td colspan="2">3-2-1</td></tr>
+        <tr><td>►</td><td>Maya</td>
+          <td colspan="2" data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Owen"}}}}]}'>Owen</td>
+        </tr>
+      </tbody></table>`;
+
+        const spannedTable = yield* extractVoteTable(spannedHtml, votetableSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(spannedTable.voters[0]?.cells).toEqual([
+          [{ kind: "vote", target: "Owen", page: null, nullified: false, groupKey: "vespera" }],
+          [],
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("extracts Exiled status cells and pads trailing ragged voter rows to out", () =>
+    Effect.gen(function* () {
+      const html = `<table class="wikitable vote-hover"><tbody>
+        <tr><th colspan="2"></th><th colspan="2">Original Tribes</th></tr>
+        <tr><th colspan="2">Episode</th><th>1</th><th>2</th></tr>
+        <tr><th colspan="2">Voted Out</th>
+          <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"kestrel"},"2":{"wt":"Caleb"}}}}]}'>Caleb</td>
+          <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"kestrel"},"2":{"wt":"Owen"}}}}]}'>Owen</td>
+        </tr>
+        <tr><th colspan="2">Vote</th><td>2-1</td><td>2-1</td></tr>
+        <tr><td>►</td><td>Maya</td>
+          <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"status"},"2":{"wt":"Exiled"}}}}]}'><i>Exiled</i></td>
+          <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"kestrel"},"2":{"wt":"Owen"}}}}]}'>Owen</td>
+        </tr>
+        <tr><td>►</td><td>Caleb</td>
+          <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"kestrel"},"2":{"wt":"Owen"}}}}]}'>Owen</td>
+        </tr>
+      </tbody></table>`;
+
+      const voteTable = yield* extractVoteTable(html, votetableSource).pipe(
+        Effect.provide(TestLayer),
       );
+
+      expect(voteTable.voters[0]?.cells).toEqual([
+        [{ kind: "status", status: "Exiled" }],
+        [{ kind: "vote", target: "Owen", page: null, nullified: false, groupKey: "kestrel" }],
+      ]);
+      expect(voteTable.voters[1]?.cells).toEqual([
+        [{ kind: "vote", target: "Owen", page: null, nullified: false, groupKey: "kestrel" }],
+        [{ kind: "out" }],
+      ]);
     }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "treats structurally empty non-jury vote cells as out and empty jury vote cells as absent",
+    () =>
+      Effect.gen(function* () {
+        const html = `<table class="wikitable vote-hover"><tbody>
+          <tr><th colspan="2"></th><th>Original Tribes</th><th colspan="2">Merged Tribe</th></tr>
+          <tr><th colspan="2">Episode</th><th>1</th><th colspan="2">2</th></tr>
+          <tr><th colspan="2">Voted Out</th>
+            <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"kestrel"},"2":{"wt":"Caleb"}}}}]}'>Caleb</td>
+            <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Devon"}}}}]}'>Devon</td>
+            <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Maya"}}}}]}'>Maya</td>
+          </tr>
+          <tr><th colspan="2">Vote</th><td>2-1</td><td colspan="2">1-0</td></tr>
+          <tr><td>►</td><td>Maya</td>
+            <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"kestrel"},"2":{"wt":"Caleb"}}}}]}'>Caleb</td>
+            <th colspan="2">Jury Vote</th>
+          </tr>
+          <tr><td>►</td><td>Devon</td>
+            <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"kestrel"},"2":{"wt":"Caleb"}}}}]}'>Caleb</td>
+            <th colspan="2">Jury Vote</th>
+          </tr>
+          <tr><td>►</td><td>Caleb</td>
+            <td style="background: rgb(166, 166, 166);"></td>
+            <td></td>
+            <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Maya"}}}}]}'>Maya</td>
+          </tr>
+        </tbody></table>`;
+
+        const voteTable = yield* extractVoteTable(html, votetableSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(voteTable.voters[2]?.cells).toEqual([
+          [{ kind: "out" }],
+          [{ kind: "absent" }],
+          [{ kind: "vote", target: "Maya", page: null, nullified: false, groupKey: "vespera" }],
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("fails loudly on unknown template in vote cell", () =>

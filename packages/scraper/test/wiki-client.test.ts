@@ -575,6 +575,103 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
       ),
   );
 
+  it.effect(
+    "resolvePages follows tlcontinue pagination for checkTemplates and ignores non-template continue keys",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          let calls = 0;
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => {
+              calls += 1;
+
+              if (calls === 1) {
+                return Effect.succeed(
+                  jsonWebResponse(req, {
+                    continue: {
+                      tlcontinue: "3002|10|Contestant",
+                      rvcontinue: "20261114000000|40000",
+                      continue: "||",
+                    },
+                    query: {
+                      pages: [
+                        {
+                          pageid: 3001,
+                          ns: 0,
+                          title: "Caleb Stone",
+                          revisions: [
+                            {
+                              revid: 40001,
+                              timestamp: "2026-11-15T12:00:00Z",
+                              sha1: "a".repeat(40),
+                            },
+                          ],
+                          templates: [{ ns: 10, title: CASTAWAY_INFOBOX_TEMPLATE }],
+                        },
+                        {
+                          pageid: 3002,
+                          ns: 0,
+                          title: "Nadia Reid",
+                          revisions: [
+                            {
+                              revid: 40002,
+                              timestamp: "2026-11-15T12:00:00Z",
+                              sha1: "b".repeat(40),
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  }),
+                );
+              }
+
+              expect(url.searchParams.get("tlcontinue")).toBe("3002|10|Contestant");
+
+              return Effect.succeed(
+                jsonWebResponse(req, {
+                  continue: {
+                    rvcontinue: "20261114000000|40000",
+                    continue: "||",
+                  },
+                  query: {
+                    pages: [
+                      {
+                        pageid: 3002,
+                        ns: 0,
+                        title: "Nadia Reid",
+                        templates: [{ ns: 10, title: CASTAWAY_INFOBOX_TEMPLATE }],
+                      },
+                    ],
+                  },
+                }),
+              );
+            },
+          });
+
+          const exit = yield* runWithTestClock(
+            Effect.gen(function* () {
+              const client = yield* WikiClient;
+
+              return yield* client.resolvePages(["Caleb Stone", "Nadia Reid"], {
+                checkTemplates: [CASTAWAY_INFOBOX_TEMPLATE],
+              });
+            }).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(exit)).toBe(true);
+
+          if (Exit.isSuccess(exit)) {
+            expect(exit.value[0]?.templates).toEqual([CASTAWAY_INFOBOX_TEMPLATE]);
+            expect(exit.value[1]?.templates).toEqual([CASTAWAY_INFOBOX_TEMPLATE]);
+          }
+
+          expect(calls).toBe(2);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
   it.effect("does not retry non-5xx 4xx errors or non-maxlag MediaWiki API errors", () =>
     Effect.scoped(
       Effect.gen(function* () {
