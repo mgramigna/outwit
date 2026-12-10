@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "@effect/vitest";
 import { Digest } from "effect/crypto";
 import { Effect, Layer } from "effect";
+import { readFile } from "node:fs/promises";
 import {
   CACHE_CONTROL_ERROR,
   CACHE_CONTROL_OK,
@@ -12,6 +13,7 @@ import {
 } from "../src/index.ts";
 import { SeasonRepository } from "../src/seasons/repository.ts";
 import {
+  fixtureSeedSql,
   get,
   json,
   request,
@@ -59,6 +61,52 @@ describe("200 caching headers", () => {
       expect(response.headers.get("etag")).toBe('W/"custom-build-42"');
       expect(response.headers.get("cache-control")).toBe(CACHE_CONTROL_OK);
     }),
+  );
+
+  it.effect(
+    "changes the HTTP ETag when the seed SQL changes from the empty committed seed to populated data",
+    () =>
+      Effect.gen(function* () {
+        const committedSeed = yield* Effect.promise(() =>
+          readFile(new URL("../seed/seed.sql", import.meta.url), "utf8"),
+        );
+
+        const buildId = "same-build-sha";
+
+        const [emptyVersion, populatedVersion] = yield* Effect.all([
+          responseVersion({ seedSql: committedSeed, buildId }),
+          responseVersion({ seedSql: fixtureSeedSql(), buildId }),
+        ]).pipe(Effect.provide(Digest.layerWebCrypto));
+
+        expect(emptyVersion).not.toBe(populatedVersion);
+
+        const emptyDbs = yield* Effect.promise(() => startDatabases(committedSeed));
+        const emptyApp = serveD1(emptyDbs.seeded, Layer.empty, emptyVersion);
+        const populatedApp = serveD1(seeded, Layer.empty, populatedVersion);
+
+        const cleanup = Effect.promise(async () => {
+          await populatedApp.dispose();
+          await emptyApp.dispose();
+          await emptyDbs.mf.dispose();
+        });
+
+        yield* Effect.gen(function* () {
+          const emptyResponse = yield* get(emptyApp, "/api/v1/seasons");
+          const emptyEtag = emptyResponse.headers.get("etag");
+
+          expect(emptyResponse.status).toBe(200);
+          expect(emptyEtag).toBe(weakEtag(emptyVersion));
+          expect(yield* json(emptyResponse)).toEqual({ data: [], nextCursor: null });
+
+          const populatedResponse = yield* get(populatedApp, "/api/v1/seasons", {
+            "if-none-match": emptyEtag ?? "",
+          });
+
+          expect(populatedResponse.status).toBe(200);
+          expect(populatedResponse.headers.get("etag")).toBe(weakEtag(populatedVersion));
+          expect(populatedResponse.headers.get("etag")).not.toBe(emptyEtag);
+        }).pipe(Effect.ensuring(cleanup));
+      }),
   );
 });
 

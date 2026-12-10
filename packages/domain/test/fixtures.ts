@@ -30,6 +30,7 @@ export interface MutableCastaway {
   id: string;
   name: string;
   birthDate: string | null;
+  wikiPageId: number;
 }
 
 export interface MutableEpisode {
@@ -166,15 +167,15 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
   const castawaysFile: MutableCastawaysFile = {
     $schema: "./schema/castaways.schema.json",
     castaways: [
-      { id: cst6, name: "Zara Lin", birthDate: "1995-07-04" },
-      { id: cst1, name: "Alice Chen", birthDate: "1990-01-15" },
-      { id: cst2, name: "Bob Ortiz", birthDate: "1988-05-20" },
-      { id: cst3, name: "Cara Patel", birthDate: null },
-      { id: cst4, name: "Devon Brooks", birthDate: "1992-11-02" },
-      { id: cst5, name: "Eli Vance", birthDate: "1985-03-30" },
-      { id: cst7, name: "Nadia Park", birthDate: "1994-02-11" },
-      { id: cst8, name: "Owen Reed", birthDate: "1991-08-19" },
-      { id: cst9, name: "Priya Nair", birthDate: null },
+      { id: cst6, name: "Zara Lin", birthDate: "1995-07-04", wikiPageId: 10006 },
+      { id: cst1, name: "Alice Chen", birthDate: "1990-01-15", wikiPageId: 10001 },
+      { id: cst2, name: "Bob Ortiz", birthDate: "1988-05-20", wikiPageId: 10002 },
+      { id: cst3, name: "Cara Patel", birthDate: null, wikiPageId: 10003 },
+      { id: cst4, name: "Devon Brooks", birthDate: "1992-11-02", wikiPageId: 10004 },
+      { id: cst5, name: "Eli Vance", birthDate: "1985-03-30", wikiPageId: 10005 },
+      { id: cst7, name: "Nadia Park", birthDate: "1994-02-11", wikiPageId: 10007 },
+      { id: cst8, name: "Owen Reed", birthDate: "1991-08-19", wikiPageId: 10008 },
+      { id: cst9, name: "Priya Nair", birthDate: null, wikiPageId: 10009 },
     ],
   };
 

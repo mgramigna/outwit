@@ -177,6 +177,19 @@ describe("GET /api/v1/castaways", () => {
       }),
   );
 
+  it.effect("never exposes wikiPageId in Castaway list responses", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/castaways");
+
+      expect(response.status).toBe(200);
+
+      const rawText = yield* Effect.promise(() => response.text());
+
+      expect(rawText).not.toContain("wikiPageId");
+      expect(rawText).not.toContain("wiki_page_id");
+    }),
+  );
+
   it.effect(
     "walks all Castaways across multiple pages without overlap until nextCursor is null",
     () =>
@@ -307,6 +320,19 @@ describe("GET /api/v1/castaways/{id}", () => {
       const body = yield* decodeCastawayDetail(yield* json(response));
 
       expect(body).toEqual(EXPECTED_PRIYA_NAIR);
+    }),
+  );
+
+  it.effect("never exposes wikiPageId in a Castaway detail response", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/castaways/${PRIYA_NAIR_ID}`);
+
+      expect(response.status).toBe(200);
+
+      const raw = yield* json(response);
+
+      expect(raw).not.toHaveProperty("wikiPageId");
+      expect(raw).not.toHaveProperty("wiki_page_id");
     }),
   );
 

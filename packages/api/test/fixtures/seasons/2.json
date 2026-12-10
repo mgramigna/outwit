@@ -1,5 +1,5 @@
 {
-  "$schema": "../schema/season.schema.json",
+  "$schema": "../../../../../data/schema/season.schema.json",
   "id": "szn_01M9BT4N6HYTPMQXV0PV6DN1W2",
   "number": 2,
   "title": "Tempest",

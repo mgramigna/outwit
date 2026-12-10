@@ -1,5 +1,5 @@
 {
-  "$schema": "../schema/season.schema.json",
+  "$schema": "../../../../../data/schema/season.schema.json",
   "id": "szn_01M9BT4N54Y11B9EKFDRC461MT",
   "number": 1,
   "title": "Coral Shoals",

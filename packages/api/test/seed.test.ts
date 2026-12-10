@@ -63,11 +63,13 @@ describe("seedSql", () => {
           id: CastawayId.make("cst_01M9C1VKNT9D83EJCNKX4HT18B"),
           name: "Zara Lin",
           birthDate: CalendarDate.make("1992-08-14"),
+          wikiPageId: 20002,
         },
         {
           id: CastawayId.make("cst_01M9C1VKG2TASB2QZNF3KQJ834"),
           name: "Aiden O'Neil",
           birthDate: null,
+          wikiPageId: 20001,
         },
       ],
       seasons: [
@@ -161,8 +163,13 @@ describe("seedSql", () => {
 
     const dataset: DerivedDataset = {
       castaways: [
-        { id: cst2, name: "Maya Sato", birthDate: CalendarDate.make("1995-02-11") },
-        { id: cst1, name: "Benji O'Hara", birthDate: null },
+        {
+          id: cst2,
+          name: "Maya Sato",
+          birthDate: CalendarDate.make("1995-02-11"),
+          wikiPageId: 20004,
+        },
+        { id: cst1, name: "Benji O'Hara", birthDate: null, wikiPageId: 20003 },
       ],
       seasons: [
         {

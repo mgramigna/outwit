@@ -153,6 +153,14 @@ describe("GET /api/openapi.json", () => {
         );
       }),
   );
+
+  it.effect("omits dataset-only wikiPageId from the OpenAPI schemas", () =>
+    Effect.gen(function* () {
+      const spec = yield* fetchOpenApiSpec;
+
+      expect(JSON.stringify(spec)).not.toContain("wikiPageId");
+    }),
+  );
 });
 
 describe("query parameters", () => {
