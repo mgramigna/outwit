@@ -113,11 +113,25 @@ export const EpisodeRow = Schema.Struct({
 
 export interface EpisodeRow extends Schema.Schema.Type<typeof EpisodeRow> {}
 
+export const VoteTarget = Schema.Struct({
+  name: Schema.NonEmptyString,
+  page: Schema.NullOr(Schema.NonEmptyString),
+});
+
+export interface VoteTarget extends Schema.Schema.Type<typeof VoteTarget> {}
+
+// Length 1 everywhere except Double Duo pair ballots, which name a pair (#51, #73).
+export const VoteTargets = Schema.Array(VoteTarget).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(2),
+);
+
+export type VoteTargets = typeof VoteTargets.Type;
+
 export const VoteCell = Schema.Union([
   Schema.Struct({
     kind: Schema.tag("vote"),
-    target: Schema.NonEmptyString,
-    page: Schema.NullOr(Schema.NonEmptyString),
+    targets: VoteTargets,
     nullified: Schema.Boolean,
     groupKey: Schema.NonEmptyString,
   }),

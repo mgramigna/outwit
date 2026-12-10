@@ -821,8 +821,7 @@ describe("scraper CLI", () => {
           expect(decoded.voteTable.voters[0]?.page).toBeNull();
           expect(decoded.voteTable.voters[0]?.cells[0]?.[0]).toEqual({
             kind: "vote",
-            target: "Caleb",
-            page: null,
+            targets: [{ name: "Caleb", page: null }],
             nullified: false,
             groupKey: "kestrel",
           });

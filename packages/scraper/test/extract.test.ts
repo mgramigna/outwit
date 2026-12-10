@@ -1184,10 +1184,31 @@ describe("extract: vote table", () => {
         // Maya: col 5 (Tessa) inherited tribeboxcolspan via about="#mwt42", cols 6-7 are jury_finalist.
         expect(voteTable.voters[0]?.page).toBeNull();
         expect(voteTable.voters[0]?.cells).toEqual([
-          [{ kind: "vote", target: "Caleb", page: null, nullified: false, groupKey: "kestrel" }],
+          [
+            {
+              kind: "vote",
+              targets: [{ name: "Caleb", page: null }],
+              nullified: false,
+              groupKey: "kestrel",
+            },
+          ],
           [{ kind: "absent" }],
-          [{ kind: "vote", target: "Owen", page: null, nullified: false, groupKey: "vespera" }],
-          [{ kind: "vote", target: "Tessa", page: null, nullified: false, groupKey: "vespera" }],
+          [
+            {
+              kind: "vote",
+              targets: [{ name: "Owen", page: null }],
+              nullified: false,
+              groupKey: "vespera",
+            },
+          ],
+          [
+            {
+              kind: "vote",
+              targets: [{ name: "Tessa", page: null }],
+              nullified: false,
+              groupKey: "vespera",
+            },
+          ],
           [{ kind: "jury_finalist" }],
           [{ kind: "jury_finalist" }],
         ]);
@@ -1195,12 +1216,22 @@ describe("extract: vote table", () => {
         // Tessa: italic None in ep 4 -> no_vote, jury vote -> Maya.
         expect(voteTable.voters[2]?.cells[3]).toEqual([{ kind: "no_vote" }]);
         expect(voteTable.voters[2]?.cells[4]).toEqual([
-          { kind: "vote", target: "Maya", page: null, nullified: false, groupKey: "vespera" },
+          {
+            kind: "vote",
+            targets: [{ name: "Maya", page: null }],
+            nullified: false,
+            groupKey: "vespera",
+          },
         ]);
 
         // Owen: struck-through <s>Maya</s> in ep 3 -> nullified: true, out in ep 4, jury vote -> Maya.
         expect(voteTable.voters[3]?.cells[2]).toEqual([
-          { kind: "vote", target: "Maya", page: null, nullified: true, groupKey: "vespera" },
+          {
+            kind: "vote",
+            targets: [{ name: "Maya", page: null }],
+            nullified: true,
+            groupKey: "vespera",
+          },
         ]);
         expect(voteTable.voters[3]?.cells[3]).toEqual([{ kind: "out" }]);
 
@@ -1235,14 +1266,18 @@ describe("extract: vote table", () => {
       expect(voteTable.voters[0]?.cells[0]).toEqual([
         {
           kind: "vote",
-          target: "Caleb",
-          page: "Owen Brooks",
+          targets: [{ name: "Caleb", page: "Owen Brooks" }],
           nullified: false,
           groupKey: "kestrel",
         },
       ]);
       expect(voteTable.voters[2]?.cells[4]).toEqual([
-        { kind: "vote", target: "Maya", page: "Maya Lin", nullified: false, groupKey: "vespera" },
+        {
+          kind: "vote",
+          targets: [{ name: "Maya", page: "Maya Lin" }],
+          nullified: false,
+          groupKey: "vespera",
+        },
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -1325,15 +1360,13 @@ describe("extract: vote table", () => {
               [
                 {
                   kind: "vote",
-                  target: "Caleb",
-                  page: null,
+                  targets: [{ name: "Caleb", page: null }],
                   nullified: false,
                   groupKey: "kestrel",
                 },
                 {
                   kind: "vote",
-                  target: "Caleb",
-                  page: null,
+                  targets: [{ name: "Caleb", page: null }],
                   nullified: false,
                   groupKey: "kestrel",
                 },
@@ -1389,8 +1422,22 @@ describe("extract: vote table", () => {
         ]);
         // Two distinct <td> cells in the two columns emit one ballot per column.
         expect(voteTable.voters[0]?.cells).toEqual([
-          [{ kind: "vote", target: "Owen", page: null, nullified: false, groupKey: "vespera" }],
-          [{ kind: "vote", target: "Tessa", page: null, nullified: false, groupKey: "vespera" }],
+          [
+            {
+              kind: "vote",
+              targets: [{ name: "Owen", page: null }],
+              nullified: false,
+              groupKey: "vespera",
+            },
+          ],
+          [
+            {
+              kind: "vote",
+              targets: [{ name: "Tessa", page: null }],
+              nullified: false,
+              groupKey: "vespera",
+            },
+          ],
         ]);
 
         // One <td colspan="2"> ballot spanning both columns emits the ballot once (no double-count).
@@ -1412,7 +1459,14 @@ describe("extract: vote table", () => {
         );
 
         expect(spannedTable.voters[0]?.cells).toEqual([
-          [{ kind: "vote", target: "Owen", page: null, nullified: false, groupKey: "vespera" }],
+          [
+            {
+              kind: "vote",
+              targets: [{ name: "Owen", page: null }],
+              nullified: false,
+              groupKey: "vespera",
+            },
+          ],
           [],
         ]);
       }).pipe(Effect.provide(NodeServices.layer)),
@@ -1443,10 +1497,24 @@ describe("extract: vote table", () => {
 
       expect(voteTable.voters[0]?.cells).toEqual([
         [{ kind: "status", status: "Exiled" }],
-        [{ kind: "vote", target: "Owen", page: null, nullified: false, groupKey: "kestrel" }],
+        [
+          {
+            kind: "vote",
+            targets: [{ name: "Owen", page: null }],
+            nullified: false,
+            groupKey: "kestrel",
+          },
+        ],
       ]);
       expect(voteTable.voters[1]?.cells).toEqual([
-        [{ kind: "vote", target: "Owen", page: null, nullified: false, groupKey: "kestrel" }],
+        [
+          {
+            kind: "vote",
+            targets: [{ name: "Owen", page: null }],
+            nullified: false,
+            groupKey: "kestrel",
+          },
+        ],
         [{ kind: "out" }],
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -1487,7 +1555,14 @@ describe("extract: vote table", () => {
         expect(voteTable.voters[2]?.cells).toEqual([
           [{ kind: "out" }],
           [{ kind: "absent" }],
-          [{ kind: "vote", target: "Maya", page: null, nullified: false, groupKey: "vespera" }],
+          [
+            {
+              kind: "vote",
+              targets: [{ name: "Maya", page: null }],
+              nullified: false,
+              groupKey: "vespera",
+            },
+          ],
         ]);
       }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -1554,6 +1629,187 @@ describe("extract: vote table", () => {
         },
       );
     }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "extracts Double Duo pair ballots (plain, spanned, two-row voter, linked, nullified, and None) without double-counting",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* readFixture("votetable", "double-duo.html");
+
+        const voteTable = yield* extractVoteTable(html, votetableSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(
+          voteTable.columns.map((c) => [c.episode, c.votedOut.text, c.tally, c.tallyId]),
+        ).toEqual([
+          [3, "Owen", "3-0", "3:2"],
+          [3, "Tessa", "3-0", "3:2"],
+          [4, "Sora", "3-1", "3:4"],
+        ]);
+
+        // Plain colspan=2 pair ballot emits once in col 2 and [] in col 3.
+        expect(voteTable.voters[0]?.name).toBe("Maya");
+        expect(voteTable.voters[0]?.cells).toEqual([
+          [
+            {
+              kind: "vote",
+              targets: [
+                { name: "Owen", page: null },
+                { name: "Tessa", page: null },
+              ],
+              nullified: false,
+              groupKey: "vespera",
+            },
+          ],
+          [],
+          [
+            {
+              kind: "vote",
+              targets: [{ name: "Sora", page: null }],
+              nullified: false,
+              groupKey: "vespera",
+            },
+          ],
+        ]);
+
+        // Two-row voter with rowspan=2 colspan=2 pair ballot emits once in col 2, [] in col 3,
+        // and two separate single-target ballots in col 4.
+        expect(voteTable.voters[1]?.name).toBe("Devon");
+        expect(voteTable.voters[1]?.rows).toEqual([5, 6]);
+        expect(voteTable.voters[1]?.cells).toEqual([
+          [
+            {
+              kind: "vote",
+              targets: [
+                { name: "Owen", page: null },
+                { name: "Tessa", page: null },
+              ],
+              nullified: false,
+              groupKey: "vespera",
+            },
+          ],
+          [],
+          [
+            {
+              kind: "vote",
+              targets: [{ name: "Sora", page: null }],
+              nullified: false,
+              groupKey: "vespera",
+            },
+            {
+              kind: "vote",
+              targets: [{ name: "Sora", page: null }],
+              nullified: false,
+              groupKey: "vespera",
+            },
+          ],
+        ]);
+
+        // Linked pair ballot preserves per-partner page targets in order.
+        expect(voteTable.voters[2]?.name).toBe("Sora");
+        expect(voteTable.voters[2]?.cells[0]).toEqual([
+          {
+            kind: "vote",
+            targets: [
+              { name: "Owen", page: "Owen Brooks" },
+              { name: "Tessa", page: "Tessa Vane" },
+            ],
+            nullified: false,
+            groupKey: "vespera",
+          },
+        ]);
+
+        // Struck-through pair ballot extracts with nullified: true.
+        expect(voteTable.voters[3]?.name).toBe("Owen");
+        expect(voteTable.voters[3]?.cells[0]).toEqual([
+          {
+            kind: "vote",
+            targets: [
+              { name: "Maya", page: null },
+              { name: "Devon", page: null },
+            ],
+            nullified: true,
+            groupKey: "vespera",
+          },
+        ]);
+
+        // Italic None and out-of-game cells spanning both Double Duo columns still extract cleanly.
+        expect(voteTable.voters[4]?.name).toBe("Tessa");
+        expect(voteTable.voters[4]?.cells[0]).toEqual([{ kind: "no_vote" }]);
+        expect(voteTable.voters[5]?.name).toBe("Caleb");
+        expect(voteTable.voters[5]?.cells[0]).toEqual([{ kind: "out" }]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "fails loudly on malformed Double Duo ballots (empty partner, 3+ targets, or jury pair)",
+    () =>
+      Effect.gen(function* () {
+        const makeHtml = (voteText: string, jury = false) =>
+          jury
+            ? `<table class="wikitable vote-hover"><tbody>
+              <tr><th colspan="2"></th><th colspan="2">Merged Tribe</th></tr>
+              <tr><th colspan="2">Episode</th><th colspan="2">4</th></tr>
+              <tr><th colspan="2">Voted Out</th>
+                <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Devon"}}}}]}'>Devon</td>
+                <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Maya"}}}}]}'>Maya</td>
+              </tr>
+              <tr><th colspan="2">Vote</th><td colspan="2">1-0</td></tr>
+              <tr><td>►</td><td>Maya</td><th colspan="2">Jury Vote</th></tr>
+              <tr><td>►</td><td>Devon</td><th colspan="2">Jury Vote</th></tr>
+              <tr><td>►</td><td>Owen</td>
+                <td colspan="2" data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"${voteText}"}}}}]}'>${voteText}</td>
+              </tr>
+            </tbody></table>`
+            : `<table class="wikitable vote-hover"><tbody>
+              <tr><th colspan="2"></th><th colspan="2">Merged Tribe</th></tr>
+              <tr><th colspan="2">Episode</th><th colspan="2">3</th></tr>
+              <tr><th colspan="2">Voted Out</th>
+                <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Owen"}}}}]}'>Owen</td>
+                <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Tessa"}}}}]}'>Tessa</td>
+              </tr>
+              <tr><th colspan="2">Vote</th><td colspan="2">1-0</td></tr>
+              <tr><td>►</td><td>Maya</td>
+                <td colspan="2" data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"${voteText}"}}}}]}'>${voteText}</td>
+              </tr>
+            </tbody></table>`;
+
+        yield* expectExtractError(
+          extractVoteTable(makeHtml("Owen &amp;"), votetableSource).pipe(Effect.provide(TestLayer)),
+          {
+            kind: "invalid_cell",
+            table: "votetable",
+            source: votetableSource,
+            cellIncludes: "Maya",
+          },
+        );
+
+        yield* expectExtractError(
+          extractVoteTable(makeHtml("Owen &amp; Tessa &amp; Sora"), votetableSource).pipe(
+            Effect.provide(TestLayer),
+          ),
+          {
+            kind: "invalid_cell",
+            table: "votetable",
+            source: votetableSource,
+            cellIncludes: "Maya",
+          },
+        );
+
+        yield* expectExtractError(
+          extractVoteTable(makeHtml("Devon &amp; Maya", true), votetableSource).pipe(
+            Effect.provide(TestLayer),
+          ),
+          {
+            kind: "invalid_cell",
+            table: "votetable",
+            source: votetableSource,
+            cellIncludes: "Owen",
+          },
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 

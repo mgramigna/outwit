@@ -9,6 +9,7 @@ import {
   VotedOutCell,
   VoterRow,
   VoteTable,
+  VoteTarget,
 } from "./schema.ts";
 
 const KNOWN_VOTE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribebox3", "tribeboxcolspan"]);
@@ -352,19 +353,62 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
   }
 
   if (text.includes("&")) {
-    return yield* new ExtractError({
-      kind: "unsupported_shape",
-      table: "votetable",
-      page: source.page,
-      revId: source.revId,
-      cell: cellLabel,
-      detail: `Double Duo ballot "${text}" is not supported yet`,
+    if (isJury) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "votetable",
+        page: source.page,
+        revId: source.revId,
+        cell: cellLabel,
+        detail: `Jury Vote cell "${text}" cannot contain a Double Duo pair ballot`,
+      });
+    }
+
+    const parts = text.split("&").map((part) => part.replace(/\s+/g, " ").trim());
+
+    if (parts.length !== 2 || parts.some((part) => part.length === 0)) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "votetable",
+        page: source.page,
+        revId: source.revId,
+        cell: cellLabel,
+        detail: `Expected exactly 2 non-empty target names in Double Duo ballot "${text}"`,
+      });
+    }
+
+    const normalizeLinkText = (value: string): string =>
+      value.replace(/\s+/g, " ").trim().toLowerCase();
+
+    const targets: Array<VoteTarget> = [];
+    let linkCursor = 0;
+
+    for (const name of parts) {
+      const normalizedName = normalizeLinkText(name);
+      let matchedPage: string | null = null;
+
+      for (let index = linkCursor; index < cell.linkEntries.length; index++) {
+        const entry = cell.linkEntries[index]!;
+
+        if (normalizeLinkText(entry.text) === normalizedName) {
+          matchedPage = entry.title;
+          linkCursor = index + 1;
+          break;
+        }
+      }
+
+      targets.push(VoteTarget.make({ name, page: matchedPage }));
+    }
+
+    return VoteCell.cases.vote.make({
+      targets,
+      nullified: cell.struck,
+      groupKey: key,
     });
   }
 
   return VoteCell.cases.vote.make({
-    target: text,
-    page: cell.links[0] ?? null,
+    targets: [VoteTarget.make({ name: text, page: cell.links[0] ?? null })],
     nullified: cell.struck,
     groupKey: key,
   });

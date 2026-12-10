@@ -1,4 +1,11 @@
-import type { Castaway, DerivedSeasonDataset, ExitKind } from "@outwit/domain";
+import type {
+  AppearanceId,
+  Castaway,
+  DerivedSeasonDataset,
+  ExitKind,
+  TribalCouncil,
+  Vote,
+} from "@outwit/domain";
 import { Effect, Schema } from "effect";
 import {
   buildNormalizedPageIdByTitle,
@@ -26,6 +33,64 @@ import {
   formatSupplementKey,
 } from "../overrides/schema.ts";
 import { CheckFinding, type InternalCheckName, WikiFindingSource } from "./schema.ts";
+
+export interface ExpandedVoteTarget {
+  readonly round: number;
+  readonly voterId: AppearanceId | null;
+  readonly targetId: AppearanceId;
+  readonly nullified: boolean;
+}
+
+// Pair-ballot convention for Double Duo councils (#51, #73):
+//
+// In our dataset, a Double Duo ballot is one Vote with both pair members in `targetIds` (length 2)
+// so per-council ballot counts and vote-table tallies (e.g. "10-1-1") count each ballot once.
+//
+// Both the Survivor wiki's cast-table "Votes Against" column and survivoR's scalar `vote_history`
+// table (one row per `(voter, target)` across the council's two boot orders) tally a pair ballot
+// once against each member of the pair:
+// - `expandVotesPerTarget` maps each Vote to one `(round, voterId, targetId, nullified)` entry per
+//   target in `vote.targetIds` (1 for a solo ballot, 2 for a pair ballot) for per-target tallies
+//   and for the future survivoR per-council ballot comparison (#69).
+// - `countNonNullifiedVotesAgainst` credits +1 Vote Against to each member of `vote.targetIds` on
+//   every non-nullified Vote (and 0 to both members when `vote.nullified` is true), matching the
+//   wiki's Votes Against column without an Acknowledgement.
+export const expandVotesPerTarget = (
+  votes: ReadonlyArray<Vote>,
+): ReadonlyArray<ExpandedVoteTarget> => {
+  const expanded: Array<ExpandedVoteTarget> = [];
+
+  for (const vote of votes) {
+    for (const targetId of vote.targetIds) {
+      expanded.push({
+        round: vote.round,
+        voterId: vote.voterId,
+        targetId,
+        nullified: vote.nullified,
+      });
+    }
+  }
+
+  return expanded;
+};
+
+export const countNonNullifiedVotesAgainst = (
+  councils: ReadonlyArray<TribalCouncil>,
+): ReadonlyMap<AppearanceId, number> => {
+  const counts = new Map<AppearanceId, number>();
+
+  for (const council of councils) {
+    for (const entry of expandVotesPerTarget(council.votes)) {
+      if (entry.nullified) {
+        continue;
+      }
+
+      counts.set(entry.targetId, (counts.get(entry.targetId) ?? 0) + 1);
+    }
+  }
+
+  return counts;
+};
 
 export interface CheckSeasonInput {
   readonly tables: SeasonExtractedTables;
@@ -584,34 +649,36 @@ const collectNonNullifiedBallotCellsByPageId = (
           continue;
         }
 
-        let targetPageId: number | null = null;
+        for (const target of cell.targets) {
+          let targetPageId: number | null = null;
 
-        if (cell.page !== null) {
-          const resolved = normalizedPageIdByTitle.get(normalizeWikiTitle(cell.page));
+          if (target.page !== null) {
+            const resolved = normalizedPageIdByTitle.get(normalizeWikiTitle(target.page));
 
-          if (resolved !== undefined && castawayByPageId.has(resolved)) {
-            targetPageId = resolved;
+            if (resolved !== undefined && castawayByPageId.has(resolved)) {
+              targetPageId = resolved;
+            }
+          } else {
+            const resolution = resolveShortNameFromIndex(nameIndex, target.name);
+
+            if (resolution.kind === "resolved") {
+              targetPageId = resolution.target;
+            }
           }
-        } else {
-          const resolution = resolveShortNameFromIndex(nameIndex, cell.target);
 
-          if (resolution.kind === "resolved") {
-            targetPageId = resolution.target;
+          if (targetPageId === null) {
+            continue;
           }
-        }
 
-        if (targetPageId === null) {
-          continue;
-        }
+          const cellRow = voter.rows[slotIndex] ?? voter.rows[0]!;
+          const location = `row ${cellRow} (${voter.name}) col ${column.col} (ep ${column.episode})`;
+          const bucket = cellsByPageId.get(targetPageId);
 
-        const cellRow = voter.rows[slotIndex] ?? voter.rows[0]!;
-        const location = `row ${cellRow} (${voter.name}) col ${column.col} (ep ${column.episode})`;
-        const bucket = cellsByPageId.get(targetPageId);
-
-        if (bucket === undefined) {
-          cellsByPageId.set(targetPageId, [location]);
-        } else {
-          bucket.push(location);
+          if (bucket === undefined) {
+            cellsByPageId.set(targetPageId, [location]);
+          } else {
+            bucket.push(location);
+          }
         }
       }
     }
@@ -1031,23 +1098,11 @@ const runCheckSeason = (input: CheckSeasonInput): ReadonlyArray<SeasonIssue> => 
     }
   }
 
-  // 3. Votes Against against non-nullified Votes per target.
-  const nonNullifiedVotesByAppearanceId = new Map<string, number>();
-
-  for (const council of derivedSeason.tribalCouncils) {
-    for (const vote of council.votes) {
-      if (vote.nullified) {
-        continue;
-      }
-
-      for (const targetId of vote.targetIds) {
-        nonNullifiedVotesByAppearanceId.set(
-          targetId,
-          (nonNullifiedVotesByAppearanceId.get(targetId) ?? 0) + 1,
-        );
-      }
-    }
-  }
+  // 3. Votes Against against non-nullified Votes per target (uses the Double Duo pair-ballot
+  // convention in `countNonNullifiedVotesAgainst`: +1 per non-nullified target, 0 when nullified).
+  const nonNullifiedVotesByAppearanceId = countNonNullifiedVotesAgainst(
+    derivedSeason.tribalCouncils,
+  );
 
   for (const appearance of derivedSeason.appearances) {
     const castaway = castawayByAppearanceId.get(appearance.id);

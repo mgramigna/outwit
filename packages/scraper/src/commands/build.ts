@@ -916,15 +916,19 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
             for (let slotIndex = 0; slotIndex < slot.length; slotIndex++) {
               const cell = slot[slotIndex]!;
 
-              if (cell.kind === "vote" && cell.page !== null) {
+              if (cell.kind === "vote") {
                 const cellRow = voterRow.rows[slotIndex] ?? rowNumber;
 
-                ballotLinks.push({
-                  rawTitle: cell.page,
-                  normalizedTitle: normalizeWikiTitle(cell.page),
-                  source: votetableSource,
-                  cell: `row ${cellRow} (${voterRow.name}) col ${column.col} (ep ${column.episode})`,
-                });
+                for (const target of cell.targets) {
+                  if (target.page !== null) {
+                    ballotLinks.push({
+                      rawTitle: target.page,
+                      normalizedTitle: normalizeWikiTitle(target.page),
+                      source: votetableSource,
+                      cell: `row ${cellRow} (${voterRow.name}) col ${column.col} (ep ${column.episode})`,
+                    });
+                  }
+                }
               }
             }
           }
