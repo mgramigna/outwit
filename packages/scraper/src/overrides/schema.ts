@@ -277,6 +277,28 @@ export const ExitKindSupplement = Schema.Struct({
 
 export interface ExitKindSupplement extends Schema.Schema.Type<typeof ExitKindSupplement> {}
 
+// A vote-table column, keyed by Episode and its printed Voted Out label (S7's "Outcast Vote"), at
+// which castaways already out of the game voted some of themselves back in. Its participants who
+// vote again later get `voted_back` Returns, and its ballots are dropped (#48, ADR 0006).
+export const VoteBackSupplement = Schema.Struct({
+  kind: Schema.tag("voteBack"),
+  episode: PositiveInt,
+  column: Schema.NonEmptyString,
+  ...entryMetaFields,
+});
+
+export interface VoteBackSupplement extends Schema.Schema.Type<typeof VoteBackSupplement> {}
+
+// A printed phase label (cast-table tribe column or vote-table phase header) that is out-of-game
+// time rather than a Phase, such as S7's "Outcasts Twist" and "Post-Re-Entry" (#48).
+export const NotAPhaseSupplement = Schema.Struct({
+  kind: Schema.tag("notAPhase"),
+  phaseLabel: Schema.NonEmptyString,
+  ...entryMetaFields,
+});
+
+export interface NotAPhaseSupplement extends Schema.Schema.Type<typeof NotAPhaseSupplement> {}
+
 // Nullable personal facts eligible for takedown without restating the removed value (#53, #67).
 export const NullFieldName = Schema.Literals(["birthDate", "age", "hometown", "occupation"]);
 
@@ -295,6 +317,8 @@ export const SupplementOverride = Schema.Union([
   AliasSupplement,
   ExitKindSupplement,
   NullFieldSupplement,
+  VoteBackSupplement,
+  NotAPhaseSupplement,
 ]).pipe(Schema.toTaggedUnion("kind"));
 
 export type SupplementOverride = typeof SupplementOverride.Type;
@@ -304,6 +328,8 @@ export const SeasonOverride = Schema.Union([
   AliasSupplement,
   ExitKindSupplement,
   NullFieldSupplement,
+  VoteBackSupplement,
+  NotAPhaseSupplement,
 ]).pipe(Schema.toTaggedUnion("kind"));
 
 export type SeasonOverride = typeof SeasonOverride.Type;
@@ -425,6 +451,12 @@ export const formatSupplementKey = (supplement: SupplementOverride): string => {
 
     case "nullField":
       return `supplement:nullField:wikiPageId=${supplement.wikiPageId}:${supplement.field}`;
+
+    case "voteBack":
+      return `supplement:voteBack:ep=${supplement.episode}:${JSON.stringify(supplement.column)}`;
+
+    case "notAPhase":
+      return `supplement:notAPhase:${JSON.stringify(supplement.phaseLabel)}`;
   }
 };
 

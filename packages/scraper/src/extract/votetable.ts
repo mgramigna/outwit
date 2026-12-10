@@ -47,8 +47,6 @@ const SUPPORTED_VOTE_STATUSES = new Set([
   "deadlock",
 ]);
 
-const UNSUPPORTED_VOTE_PHASE_RE = /outcast|re-entry/i;
-const ROUND_MARKER_RE = /^(?:tie|deadlock|null)$/i;
 const NO_VOTE_TALLY_RE = /^no\s+vote$/i;
 
 const ZERO_BALLOT_TALLY_RE =
@@ -530,31 +528,9 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
       });
     }
 
+    // Which italic markers mean something (Tie / Deadlock / Null rounds, or a vote-back column named
+    // by a voteBack Supplement) is decided in assemble, which fails loudly on any other marker.
     const isMarker = voCell.italic || voKey === "tie";
-
-    if (isMarker) {
-      if (/outcast/i.test(voText)) {
-        return yield* new ExtractError({
-          kind: "unsupported_shape",
-          table: "votetable",
-          page: source.page,
-          revId: source.revId,
-          cell: `row ${header.votedOutRow} col ${col} (ep ${episode})`,
-          detail: `Outcasts round marker "${voText}" is not supported yet`,
-        });
-      }
-
-      if (!ROUND_MARKER_RE.test(voText)) {
-        return yield* new ExtractError({
-          kind: "invalid_cell",
-          table: "votetable",
-          page: source.page,
-          revId: source.revId,
-          cell: `row ${header.votedOutRow} col ${col} (ep ${episode})`,
-          detail: `Unrecognized round marker "${voText}" in Voted Out row`,
-        });
-      }
-    }
 
     const isJury = bodyRowIndices.some((rowIndex) => {
       const bodyCell = expanded.rows[rowIndex]?.[col];
@@ -578,17 +554,6 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
     if (!isJury) {
       if (phaseLabel !== "") {
         hasAnyNonJuryPhaseLabel = true;
-
-        if (UNSUPPORTED_VOTE_PHASE_RE.test(phaseLabel)) {
-          return yield* new ExtractError({
-            kind: "unsupported_shape",
-            table: "votetable",
-            page: source.page,
-            revId: source.revId,
-            cell: `row ${header.phaseRow} col ${col} (ep ${episode})`,
-            detail: `Phase header "${phaseLabel}" (Outcasts / Post-Re-Entry) is not supported yet`,
-          });
-        }
       } else if (phaseCell !== undefined) {
         return yield* new ExtractError({
           kind: "invalid_cell",

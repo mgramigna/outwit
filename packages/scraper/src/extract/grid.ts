@@ -184,7 +184,11 @@ const parseSpanAttr = Effect.fn("Extract.parseSpanAttr")(function* (
     return { kind: "full" };
   }
 
-  if (!/^\d+$/.test(trimmed)) {
+  // HTML's rules for parsing non-negative integers read the leading digits and ignore the rest, so a
+  // stray quote (S7's `rowspan="2""`) renders as 2 on the wiki and must expand the same way here.
+  const leadingDigits = /^\d+/.exec(trimmed);
+
+  if (leadingDigits === null) {
     return yield* new ExtractError({
       kind: "invalid_cell",
       table: context.table,
@@ -195,7 +199,7 @@ const parseSpanAttr = Effect.fn("Extract.parseSpanAttr")(function* (
     });
   }
 
-  const count = Number.parseInt(trimmed, 10);
+  const count = Number.parseInt(leadingDigits[0], 10);
 
   if (attrName === "colspan" && count > MAX_EXPLICIT_COLSPAN) {
     return { kind: "full" };

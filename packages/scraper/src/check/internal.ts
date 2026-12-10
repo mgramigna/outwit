@@ -276,6 +276,7 @@ const extractCastExitBlocks = (
         case "sole_survivor":
         case "runner_up":
         case "jury_vote":
+        case "returned":
           break;
       }
     }
@@ -973,6 +974,37 @@ const runCheckSeason = (input: CheckSeasonInput): ReadonlyArray<SeasonIssue> => 
     }
   }
 
+  // An episode-guide "Returned" row (S7's vote-back) names Returns, not departures; both sides mark
+  // a Return with this suffix so it is compared with the vote table's Returns in that Episode.
+  const RETURN_SUFFIX = " (returned)";
+
+  for (const entry of derivedSeason.returns) {
+    const epNumber = episodeNumberById.get(entry.episodeId);
+    const castaway = castawayByAppearanceId.get(entry.appearanceId);
+
+    if (epNumber === undefined || castaway === undefined) {
+      checkIssues.push(
+        makeCheckIssue(
+          votetableSource,
+          "missing_join",
+          `return ${entry.id} (order ${entry.order})`,
+          `Return ${entry.id} could not be joined to its Episode or Castaway during check`,
+        ),
+      );
+
+      continue;
+    }
+
+    const bucket = exitsByEpisodeNumber.get(epNumber);
+    const label = `${castaway.name}${RETURN_SUFFIX}`;
+
+    if (bucket === undefined) {
+      exitsByEpisodeNumber.set(epNumber, [label]);
+    } else {
+      bucket.push(label);
+    }
+  }
+
   const voteColsByEpisode = new Map<number, Array<number>>();
 
   for (const column of tables.voteTable.columns) {
@@ -999,6 +1031,12 @@ const runCheckSeason = (input: CheckSeasonInput): ReadonlyArray<SeasonIssue> => 
     let hasResolutionError = false;
 
     for (const departure of [...episodeRow.departures, ...episodeRow.sideDepartures]) {
+      const suffix = departure.finish.some((block) =>
+        block.events.some((event) => event.kind === "returned"),
+      )
+        ? RETURN_SUFFIX
+        : "";
+
       for (let nameIdx = 0; nameIdx < departure.names.length; nameIdx++) {
         const rawName = departure.names[nameIdx]!;
         const linkedPage = departure.pages[nameIdx] ?? null;
@@ -1020,7 +1058,7 @@ const runCheckSeason = (input: CheckSeasonInput): ReadonlyArray<SeasonIssue> => 
             continue;
           }
 
-          otherNames.push(castawayByPageId.get(resolvedPageId)!.name);
+          otherNames.push(`${castawayByPageId.get(resolvedPageId)!.name}${suffix}`);
           continue;
         }
 
@@ -1035,7 +1073,7 @@ const runCheckSeason = (input: CheckSeasonInput): ReadonlyArray<SeasonIssue> => 
 
             const resolvedCastaway = castawayByPageId.get(resolution.target);
 
-            otherNames.push(resolvedCastaway?.name ?? trimmed);
+            otherNames.push(`${resolvedCastaway?.name ?? trimmed}${suffix}`);
             break;
           }
 
