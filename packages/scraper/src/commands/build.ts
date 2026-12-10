@@ -15,6 +15,7 @@ import {
   SourceIssue,
   violationToIssue,
 } from "../assemble/schema.ts";
+import { CASTAWAY_PAGE_ID_CHANGED } from "../assemble/ids.ts";
 import { deriveSeasonTitle, normalizeWikiTitle, runSeasonPipeline } from "../assemble/season.ts";
 import { RevisionCache } from "../cache.ts";
 import { ScraperConfig } from "../config.ts";
@@ -181,6 +182,10 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
 
   // Read the committed dataset before writing so every re-scraped entity reuses its ID (ADR 0007).
   const committedLedger = yield* ledgerService.read();
+
+  const committedCastawaysById = new Map(
+    Array.from(committedLedger.castawaysByPageId.values(), (castaway) => [castaway.id, castaway]),
+  );
 
   const allManifests = yield* manifests.listSeasons();
   const sharedOption = yield* manifests.readShared();
@@ -544,6 +549,26 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
           issues: outcome.issues,
         }),
       );
+
+      // The committed Season is the only record of which Castaway lost its page ID. Writing it
+      // back unchanged keeps the guard in force until the reviewed `wikiPageId` edit lands; dropping
+      // it would let the next build mint fresh IDs. (General `kept` handling arrives in #70.)
+      const committedSeason = committedLedger.seasonsByNumber.get(manifest.season);
+
+      if (
+        committedSeason !== undefined &&
+        outcome.issues.some((issue) => issue.errorKind === CASTAWAY_PAGE_ID_CHANGED)
+      ) {
+        publishedSeasons.push(committedSeason);
+
+        for (const appearance of committedSeason.appearances) {
+          const castaway = committedCastawaysById.get(appearance.castawayId);
+
+          if (castaway !== undefined && !publishedCastawaysByPageId.has(castaway.wikiPageId)) {
+            publishedCastawaysByPageId.set(castaway.wikiPageId, castaway);
+          }
+        }
+      }
 
       continue;
     }

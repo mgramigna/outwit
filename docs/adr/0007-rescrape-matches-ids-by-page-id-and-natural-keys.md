@@ -9,7 +9,7 @@ Refines the Consequences of ADR 0001. The committed dataset is the ID ledger. Be
 | Appearance           | (Season, Castaway)                                                          |
 | Tribe                | (Season, name)                                                              |
 | Phase                | (Season, ordinal)                                                           |
-| Tribe Membership     | (Appearance, Phase)                                                         |
+| Tribe Membership     | (Appearance, Phase, ordinal by start Episode within that pair)              |
 | Episode              | (Season, number)                                                            |
 | Tribal Council       | (Episode, ordinal within that Episode)                                      |
 | Vote                 | (Tribal Council, round, voter, ordinal of the voter's ballot in that round) |
@@ -17,7 +17,7 @@ Refines the Consequences of ADR 0001. The committed dataset is the ID ledger. Be
 | Final Tribal Council | (Season)                                                                    |
 | Jury Vote            | (Juror)                                                                     |
 
-A Tribal Council matches within its Episode rather than by its Season-wide number. Inserting a missed council then disturbs only that Episode's councils.
+A Tribal Council matches within its Episode rather than by its Season-wide number. Inserting a missed council then disturbs only that Episode's councils. A Tribe Membership needs an ordinal because a move within a Phase (ADR 0002, the Season 13 mutiny) gives one Appearance a second membership in the same Phase. The Phase-start membership is first, then moves by start Episode.
 
 ## Considered Options
 

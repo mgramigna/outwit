@@ -2444,11 +2444,34 @@ describe("scraper CLI", () => {
           expect(blockedReport).toContain(calebBefore.id);
           expect(blockedReport).toMatch(/reviewed edit.*wikiPageId/i);
 
-          // Recovery: restore committed data/ with a reviewed edit changing Caleb's wikiPageId to 59999.
+          // The blocked build leaves the committed ledger untouched, so an unedited retry is blocked
+          // again instead of publishing fresh IDs.
+          for (let retry = 0; retry < 2; retry++) {
+            expect(yield* fs.readFileString(path.join(env2.dataDir, "castaways.json"))).toBe(
+              castawaysBeforeRaw,
+            );
+            expect(yield* fs.readFileString(path.join(env2.dataDir, "seasons", "1.json"))).toBe(
+              season1BeforeRaw,
+            );
+
+            if (retry === 0) {
+              expect(
+                Exit.isSuccess(
+                  yield* runWithTestClock(
+                    runScraperCli(["build"]).pipe(Effect.provide(env2.layer)),
+                  ),
+                ),
+              ).toBe(true);
+              expect(yield* fs.readFileString(env2.reportPath)).toContain(
+                "castaway_page_id_changed",
+              );
+            }
+          }
+
+          // Recovery: the reviewed edit of Caleb's committed wikiPageId, and nothing else.
           const editedCastawaysRaw = castawaysBeforeRaw.replace("50101", "59999");
 
           yield* fs.writeFileString(path.join(env2.dataDir, "castaways.json"), editedCastawaysRaw);
-          yield* fs.writeFileString(path.join(env2.dataDir, "seasons", "1.json"), season1BeforeRaw);
 
           expect(
             Exit.isSuccess(

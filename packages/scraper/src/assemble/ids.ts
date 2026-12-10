@@ -41,6 +41,8 @@ export interface MatchSeasonIdsInput {
 
 const NULL_VOTER_KEY = "__unrevealed_voter__";
 
+export const CASTAWAY_PAGE_ID_CHANGED = "castaway_page_id_changed";
+
 const remapId = <Id extends string>(map: ReadonlyMap<Id, Id>, id: Id): Id => map.get(id) ?? id;
 
 const computeOrderedOrdinals = <T>(
@@ -145,7 +147,7 @@ export const matchSeasonIds = Effect.fn("Assemble.matchSeasonIds")(function* (
       return yield* Effect.fail([
         SourceIssue.make({
           stage: "id_match",
-          errorKind: "castaway_page_id_changed",
+          errorKind: CASTAWAY_PAGE_ID_CHANGED,
           page: seasonSource.page,
           revId: seasonSource.revId,
           cell: "cast table",
