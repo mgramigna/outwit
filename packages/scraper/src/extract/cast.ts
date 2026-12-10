@@ -1,11 +1,12 @@
 import { Effect } from "effect";
 import { ExtractError } from "../errors.ts";
 import { type HtmlDocument, type HtmlElement, HtmlParser } from "../html/parser.ts";
-import { parsePlainFinish } from "./finish.ts";
+import { parseFinish } from "./finish.ts";
 import { expandTable, type GridCell, headerPaths } from "./grid.ts";
 import { CastLink, CastRow, CastTribeCell, type PageSource } from "./schema.ts";
 
-const PLAIN_PHASE_LABELS = new Set(["Original", "Merged"]);
+// Outcasts columns (Season 7) are handled in a separate ticket (#76).
+const UNSUPPORTED_CAST_PHASE_RE = /outcast|re-entry/i;
 
 const UNSUPPORTED_CAST_HEADERS = new Set([
   "Relationship",
@@ -14,7 +15,7 @@ const UNSUPPORTED_CAST_HEADERS = new Set([
   "(Dis)advantages On Hand",
 ]);
 
-const KNOWN_TRIBE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribeboxcolspan"]);
+const KNOWN_TRIBE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribebox3", "tribeboxcolspan"]);
 const OUT_KEYS = new Set(["out", "outrow"]);
 const STATUS_KEYS = new Set(["status", "none", "tie", "redemption", "extinction", "jury"]);
 
@@ -139,16 +140,27 @@ const mapCastColumns = Effect.fn("Extract.mapCastColumns")(function* (
     }
 
     if (label.startsWith("Tribe Affiliation › ")) {
-      const phaseLabel = label.slice("Tribe Affiliation › ".length);
+      const phaseLabel = label.slice("Tribe Affiliation › ".length).trim();
 
-      if (!PLAIN_PHASE_LABELS.has(phaseLabel)) {
+      if (phaseLabel === "") {
+        return yield* new ExtractError({
+          kind: "unknown_header",
+          table: "cast",
+          page: source.page,
+          revId: source.revId,
+          cell: `header col ${col}`,
+          detail: `Empty tribe phase column under "${label}"`,
+        });
+      }
+
+      if (UNSUPPORTED_CAST_PHASE_RE.test(phaseLabel)) {
         return yield* new ExtractError({
           kind: "unsupported_shape",
           table: "cast",
           page: source.page,
           revId: source.revId,
           cell: `header col ${col}`,
-          detail: `Unsupported tribe phase column "${label}" (plain Seasons support only Original and Merged)`,
+          detail: `Unsupported tribe phase column "${label}" (Outcasts / Post-Re-Entry are not supported yet)`,
         });
       }
 
@@ -232,17 +244,16 @@ const mapCastColumns = Effect.fn("Extract.mapCastColumns")(function* (
     });
   }
 
-  const hasOriginal = tribeCols.some((entry) => entry.phaseLabel === "Original");
-  const hasMerged = tribeCols.some((entry) => entry.phaseLabel === "Merged");
+  const hasOriginal = tribeCols.some((entry) => /^original\b/i.test(entry.phaseLabel));
 
-  if (!hasOriginal || !hasMerged) {
+  if (!hasOriginal) {
     return yield* new ExtractError({
       kind: "unknown_header",
       table: "cast",
       page: source.page,
       revId: source.revId,
       cell: "header",
-      detail: `Plain Season cast table requires Original and Merged tribe columns; found [${tribeCols.map((entry) => entry.phaseLabel).join(", ")}]`,
+      detail: `Cast table requires an Original tribe column; found [${tribeCols.map((entry) => entry.phaseLabel).join(", ")}]`,
     });
   }
 
@@ -286,6 +297,17 @@ const readCastTribeCell = Effect.fn("Extract.readCastTribeCell")(function* (
   const template = cell.template;
 
   if (template === null) {
+    // Older cast tables render out-of-game cells as empty <td> elements without a tribebox2|out
+    // template; only structurally empty cells (no text, no links) are accepted as out-of-game.
+    if (cell.text === "" && cell.links.length === 0) {
+      return CastTribeCell.make({
+        phaseLabel,
+        slug: null,
+        name: null,
+        status: "out",
+      });
+    }
+
     return yield* new ExtractError({
       kind: "invalid_cell",
       table: "cast",
@@ -636,7 +658,7 @@ export const extractCastTable = Effect.fn("Extract.extractCastTable")(function* 
 
     const finishCell = row[cols.finishCol];
 
-    const finish = yield* parsePlainFinish(finishCell?.blocks ?? [], {
+    const finish = yield* parseFinish(finishCell?.blocks ?? [], {
       table: "cast",
       source,
       cell: `${rowTag} col ${cols.finishCol} (Finish)`,

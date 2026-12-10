@@ -40,7 +40,7 @@ import type {
   VoteCell,
   VoteColumn,
 } from "../extract/schema.ts";
-import { isTribalCouncilColumn } from "../extract/votetable.ts";
+import { isZeroBallotTally } from "../extract/votetable.ts";
 import { emptyIdLedger, type IdLedger } from "../ledger.ts";
 import { applyCorrections } from "../overrides/apply.ts";
 import {
@@ -82,8 +82,63 @@ export interface AssembleSeasonInput {
   readonly existingCastawaysByPageId?: ReadonlyMap<number, Castaway> | undefined;
 }
 
-const UNSUPPORTED_PHASE_RE =
-  /swap|switch|shuffl|expand|dissolv|absorb|disband|mutiny|outcast|re-entry/i;
+const UNSUPPORTED_PHASE_RE = /outcast|re-entry/i;
+const ROUND_MARKER_RE = /^(?:tie|deadlock|null)$/i;
+const PLAIN_TALLY_RE = /^\d+(?:-\d+)+$/;
+const DEADLOCK_RESOLUTION_TALLY_RE = /^(?:no\s+vote|tiebreaker|lottery|fire-?making)$/i;
+
+type PhaseColumnRole = "original" | "swap" | "merged" | "mutiny" | "unsupported";
+
+type RealPhaseRole = "original" | "swap" | "merged";
+
+const classifyCastPhaseLabel = (label: string): PhaseColumnRole => {
+  const trimmed = label.trim();
+
+  if (UNSUPPORTED_PHASE_RE.test(trimmed)) {
+    return "unsupported";
+  }
+
+  if (/^original\b/i.test(trimmed)) {
+    return "original";
+  }
+
+  if (/^merged?\b/i.test(trimmed)) {
+    return "merged";
+  }
+
+  if (/mutiny/i.test(trimmed)) {
+    return "mutiny";
+  }
+
+  return "swap";
+};
+
+const classifyVotePhaseLabel = (label: string, isFirstGroup: boolean): PhaseColumnRole => {
+  const trimmed = label.trim();
+
+  if (UNSUPPORTED_PHASE_RE.test(trimmed)) {
+    return "unsupported";
+  }
+
+  if (/mutiny/i.test(trimmed)) {
+    return "mutiny";
+  }
+
+  // Mergatory / Earn the Merge is part of the merged Phase, never a separate Phase (#51, #71).
+  if (/mergatory|earn the merge|merge/i.test(trimmed)) {
+    return "merged";
+  }
+
+  if (/^original\b/i.test(trimmed)) {
+    return "original";
+  }
+
+  if (/swap|switch|shuffl|expand|dissolv|absorb|disband/i.test(trimmed)) {
+    return "swap";
+  }
+
+  return isFirstGroup ? "original" : "swap";
+};
 
 const mapVoteTableStatusToExitKind = (status: string): ExitKind | null => {
   switch (status.trim().toLowerCase()) {
@@ -93,8 +148,10 @@ const mapVoteTableStatusToExitKind = (status: string): ExitKind | null => {
       return "quit";
     case "ejected":
       return "removed";
+    case "voted out":
+      return "voted_out";
     default:
-      // "Eliminated" (and any non-specific status) does not identify an Exit kind.
+      // "Eliminated", "Tiebreaker", "Exiled", etc. do not identify an Exit kind.
       return null;
   }
 };
@@ -184,10 +241,34 @@ interface CastEntry {
   readonly appearanceId: AppearanceId;
 }
 
+interface IndexedVoteColumn {
+  readonly colIndex: number;
+  readonly column: VoteColumn;
+}
+
 interface PhaseGroup {
   readonly label: string;
+  readonly role: "original" | "swap" | "merged" | "mutiny";
   readonly firstEpisode: number;
-  readonly columns: ReadonlyArray<{ readonly colIndex: number; readonly column: VoteColumn }>;
+  readonly columns: ReadonlyArray<IndexedVoteColumn>;
+}
+
+interface CastPhaseColumnInfo {
+  readonly phaseLabel: string;
+  readonly role: "original" | "swap" | "merged" | "mutiny";
+  readonly parentPhaseLabel: string | null;
+}
+
+interface RoundColumnGroup {
+  readonly tallyId: string;
+  readonly episode: number;
+  readonly marker: boolean;
+  readonly columns: ReadonlyArray<IndexedVoteColumn>;
+}
+
+interface DepartureEvent {
+  readonly episode: number;
+  readonly rounds: ReadonlyArray<RoundColumnGroup>;
 }
 
 interface MappedExitFinish {
@@ -203,6 +284,7 @@ const mapFinishToExitKind = (
   votetableSource: PageSource,
   voteTableExitKind: ExitKind | null,
   voteTableStatusCell: string | null,
+  structuralExitKind: ExitKind | null,
   exitKindOverrideByKey: ReadonlyMap<string, ExitKindSupplement>,
   consumedExitKindKeys: Set<string>,
   flaggedExitKindKeys: Set<string>,
@@ -216,7 +298,7 @@ const mapFinishToExitKind = (
         seasonSource,
         "unsupported_mechanic",
         cell,
-        `Expected 1 Finish block in a plain Season, found ${castRow.finish.length}`,
+        `Expected 1 Finish block (multi-exit return Seasons are not supported yet), found ${castRow.finish.length}`,
       ),
     );
 
@@ -251,23 +333,27 @@ const mapFinishToExitKind = (
     }
   }
 
+  const distinctExitKinds = Array.from(new Set(exitKinds));
   const overrideKey = `${wikiPageId}:${episodeNumber}`;
   const exitKindOverride = exitKindOverrideByKey.get(overrideKey);
 
-  if (hasAmbiguousEliminated && exitKinds.length === 0) {
-    if (voteTableExitKind !== null) {
+  if (hasAmbiguousEliminated && distinctExitKinds.length === 0) {
+    const inferredKind = voteTableExitKind ?? structuralExitKind;
+    const inferredOrigin = voteTableExitKind !== null ? "vote table" : "structural rule";
+
+    if (inferredKind !== null) {
       if (exitKindOverride !== undefined) {
         flaggedExitKindKeys.add(overrideKey);
 
         const key = formatSupplementKey(exitKindOverride);
 
-        if (exitKindOverride.exitKind === voteTableExitKind) {
+        if (exitKindOverride.exitKind === inferredKind) {
           issues.push(
             makeOverrideIssue(
               votetableSource,
               "override_redundant",
               key,
-              `exitKind Supplement is redundant (written against rev ${exitKindOverride.revision}): vote table already supplies exitKind "${voteTableExitKind}"`,
+              `exitKind Supplement is redundant (written against rev ${exitKindOverride.revision}): ${inferredOrigin} already supplies exitKind "${inferredKind}"`,
             ),
           );
         } else {
@@ -276,13 +362,13 @@ const mapFinishToExitKind = (
               votetableSource,
               "override_conflict",
               key,
-              `exitKind Supplement conflicts with vote table (written against rev ${exitKindOverride.revision}): vote table supplies "${voteTableExitKind}", supplement specifies "${exitKindOverride.exitKind}"`,
+              `exitKind Supplement conflicts with ${inferredOrigin} (written against rev ${exitKindOverride.revision}): ${inferredOrigin} supplies "${inferredKind}", supplement specifies "${exitKindOverride.exitKind}"`,
             ),
           );
         }
       }
 
-      return { kind: voteTableExitKind, day: block.day };
+      return { kind: inferredKind, day: block.day };
     }
 
     if (exitKindOverride !== undefined) {
@@ -303,20 +389,20 @@ const mapFinishToExitKind = (
     return { kind: null, day: block.day };
   }
 
-  if (exitKinds.length !== 1 || hasAmbiguousEliminated) {
+  if (distinctExitKinds.length !== 1 || hasAmbiguousEliminated) {
     issues.push(
       makeIssue(
         seasonSource,
         "inconsistent_data",
         cell,
-        `Expected exactly 1 departure kind in Finish "${block.raw}" for an exited castaway, found ${exitKinds.length}`,
+        `Expected exactly 1 departure kind in Finish "${block.raw}" for an exited castaway, found ${distinctExitKinds.length}`,
       ),
     );
 
     return { kind: null, day: block.day };
   }
 
-  const derivedKind = exitKinds[0]!;
+  const derivedKind = distinctExitKinds[0]!;
 
   if (voteTableExitKind !== null && voteTableExitKind !== derivedKind) {
     issues.push(
@@ -656,28 +742,30 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     episodeByNumber.set(episode.number, episode);
   }
 
-  // 3. Tribes from Cast table (slug -> name + Tribecolor).
+  // 3. Cast phase columns and Tribes (slug -> name + Tribecolor).
+  const castPhaseCols: Array<CastPhaseColumnInfo> = [];
+  const castPhaseInfoByLabel = new Map<string, CastPhaseColumnInfo>();
   const tribeNameBySlug = new Map<string, string>();
-
-  const tribeOrderByPhase = new Map<string, Array<string>>([
-    ["Original", []],
-    ["Merged", []],
-  ]);
+  const tribeOrderByPhase = new Map<string, Array<string>>();
+  const mergedTribeSlugs = new Set<string>();
+  const preMergeTribeSlugs = new Set<string>();
 
   for (const entry of castEntries) {
     const { castRow } = entry;
     const seenPhases = new Set<string>();
+    let lastNonMutinyLabel: string | null = null;
 
     for (const tribeCell of castRow.tribes) {
       const cell = `cast row ${castRow.row} (${castRow.page}) ${tribeCell.phaseLabel}`;
+      const role = classifyCastPhaseLabel(tribeCell.phaseLabel);
 
-      if (tribeCell.phaseLabel !== "Original" && tribeCell.phaseLabel !== "Merged") {
+      if (role === "unsupported") {
         issues.push(
           makeIssue(
             seasonSource,
             "unsupported_mechanic",
             cell,
-            `Phase column "${tribeCell.phaseLabel}" is not supported in plain Seasons (only Original and Merged)`,
+            `Phase column "${tribeCell.phaseLabel}" (Outcasts / Post-Re-Entry) is not supported yet`,
           ),
         );
 
@@ -699,6 +787,36 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
 
       seenPhases.add(tribeCell.phaseLabel);
 
+      let info = castPhaseInfoByLabel.get(tribeCell.phaseLabel);
+
+      if (info === undefined) {
+        if (role === "mutiny" && lastNonMutinyLabel === null) {
+          issues.push(
+            makeIssue(
+              seasonSource,
+              "inconsistent_data",
+              cell,
+              `Mutiny column "${tribeCell.phaseLabel}" must follow a Phase column`,
+            ),
+          );
+
+          continue;
+        }
+
+        info = {
+          phaseLabel: tribeCell.phaseLabel,
+          role,
+          parentPhaseLabel: role === "mutiny" ? lastNonMutinyLabel : null,
+        };
+        castPhaseCols.push(info);
+        castPhaseInfoByLabel.set(tribeCell.phaseLabel, info);
+        tribeOrderByPhase.set(tribeCell.phaseLabel, []);
+      }
+
+      if (role !== "mutiny") {
+        lastNonMutinyLabel = tribeCell.phaseLabel;
+      }
+
       if (tribeCell.status === "out") {
         continue;
       }
@@ -709,7 +827,7 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
             seasonSource,
             "unsupported_mechanic",
             cell,
-            `Tribe status "${tribeCell.status}" is not supported in plain Seasons`,
+            `Tribe status "${tribeCell.status}" in cast table is not supported yet`,
           ),
         );
 
@@ -745,6 +863,12 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
         continue;
       }
 
+      if (info.role === "merged") {
+        mergedTribeSlugs.add(slug);
+      } else {
+        preMergeTribeSlugs.add(slug);
+      }
+
       if (existingName === undefined) {
         tribeNameBySlug.set(slug, tribeCell.name);
         tribeOrderByPhase.get(tribeCell.phaseLabel)?.push(slug);
@@ -752,10 +876,50 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     }
   }
 
-  const orderedSlugs = [
-    ...(tribeOrderByPhase.get("Original") ?? []),
-    ...(tribeOrderByPhase.get("Merged") ?? []),
+  const originalCastCols = castPhaseCols.filter((col) => col.role === "original");
+  const swapCastCols = castPhaseCols.filter((col) => col.role === "swap");
+  const mergedCastCols = castPhaseCols.filter((col) => col.role === "merged");
+  const mutinyCastCols = castPhaseCols.filter((col) => col.role === "mutiny");
+
+  if (originalCastCols.length !== 1) {
+    issues.push(
+      makeIssue(
+        seasonSource,
+        "inconsistent_data",
+        "cast table phases",
+        `Expected exactly 1 Original tribe column in cast table, found ${originalCastCols.length}`,
+      ),
+    );
+  }
+
+  if (mergedCastCols.length > 1) {
+    issues.push(
+      makeIssue(
+        seasonSource,
+        "inconsistent_data",
+        "cast table phases",
+        `Expected at most 1 Merged tribe column in cast table, found ${mergedCastCols.length}`,
+      ),
+    );
+  }
+
+  const orderedCastPhaseCols: ReadonlyArray<CastPhaseColumnInfo> = [
+    ...originalCastCols,
+    ...swapCastCols,
+    ...mergedCastCols,
   ];
+
+  const orderedSlugs: Array<string> = [];
+  const seenOrderedSlugs = new Set<string>();
+
+  for (const col of [...orderedCastPhaseCols, ...mutinyCastCols]) {
+    for (const slug of tribeOrderByPhase.get(col.phaseLabel) ?? []) {
+      if (!seenOrderedSlugs.has(slug)) {
+        seenOrderedSlugs.add(slug);
+        orderedSlugs.push(slug);
+      }
+    }
+  }
 
   const tribes: Array<Tribe> = [];
   const tribeBySlug = new Map<string, Tribe>();
@@ -793,7 +957,12 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     tribeBySlug.set(slug, tribe);
   }
 
-  // 4. Vote table structural checks & Phase boundaries.
+  const mergedTribe: Tribe | null =
+    mergedTribeSlugs.size === 1
+      ? (tribeBySlug.get(Array.from(mergedTribeSlugs)[0]!) ?? null)
+      : null;
+
+  // 4. Vote table structural checks & Phase boundaries (Swaps, Mutinies, Mergatory).
   const { columns, voters } = tables.voteTable;
 
   if (columns.length === 0) {
@@ -808,57 +977,94 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     );
   }
 
-  const gameColumns: Array<{ readonly colIndex: number; readonly column: VoteColumn }> = [];
-  const juryColumns: Array<{ readonly colIndex: number; readonly column: VoteColumn }> = [];
-  const seenNonJuryTallyIds = new Set<string>();
+  const gameColumns: Array<IndexedVoteColumn> = [];
+  const juryColumns: Array<IndexedVoteColumn> = [];
 
   for (let colIndex = 0; colIndex < columns.length; colIndex++) {
     const column = columns[colIndex]!;
-    const colCell = `col ${column.col} (ep ${column.episode})`;
-
-    if (column.votedOut.marker) {
-      issues.push(
-        makeIssue(
-          votetableSource,
-          "unsupported_mechanic",
-          `${colCell} Voted Out`,
-          `Round marker "${column.votedOut.text}" (ties/revotes) is not supported in plain Seasons`,
-        ),
-      );
-
-      continue;
-    }
 
     if (column.isJury) {
       juryColumns.push({ colIndex, column });
-      continue;
+    } else {
+      gameColumns.push({ colIndex, column });
     }
-
-    if (seenNonJuryTallyIds.has(column.tallyId)) {
-      issues.push(
-        makeIssue(
-          votetableSource,
-          "unsupported_mechanic",
-          `${colCell} Vote`,
-          `Multi-column non-jury tally "${column.tally}" (${column.tallyId}) is not supported in plain Seasons`,
-        ),
-      );
-
-      continue;
-    }
-
-    seenNonJuryTallyIds.add(column.tallyId);
-    gameColumns.push({ colIndex, column });
   }
 
-  // Group consecutive non-jury columns by their phase header label.
+  // Detect columns whose tribe keys belong strictly to the merged Tribe (used when a vote
+  // table's phase header row stops short and omits trailing Merged Tribe cells).
+  const isStrictlyMergedColumn = (colIndex: number, column: VoteColumn): boolean => {
+    const colSlugs = new Set<string>();
+
+    if (column.votedOut.key !== null) {
+      const key = column.votedOut.key.trim().toLowerCase();
+
+      if (tribeBySlug.has(key)) {
+        colSlugs.add(key);
+      }
+    }
+
+    for (const voterRow of voters) {
+      const slot = voterRow.cells[colIndex];
+
+      if (slot === undefined) {
+        continue;
+      }
+
+      for (const cell of slot) {
+        if (cell.kind === "vote") {
+          const key = cell.groupKey.trim().toLowerCase();
+
+          if (tribeBySlug.has(key)) {
+            colSlugs.add(key);
+          }
+        }
+      }
+    }
+
+    return (
+      colSlugs.size > 0 &&
+      Array.from(colSlugs).every(
+        (slug) => mergedTribeSlugs.has(slug) && !preMergeTribeSlugs.has(slug),
+      )
+    );
+  };
+
+  // Group consecutive non-jury columns into Phase groups (folding Mergatory into Merged).
   const phaseGroups: Array<PhaseGroup> = [];
 
   for (const item of gameColumns) {
-    const label = item.column.phaseLabel.replace(/\s+/g, " ").trim();
+    const rawLabel = item.column.phaseLabel.replace(/\s+/g, " ").trim();
     const colCell = `col ${item.column.col} (ep ${item.column.episode}) phase`;
+    const lastGroup = phaseGroups.at(-1);
 
-    if (label === "") {
+    let effectiveLabel: string;
+    let role: "original" | "swap" | "merged" | "mutiny";
+
+    if (rawLabel !== "") {
+      const classified = classifyVotePhaseLabel(rawLabel, phaseGroups.length === 0);
+
+      if (classified === "unsupported") {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "unsupported_mechanic",
+            colCell,
+            `Phase header "${rawLabel}" (Outcasts / Post-Re-Entry) is not supported yet`,
+          ),
+        );
+
+        continue;
+      }
+
+      effectiveLabel = rawLabel;
+      role = classified;
+    } else if (isStrictlyMergedColumn(item.colIndex, item.column)) {
+      effectiveLabel = "Merged";
+      role = "merged";
+    } else if (lastGroup !== undefined) {
+      effectiveLabel = lastGroup.label;
+      role = lastGroup.role;
+    } else {
       issues.push(
         makeIssue(votetableSource, "missing_data", colCell, "Missing phase header label"),
       );
@@ -866,116 +1072,119 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
       continue;
     }
 
-    if (UNSUPPORTED_PHASE_RE.test(label)) {
-      issues.push(
-        makeIssue(
-          votetableSource,
-          "unsupported_mechanic",
-          colCell,
-          `Phase header "${label}" (swap/dissolve/outcasts) is not supported in plain Seasons`,
-        ),
-      );
-
-      continue;
-    }
-
-    const lastGroup = phaseGroups.at(-1);
-
-    if (lastGroup !== undefined && lastGroup.label === label) {
+    if (
+      lastGroup !== undefined &&
+      ((role === "merged" && lastGroup.role === "merged") ||
+        (lastGroup.role === role && lastGroup.label === effectiveLabel))
+    ) {
       phaseGroups[phaseGroups.length - 1] = {
         ...lastGroup,
         columns: [...lastGroup.columns, item],
       };
     } else {
       phaseGroups.push({
-        label,
+        label: effectiveLabel,
+        role,
         firstEpisode: item.column.episode,
         columns: [item],
       });
     }
   }
 
-  const phases: Array<Phase> = [];
-  let originalPhase: Phase | null = null;
-  let mergedPhase: Phase | null = null;
+  // Separate real Phases from mid-phase Mutiny groups (ADR 0002: mutinies stay in the preceding Phase).
+  const realVoteGroups: Array<Omit<PhaseGroup, "role"> & { readonly role: RealPhaseRole }> = [];
 
-  if (phaseGroups.length !== 2) {
+  const mutinyStartEpisodesByParentPhaseIdx = new Map<number, Array<number>>();
+
+  for (const group of phaseGroups) {
+    if (group.role === "mutiny") {
+      if (realVoteGroups.length === 0) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            `phase "${group.label}"`,
+            `Mutiny header "${group.label}" appeared before any Phase header`,
+          ),
+        );
+
+        continue;
+      }
+
+      const parentIdx = realVoteGroups.length - 1;
+      const existing = mutinyStartEpisodesByParentPhaseIdx.get(parentIdx);
+
+      if (existing === undefined) {
+        mutinyStartEpisodesByParentPhaseIdx.set(parentIdx, [group.firstEpisode]);
+      } else {
+        existing.push(group.firstEpisode);
+      }
+
+      continue;
+    }
+
+    realVoteGroups.push({
+      label: group.label,
+      role: group.role,
+      firstEpisode: group.firstEpisode,
+      columns: group.columns,
+    });
+  }
+
+  const phases: Array<Phase> = [];
+  const phaseByCastLabel = new Map<string, Phase>();
+  const phaseIndexByCastLabel = new Map<string, number>();
+  const phaseStartEpisodeNumberByPhaseId = new Map<PhaseId, number>();
+
+  const rolesMatch =
+    realVoteGroups.length === orderedCastPhaseCols.length &&
+    realVoteGroups.every((group, idx) => group.role === orderedCastPhaseCols[idx]?.role);
+
+  if (realVoteGroups.length === 0 || !rolesMatch) {
+    const castSummary = orderedCastPhaseCols
+      .map((col) => `${col.phaseLabel} (${col.role})`)
+      .join(" › ");
+
+    const voteSummary = realVoteGroups.map((group) => `${group.label} (${group.role})`).join(" › ");
+
     issues.push(
       makeIssue(
         votetableSource,
-        "unsupported_mechanic",
+        "inconsistent_data",
         "phase header",
-        `Plain Seasons require exactly 2 non-jury phases (Original and Merged); found ${phaseGroups.length} (${phaseGroups.map((group) => `"${group.label}"`).join(", ")})`,
+        `Cast table phases [${castSummary}] do not match vote table phases [${voteSummary}]`,
       ),
     );
   } else {
-    const originalGroup = phaseGroups[0]!;
-    const mergedGroup = phaseGroups[1]!;
+    for (let idx = 0; idx < realVoteGroups.length; idx++) {
+      const voteGroup = realVoteGroups[idx]!;
+      const castCol = orderedCastPhaseCols[idx]!;
+      const startEpisode = episodeByNumber.get(voteGroup.firstEpisode);
 
-    if (/merge/i.test(originalGroup.label)) {
-      issues.push(
-        makeIssue(
-          votetableSource,
-          "unsupported_mechanic",
-          "phase header",
-          `Expected Original Tribes as the first phase header, found "${originalGroup.label}"`,
-        ),
-      );
-    }
+      if (startEpisode === undefined) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            `phase "${voteGroup.label}"`,
+            `Phase "${voteGroup.label}" start Episode ${voteGroup.firstEpisode} does not exist in episode guide`,
+          ),
+        );
 
-    if (!/merge/i.test(mergedGroup.label)) {
-      issues.push(
-        makeIssue(
-          votetableSource,
-          "unsupported_mechanic",
-          "phase header",
-          `Expected Merged Tribe as the second phase header, found "${mergedGroup.label}"`,
-        ),
-      );
-    }
+        continue;
+      }
 
-    const originalStartEpisode = episodeByNumber.get(originalGroup.firstEpisode);
-
-    if (originalStartEpisode === undefined) {
-      issues.push(
-        makeIssue(
-          votetableSource,
-          "inconsistent_data",
-          `phase "${originalGroup.label}"`,
-          `Original phase start Episode ${originalGroup.firstEpisode} does not exist in episode guide`,
-        ),
-      );
-    } else {
-      originalPhase = Phase.make({
+      const phase = Phase.make({
         id: yield* mintId(random, "phs", PhaseId),
-        ordinal: 1,
-        kind: "original",
-        startEpisodeId: originalStartEpisode.id,
+        ordinal: idx + 1,
+        kind: voteGroup.role,
+        startEpisodeId: startEpisode.id,
       });
 
-      phases.push(originalPhase);
-    }
-
-    const mergedStartEpisode = episodeByNumber.get(mergedGroup.firstEpisode);
-
-    if (mergedStartEpisode === undefined) {
-      issues.push(
-        makeIssue(
-          votetableSource,
-          "inconsistent_data",
-          `phase "${mergedGroup.label}"`,
-          `Merged phase start Episode ${mergedGroup.firstEpisode} does not exist in episode guide`,
-        ),
-      );
-    } else {
-      mergedPhase = Phase.make({
-        id: yield* mintId(random, "phs", PhaseId),
-        ordinal: 2,
-        kind: "merged",
-        startEpisodeId: mergedStartEpisode.id,
-      });
-
-      phases.push(mergedPhase);
+      phases.push(phase);
+      phaseByCastLabel.set(castCol.phaseLabel, phase);
+      phaseIndexByCastLabel.set(castCol.phaseLabel, idx);
+      phaseStartEpisodeNumberByPhaseId.set(phase.id, startEpisode.number);
     }
   }
 
@@ -1292,12 +1501,13 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
   ): AppearanceId | null =>
     page !== null ? resolveLinkedName(page, cell) : resolveShortName(rawName, cell);
 
-  // Resolve each VoterRow to an Appearance and validate single-row / single-slot plain shape.
+  // Resolve each VoterRow to an Appearance, preserving multi-ballot slots from two-row voters
+  // and empty slots from horizontally-spanned double-boot columns.
   const resolvedVoters: Array<{
     readonly rowNumber: number;
     readonly name: string;
     readonly appearanceId: AppearanceId | null;
-    readonly cells: ReadonlyArray<VoteCell | null>;
+    readonly cells: ReadonlyArray<ReadonlyArray<VoteCell>>;
   }> = [];
 
   const voterShortNameByAppearance = new Map<AppearanceId, string>();
@@ -1306,17 +1516,6 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
   for (const voterRow of voters) {
     const rowNumber = voterRow.rows[0]!;
     const rowCell = `row ${rowNumber} (${voterRow.name})`;
-
-    if (voterRow.rows.length > 1) {
-      issues.push(
-        makeIssue(
-          votetableSource,
-          "unsupported_mechanic",
-          rowCell,
-          `Two-row voter "${voterRow.name}" is not supported in plain Seasons`,
-        ),
-      );
-    }
 
     if (voterRow.cells.length !== columns.length) {
       issues.push(
@@ -1347,57 +1546,46 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
       }
     }
 
-    const singleCells: Array<VoteCell | null> = [];
+    const cleanedSlots: Array<ReadonlyArray<VoteCell>> = [];
 
     for (let colIndex = 0; colIndex < columns.length; colIndex++) {
       const column = columns[colIndex]!;
       const slot = voterRow.cells[colIndex];
       const cellLabel = `${rowCell} col ${column.col} (ep ${column.episode})`;
 
-      if (slot === undefined || slot.length === 0) {
+      if (slot === undefined) {
         issues.push(makeIssue(votetableSource, "missing_data", cellLabel, "Missing vote cell"));
-        singleCells.push(null);
+        cleanedSlots.push([]);
         continue;
       }
 
-      if (slot.length > 1) {
-        issues.push(
-          makeIssue(
-            votetableSource,
-            "unsupported_mechanic",
-            cellLabel,
-            `Multi-ballot slot (${slot.length} cells) is not supported in plain Seasons`,
-          ),
-        );
+      const validSlotCells: Array<VoteCell> = [];
 
-        singleCells.push(null);
-        continue;
+      for (const cell of slot) {
+        if (cell.kind === "vote" && cell.target.includes("&")) {
+          issues.push(
+            makeIssue(
+              votetableSource,
+              "unsupported_mechanic",
+              cellLabel,
+              `Double Duo ballot "${cell.target}" is not supported yet`,
+            ),
+          );
+
+          continue;
+        }
+
+        validSlotCells.push(cell);
       }
 
-      const cell = slot[0]!;
-
-      if (cell.kind === "vote" && cell.target.includes("&")) {
-        issues.push(
-          makeIssue(
-            votetableSource,
-            "unsupported_mechanic",
-            cellLabel,
-            `Double Duo ballot "${cell.target}" is not supported in plain Seasons`,
-          ),
-        );
-
-        singleCells.push(null);
-        continue;
-      }
-
-      singleCells.push(cell);
+      cleanedSlots.push(validSlotCells);
     }
 
     resolvedVoters.push({
       rowNumber,
       name: voterRow.name,
       appearanceId,
-      cells: singleCells,
+      cells: cleanedSlots,
     });
   }
 
@@ -1453,28 +1641,270 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     );
   }
 
-  // 7. Tribe Memberships.
+  // 7. Tribe Memberships (Phase starts, mid-phase mutinies, and late joins from Exile).
+  const resolvedVoterByAppearanceId = new Map(
+    resolvedVoters.flatMap((voter) =>
+      voter.appearanceId === null ? [] : ([[voter.appearanceId, voter]] as const),
+    ),
+  );
+
+  const findPhaseForEpisodeNumber = (episodeNumber: number): Phase | null => {
+    let matched: Phase | null = null;
+    let matchedStart = -1;
+
+    for (const phase of phases) {
+      const start = phaseStartEpisodeNumberByPhaseId.get(phase.id);
+
+      if (start !== undefined && start <= episodeNumber && start >= matchedStart) {
+        matched = phase;
+        matchedStart = start;
+      }
+    }
+
+    return matched;
+  };
+
+  // Detect a late join from Exile within a Phase: the Appearance is Exiled in every vote-table
+  // column of the Phase's starting Episode(s), then becomes non-Exiled in a later Episode of that
+  // same Phase (#49, #71).
+  const detectLateJoinStartEpisode = (
+    appearanceId: AppearanceId,
+    phaseStartEp: number,
+    nextPhaseStartEp: number,
+  ): EpisodeId | null => {
+    const voter = resolvedVoterByAppearanceId.get(appearanceId);
+
+    if (voter === undefined) {
+      return null;
+    }
+
+    const columnsByEpisode = new Map<number, Array<IndexedVoteColumn>>();
+
+    for (const item of gameColumns) {
+      if (item.column.episode >= phaseStartEp && item.column.episode < nextPhaseStartEp) {
+        const bucket = columnsByEpisode.get(item.column.episode);
+
+        if (bucket === undefined) {
+          columnsByEpisode.set(item.column.episode, [item]);
+        } else {
+          bucket.push(item);
+        }
+      }
+    }
+
+    const episodeNumbers = Array.from(columnsByEpisode.keys()).toSorted((a, b) => a - b);
+
+    if (episodeNumbers[0] !== phaseStartEp) {
+      return null;
+    }
+
+    const isAllExiledInEpisode = (epNum: number): boolean => {
+      const epCols = columnsByEpisode.get(epNum) ?? [];
+
+      if (epCols.length === 0) {
+        return false;
+      }
+
+      for (const { colIndex } of epCols) {
+        if (votedOutAppearanceByColIndex.get(colIndex) === appearanceId) {
+          return false;
+        }
+
+        const slot = voter.cells[colIndex];
+
+        if (slot === undefined || slot.length === 0) {
+          return false;
+        }
+
+        if (
+          !slot.every(
+            (cell) => cell.kind === "status" && cell.status.trim().toLowerCase() === "exiled",
+          )
+        ) {
+          return false;
+        }
+      }
+
+      return true;
+    };
+
+    if (!isAllExiledInEpisode(phaseStartEp)) {
+      return null;
+    }
+
+    for (let i = 1; i < episodeNumbers.length; i++) {
+      const epNum = episodeNumbers[i]!;
+
+      if (!isAllExiledInEpisode(epNum)) {
+        return episodeByNumber.get(epNum)?.id ?? null;
+      }
+    }
+
+    return null;
+  };
+
+  // Resolve the start Episode for each mid-phase mutiny column in the cast table.
+  const mutinyStartEpisodeByCastLabel = new Map<string, Episode>();
+  const consumedMutinyIndexByParent = new Map<number, number>();
+
+  for (const mutinyCol of mutinyCastCols) {
+    if (mutinyCol.parentPhaseLabel === null) {
+      continue;
+    }
+
+    const parentPhase = phaseByCastLabel.get(mutinyCol.parentPhaseLabel);
+    const parentPhaseIdx = phaseIndexByCastLabel.get(mutinyCol.parentPhaseLabel);
+
+    if (parentPhase === undefined || parentPhaseIdx === undefined) {
+      continue;
+    }
+
+    const phaseStartEp = phaseStartEpisodeNumberByPhaseId.get(parentPhase.id) ?? 1;
+    const nextPhase = phases[parentPhaseIdx + 1];
+
+    const nextPhaseStartEp =
+      nextPhase === undefined
+        ? Number.POSITIVE_INFINITY
+        : (phaseStartEpisodeNumberByPhaseId.get(nextPhase.id) ?? Number.POSITIVE_INFINITY);
+
+    const voteMutinyEpisodes = mutinyStartEpisodesByParentPhaseIdx.get(parentPhaseIdx) ?? [];
+    const cursor = consumedMutinyIndexByParent.get(parentPhaseIdx) ?? 0;
+    let startEpNumber: number | undefined = voteMutinyEpisodes[cursor];
+
+    if (startEpNumber !== undefined) {
+      consumedMutinyIndexByParent.set(parentPhaseIdx, cursor + 1);
+    } else {
+      // Fallback when the vote table does not add a separate Post-Mutiny phase header: find the
+      // earliest Episode in the parent Phase where a mutineer votes with or leaves on their new Tribe.
+      const mutineerNewSlugByAppearance = new Map<AppearanceId, string>();
+
+      for (const entry of castEntries) {
+        const mutinyCell = entry.castRow.tribes.find((t) => t.phaseLabel === mutinyCol.phaseLabel);
+
+        const parentCell = entry.castRow.tribes.find(
+          (t) => t.phaseLabel === mutinyCol.parentPhaseLabel,
+        );
+
+        const mutinySlug =
+          mutinyCell?.status === null && mutinyCell.slug !== null
+            ? mutinyCell.slug.trim().toLowerCase()
+            : null;
+
+        const parentSlug =
+          parentCell?.status === null && parentCell.slug !== null
+            ? parentCell.slug.trim().toLowerCase()
+            : null;
+
+        if (mutinySlug !== null && mutinySlug !== parentSlug) {
+          mutineerNewSlugByAppearance.set(entry.appearanceId, mutinySlug);
+        }
+      }
+
+      for (const { colIndex, column } of gameColumns) {
+        if (column.episode < phaseStartEp || column.episode >= nextPhaseStartEp) {
+          continue;
+        }
+
+        const votedOutApp = votedOutAppearanceByColIndex.get(colIndex);
+        const voKey = column.votedOut.key?.trim().toLowerCase() ?? null;
+
+        if (
+          votedOutApp !== undefined &&
+          voKey !== null &&
+          mutineerNewSlugByAppearance.get(votedOutApp) === voKey
+        ) {
+          startEpNumber = column.episode;
+          break;
+        }
+
+        let matchedVoter = false;
+
+        for (const [appearanceId, newSlug] of mutineerNewSlugByAppearance) {
+          const slot = resolvedVoterByAppearanceId.get(appearanceId)?.cells[colIndex];
+
+          if (
+            slot?.some(
+              (cell) => cell.kind === "vote" && cell.groupKey.trim().toLowerCase() === newSlug,
+            )
+          ) {
+            matchedVoter = true;
+            break;
+          }
+        }
+
+        if (matchedVoter) {
+          startEpNumber = column.episode;
+          break;
+        }
+      }
+    }
+
+    if (startEpNumber === undefined) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "missing_data",
+          `phase "${mutinyCol.phaseLabel}"`,
+          `Could not determine start Episode for mid-phase move "${mutinyCol.phaseLabel}"`,
+        ),
+      );
+
+      continue;
+    }
+
+    const startEp = episodeByNumber.get(startEpNumber);
+
+    if (startEp === undefined) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "inconsistent_data",
+          `phase "${mutinyCol.phaseLabel}"`,
+          `Mutiny start Episode ${startEpNumber} does not exist in episode guide`,
+        ),
+      );
+
+      continue;
+    }
+
+    mutinyStartEpisodeByCastLabel.set(mutinyCol.phaseLabel, startEp);
+  }
+
   const tribeMemberships: Array<TribeMembership> = [];
 
   for (const entry of castEntries) {
-    for (const tribeCell of entry.castRow.tribes) {
-      if (tribeCell.status !== null || tribeCell.slug === null) {
+    const tribeCellByLabel = new Map(
+      entry.castRow.tribes.map((tribeCell) => [tribeCell.phaseLabel, tribeCell]),
+    );
+
+    for (let idx = 0; idx < orderedCastPhaseCols.length; idx++) {
+      const col = orderedCastPhaseCols[idx]!;
+      const tribeCell = tribeCellByLabel.get(col.phaseLabel);
+
+      if (tribeCell === undefined || tribeCell.status !== null || tribeCell.slug === null) {
         continue;
       }
 
-      let phase: Phase | null = null;
-
-      if (tribeCell.phaseLabel === "Original") {
-        phase = originalPhase;
-      } else if (tribeCell.phaseLabel === "Merged") {
-        phase = mergedPhase;
-      }
-
+      const phase = phaseByCastLabel.get(col.phaseLabel);
       const tribe = tribeBySlug.get(tribeCell.slug.trim().toLowerCase());
 
-      if (phase === null || tribe === undefined) {
+      if (phase === undefined || tribe === undefined) {
         continue;
       }
+
+      const phaseStartEp = phaseStartEpisodeNumberByPhaseId.get(phase.id) ?? 1;
+      const nextPhase = phases[idx + 1];
+
+      const nextPhaseStartEp =
+        nextPhase === undefined
+          ? Number.POSITIVE_INFINITY
+          : (phaseStartEpisodeNumberByPhaseId.get(nextPhase.id) ?? Number.POSITIVE_INFINITY);
+
+      const lateJoinEpisodeId = detectLateJoinStartEpisode(
+        entry.appearanceId,
+        phaseStartEp,
+        nextPhaseStartEp,
+      );
 
       tribeMemberships.push(
         TribeMembership.make({
@@ -1482,249 +1912,609 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
           appearanceId: entry.appearanceId,
           phaseId: phase.id,
           tribeId: tribe.id,
-          startEpisodeId: null,
+          startEpisodeId: lateJoinEpisodeId,
+        }),
+      );
+    }
+
+    for (const mutinyCol of mutinyCastCols) {
+      if (mutinyCol.parentPhaseLabel === null) {
+        continue;
+      }
+
+      const mutinyCell = tribeCellByLabel.get(mutinyCol.phaseLabel);
+      const parentCell = tribeCellByLabel.get(mutinyCol.parentPhaseLabel);
+
+      if (mutinyCell === undefined || mutinyCell.status !== null || mutinyCell.slug === null) {
+        continue;
+      }
+
+      const mutinySlug = mutinyCell.slug.trim().toLowerCase();
+
+      const parentSlug =
+        parentCell !== undefined && parentCell.status === null && parentCell.slug !== null
+          ? parentCell.slug.trim().toLowerCase()
+          : null;
+
+      if (mutinySlug === parentSlug) {
+        continue;
+      }
+
+      const parentPhase = phaseByCastLabel.get(mutinyCol.parentPhaseLabel);
+      const tribe = tribeBySlug.get(mutinySlug);
+      const moveStartEpisode = mutinyStartEpisodeByCastLabel.get(mutinyCol.phaseLabel);
+
+      if (parentPhase === undefined || tribe === undefined || moveStartEpisode === undefined) {
+        continue;
+      }
+
+      tribeMemberships.push(
+        TribeMembership.make({
+          id: yield* mintId(random, "mbr", TribeMembershipId),
+          appearanceId: entry.appearanceId,
+          phaseId: parentPhase.id,
+          tribeId: tribe.id,
+          startEpisodeId: moveStartEpisode.id,
         }),
       );
     }
   }
 
-  // 8. Tribal Councils, Votes, and Exits from non-jury vote-table columns.
+  // 8. Tribal Councils, Revote rounds, Votes, and Exits from non-jury vote-table columns.
+  // First group consecutive non-jury columns sharing a Vote-row cell (`tallyId`) into one round.
+  const roundGroups: Array<RoundColumnGroup> = [];
+  const closedTallyIds = new Set<string>();
+
+  for (const item of gameColumns) {
+    const colCell = `col ${item.column.col} (ep ${item.column.episode})`;
+    const lastRound = roundGroups.at(-1);
+
+    if (lastRound !== undefined && lastRound.tallyId === item.column.tallyId) {
+      if (lastRound.episode !== item.column.episode) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            `${colCell} Vote`,
+            `Shared Vote-row cell "${item.column.tallyId}" spans multiple Episodes (${lastRound.episode} and ${item.column.episode})`,
+          ),
+        );
+
+        continue;
+      }
+
+      if (lastRound.marker !== item.column.votedOut.marker) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            `${colCell} Voted Out`,
+            `Shared Vote-row cell "${item.column.tallyId}" mixes round-marker and exit columns`,
+          ),
+        );
+
+        continue;
+      }
+
+      roundGroups[roundGroups.length - 1] = {
+        ...lastRound,
+        columns: [...lastRound.columns, item],
+      };
+    } else {
+      if (lastRound !== undefined) {
+        closedTallyIds.add(lastRound.tallyId);
+      }
+
+      if (closedTallyIds.has(item.column.tallyId)) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            `${colCell} Vote`,
+            `Vote-row cell "${item.column.tallyId}" appears in non-consecutive columns`,
+          ),
+        );
+
+        continue;
+      }
+
+      roundGroups.push({
+        tallyId: item.column.tallyId,
+        episode: item.column.episode,
+        marker: item.column.votedOut.marker,
+        columns: [item],
+      });
+    }
+  }
+
+  // Next group consecutive marker rounds (Tie / Deadlock / Null) with their concluding exit round.
+  const departureEvents: Array<DepartureEvent> = [];
+  let pendingMarkerRounds: Array<RoundColumnGroup> = [];
+
+  for (const round of roundGroups) {
+    const firstCol = round.columns[0]!.column;
+    const colCell = `col ${firstCol.col} (ep ${firstCol.episode}) Voted Out`;
+
+    if (round.marker) {
+      const markerText = firstCol.votedOut.text.trim();
+
+      if (/outcast/i.test(markerText)) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "unsupported_mechanic",
+            colCell,
+            `Outcasts round marker "${markerText}" is not supported yet`,
+          ),
+        );
+
+        continue;
+      }
+
+      if (!ROUND_MARKER_RE.test(markerText)) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            colCell,
+            `Unrecognized round marker "${markerText}" in Voted Out row`,
+          ),
+        );
+
+        continue;
+      }
+
+      const pendingEpisode = pendingMarkerRounds[0]?.episode;
+
+      if (pendingEpisode !== undefined && pendingEpisode !== round.episode) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            colCell,
+            `Round marker "${markerText}" in Episode ${round.episode} continues a pending council from Episode ${pendingEpisode}`,
+          ),
+        );
+
+        pendingMarkerRounds = [];
+      }
+
+      pendingMarkerRounds.push(round);
+      continue;
+    }
+
+    const pendingEpisode = pendingMarkerRounds[0]?.episode;
+
+    if (pendingEpisode !== undefined && pendingEpisode !== round.episode) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "inconsistent_data",
+          colCell,
+          `Exit column in Episode ${round.episode} follows unresolved round marker(s) from Episode ${pendingEpisode}`,
+        ),
+      );
+
+      pendingMarkerRounds = [];
+    }
+
+    departureEvents.push({
+      episode: round.episode,
+      rounds: [...pendingMarkerRounds, round],
+    });
+    pendingMarkerRounds = [];
+  }
+
+  if (pendingMarkerRounds.length > 0) {
+    const firstPending = pendingMarkerRounds[0]!.columns[0]!.column;
+
+    issues.push(
+      makeIssue(
+        votetableSource,
+        "inconsistent_data",
+        `col ${firstPending.col} (ep ${firstPending.episode}) Voted Out`,
+        `Dangling round marker "${firstPending.votedOut.text}" has no concluding exit column`,
+      ),
+    );
+  }
+
   const tribalCouncils: Array<TribalCouncil> = [];
   const exits: Array<Exit> = [];
   const exitedAppearances = new Set<AppearanceId>();
   let exitOrder = 0;
   let councilNumber = 0;
 
-  for (const { colIndex, column } of gameColumns) {
-    const colCell = `col ${column.col} (ep ${column.episode})`;
+  interface CollectedVoteEntry {
+    readonly voterAppearanceId: AppearanceId;
+    readonly targetName: string;
+    readonly targetPage: string | null;
+    readonly nullified: boolean;
+    readonly groupKey: string;
+    readonly cellLabel: string;
+  }
 
-    const exitedAppearanceId =
-      votedOutAppearanceByColIndex.get(colIndex) ??
-      (column.votedOut.page === null
-        ? resolveShortName(column.votedOut.text, `${colCell} Voted Out`)
-        : null);
-
-    const episode = episodeByNumber.get(column.episode);
+  for (const event of departureEvents) {
+    const markerRounds = event.rounds.slice(0, -1);
+    const terminalRound = event.rounds[event.rounds.length - 1]!;
+    const firstTerminalCol = terminalRound.columns[0]!.column;
+    const eventCell = `col ${firstTerminalCol.col} (ep ${event.episode})`;
+    const episode = episodeByNumber.get(event.episode);
 
     if (episode === undefined) {
       issues.push(
         makeIssue(
           votetableSource,
           "inconsistent_data",
-          `${colCell} Episode`,
-          `Vote table references Episode ${column.episode}, which does not exist in episode guide`,
+          `${eventCell} Episode`,
+          `Vote table references Episode ${event.episode}, which does not exist in episode guide`,
         ),
       );
     }
 
-    if (exitedAppearanceId === null) {
-      continue;
-    }
+    // Count Appearances still in the game right before this event (used for final-four rules).
+    const inGameBeforeEvent = castEntries.length - exitedAppearances.size;
 
-    if (exitedAppearances.has(exitedAppearanceId)) {
-      const name = castEntryByAppearanceId.get(exitedAppearanceId)?.castaway.name ?? "";
-
-      issues.push(
-        makeIssue(
-          votetableSource,
-          "unsupported_mechanic",
-          `${colCell} Voted Out`,
-          `Castaway "${name}" appears in multiple departure columns; returns / multiple Exits are not supported in plain Seasons`,
-        ),
-      );
-
-      continue;
-    }
-
-    exitedAppearances.add(exitedAppearanceId);
-
-    const exitedEntry = castEntryByAppearanceId.get(exitedAppearanceId);
-
-    if (exitedEntry === undefined || episode === undefined) {
-      continue;
-    }
-
-    const exitedVoter = resolvedVoters.find((voter) => voter.appearanceId === exitedAppearanceId);
-    const exitedVoteCell = exitedVoter?.cells[colIndex] ?? null;
-
-    const voteTableExitKind =
-      exitedVoteCell?.kind === "status"
-        ? mapVoteTableStatusToExitKind(exitedVoteCell.status)
-        : null;
-
-    const voteTableStatusCell =
-      exitedVoter !== undefined
-        ? `row ${exitedVoter.rowNumber} (${exitedVoter.name}) ${colCell}`
-        : null;
-
-    const { kind: exitKind, day: exitDay } = mapFinishToExitKind(
-      exitedEntry.castRow,
-      exitedEntry.castaway.wikiPageId,
-      episode.number,
-      seasonSource,
-      votetableSource,
-      voteTableExitKind,
-      voteTableStatusCell,
-      exitKindOverrideByKey,
-      consumedExitKindKeys,
-      flaggedExitKindKeys,
-      issues,
-    );
-
-    const voteEntries: Array<{
-      readonly voterAppearanceId: AppearanceId;
-      readonly targetName: string;
-      readonly targetPage: string | null;
-      readonly nullified: boolean;
-      readonly groupKey: string;
-      readonly cellLabel: string;
+    const roundBallots: Array<{
+      readonly round: RoundColumnGroup;
+      readonly voteEntries: ReadonlyArray<CollectedVoteEntry>;
     }> = [];
 
-    for (const voter of resolvedVoters) {
-      const cell = voter.cells[colIndex];
-      const cellLabel = `row ${voter.rowNumber} (${voter.name}) ${colCell}`;
+    for (const round of event.rounds) {
+      const roundFirstCol = round.columns[0]!.column;
+      const roundCell = `col ${roundFirstCol.col} (ep ${round.episode})`;
+      const voteEntries: Array<CollectedVoteEntry> = [];
 
-      if (cell === null || cell === undefined) {
-        continue;
-      }
+      for (const voter of resolvedVoters) {
+        let sawAnyCellInRound = false;
 
-      if (cell.kind === "jury_finalist") {
-        issues.push(
-          makeIssue(
-            votetableSource,
-            "inconsistent_data",
-            cellLabel,
-            "Unexpected Jury Vote header cell in a non-jury column",
-          ),
-        );
+        for (const { colIndex, column } of round.columns) {
+          const slot = voter.cells[colIndex];
+          const cellLabel = `row ${voter.rowNumber} (${voter.name}) col ${column.col} (ep ${column.episode})`;
 
-        continue;
-      }
+          if (slot === undefined || slot.length === 0) {
+            continue;
+          }
 
-      if (cell.kind === "vote") {
-        if (voter.appearanceId === null) {
-          continue;
+          sawAnyCellInRound = true;
+
+          for (const cell of slot) {
+            if (cell.kind === "jury_finalist") {
+              issues.push(
+                makeIssue(
+                  votetableSource,
+                  "inconsistent_data",
+                  cellLabel,
+                  "Unexpected Jury Vote header cell in a non-jury column",
+                ),
+              );
+
+              continue;
+            }
+
+            if (cell.kind === "vote") {
+              if (voter.appearanceId === null) {
+                continue;
+              }
+
+              voteEntries.push({
+                voterAppearanceId: voter.appearanceId,
+                targetName: cell.target,
+                targetPage: cell.page,
+                nullified: cell.nullified,
+                groupKey: cell.groupKey,
+                cellLabel,
+              });
+            }
+          }
         }
 
-        voteEntries.push({
-          voterAppearanceId: voter.appearanceId,
-          targetName: cell.target,
-          targetPage: cell.page,
-          nullified: cell.nullified,
-          groupKey: cell.groupKey,
-          cellLabel,
-        });
+        if (!sawAnyCellInRound) {
+          issues.push(
+            makeIssue(
+              votetableSource,
+              "missing_data",
+              `row ${voter.rowNumber} (${voter.name}) ${roundCell}`,
+              "Missing vote cell",
+            ),
+          );
+        }
       }
-    }
 
-    exitOrder += 1;
+      const roundTally = roundFirstCol.tally.trim();
 
-    if (!isTribalCouncilColumn(column)) {
-      if (voteEntries.length > 0) {
+      if (round.marker && voteEntries.length === 0) {
         issues.push(
           makeIssue(
             votetableSource,
             "inconsistent_data",
-            `${colCell} Vote`,
-            `Column has tally "${column.tally}" but contains ${voteEntries.length} ballot(s)`,
+            `${roundCell} Vote`,
+            `Round marker "${roundFirstCol.votedOut.text}" has tally "${roundTally}" but contains zero ballots`,
           ),
         );
+      } else if (!round.marker) {
+        if (isZeroBallotTally(roundTally) && voteEntries.length > 0) {
+          issues.push(
+            makeIssue(
+              votetableSource,
+              "inconsistent_data",
+              `${roundCell} Vote`,
+              `Column has tally "${roundTally}" but contains ${voteEntries.length} ballot(s)`,
+            ),
+          );
+        } else if (PLAIN_TALLY_RE.test(roundTally) && voteEntries.length === 0) {
+          issues.push(
+            makeIssue(
+              votetableSource,
+              "inconsistent_data",
+              `${roundCell} Vote`,
+              `Council column has tally "${roundTally}" but contains zero ballots`,
+            ),
+          );
+        }
       }
 
-      if (exitKind !== null) {
-        exits.push(
-          Exit.make({
-            id: yield* mintId(random, "ext", ExitId),
-            appearanceId: exitedAppearanceId,
-            order: exitOrder,
-            kind: exitKind,
-            episodeId: episode.id,
-            day: exitDay,
-            tribalCouncilId: null,
-          }),
+      roundBallots.push({ round, voteEntries });
+    }
+
+    const totalBallots = roundBallots.reduce((sum, entry) => sum + entry.voteEntries.length, 0);
+    const terminalBallots = roundBallots[roundBallots.length - 1]?.voteEntries.length ?? 0;
+    const terminalTally = firstTerminalCol.tally.trim();
+
+    const hasDeadlockMarker = markerRounds.some((round) =>
+      /^deadlock$/i.test(round.columns[0]!.column.votedOut.text.trim()),
+    );
+
+    const hasTieMarker = markerRounds.some((round) =>
+      /^tie$/i.test(round.columns[0]!.column.votedOut.text.trim()),
+    );
+
+    const isDeadlockResolutionTally = DEADLOCK_RESOLUTION_TALLY_RE.test(terminalTally);
+
+    // Structural Exit-kind rules (#51, #71), used only when Cast Finish is ambiguous "Eliminated":
+    // 1. Deadlocked Revote followed by Eliminated/Tiebreaker -> rock_draw, or fire_making at F4.
+    // 2. Zero-ballot final-four council in Seasons 35-50 -> fire_making.
+    let structuralExitKind: ExitKind | null = null;
+
+    if (
+      markerRounds.length > 0 &&
+      terminalBallots === 0 &&
+      isDeadlockResolutionTally &&
+      (hasDeadlockMarker || (inGameBeforeEvent === 4 && hasTieMarker))
+    ) {
+      structuralExitKind = inGameBeforeEvent === 4 ? "fire_making" : "rock_draw";
+    } else if (
+      markerRounds.length === 0 &&
+      totalBallots === 0 &&
+      inGameBeforeEvent === 4 &&
+      terminalRound.columns.length === 1 &&
+      tables.season >= 35 &&
+      tables.season <= 50 &&
+      isDeadlockResolutionTally
+    ) {
+      structuralExitKind = "fire_making";
+    }
+
+    const resolvedExits: Array<{
+      readonly appearanceId: AppearanceId;
+      readonly kind: ExitKind | null;
+      readonly day: number | null;
+      readonly colCell: string;
+    }> = [];
+
+    for (const { colIndex, column } of terminalRound.columns) {
+      const colCell = `col ${column.col} (ep ${column.episode})`;
+
+      const exitedAppearanceId =
+        votedOutAppearanceByColIndex.get(colIndex) ??
+        (column.votedOut.page === null
+          ? resolveShortName(column.votedOut.text, `${colCell} Voted Out`)
+          : null);
+
+      if (exitedAppearanceId === null) {
+        continue;
+      }
+
+      if (exitedAppearances.has(exitedAppearanceId)) {
+        const name = castEntryByAppearanceId.get(exitedAppearanceId)?.castaway.name ?? "";
+
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "unsupported_mechanic",
+            `${colCell} Voted Out`,
+            `Castaway "${name}" appears in multiple departure columns; returns / multiple Exits are not supported yet`,
+          ),
         );
+
+        continue;
+      }
+
+      exitedAppearances.add(exitedAppearanceId);
+
+      const exitedEntry = castEntryByAppearanceId.get(exitedAppearanceId);
+
+      if (exitedEntry === undefined || episode === undefined) {
+        continue;
+      }
+
+      const exitedVoter = resolvedVoterByAppearanceId.get(exitedAppearanceId);
+      let voteTableExitKind: ExitKind | null = null;
+      let voteTableStatusCell: string | null = null;
+
+      if (exitedVoter !== undefined) {
+        for (const terminalCol of terminalRound.columns) {
+          const slot = exitedVoter.cells[terminalCol.colIndex] ?? [];
+
+          for (const cell of slot) {
+            if (cell.kind === "status") {
+              const mapped = mapVoteTableStatusToExitKind(cell.status);
+
+              if (mapped !== null) {
+                voteTableExitKind = mapped;
+                voteTableStatusCell = `row ${exitedVoter.rowNumber} (${exitedVoter.name}) col ${terminalCol.column.col} (ep ${terminalCol.column.episode})`;
+                break;
+              }
+            }
+          }
+
+          if (voteTableExitKind !== null) {
+            break;
+          }
+        }
+      }
+
+      const { kind: exitKind, day: exitDay } = mapFinishToExitKind(
+        exitedEntry.castRow,
+        exitedEntry.castaway.wikiPageId,
+        episode.number,
+        seasonSource,
+        votetableSource,
+        voteTableExitKind,
+        voteTableStatusCell,
+        structuralExitKind,
+        exitKindOverrideByKey,
+        consumedExitKindKeys,
+        flaggedExitKindKeys,
+        issues,
+      );
+
+      resolvedExits.push({
+        appearanceId: exitedAppearanceId,
+        kind: exitKind,
+        day: exitDay,
+        colCell,
+      });
+    }
+
+    if (episode === undefined || resolvedExits.length === 0) {
+      continue;
+    }
+
+    const isTribalCouncil =
+      totalBallots > 0 ||
+      resolvedExits.some((exit) => exit.kind === "fire_making" || exit.kind === "rock_draw");
+
+    if (!isTribalCouncil) {
+      for (const exit of resolvedExits) {
+        exitOrder += 1;
+
+        if (exit.kind !== null) {
+          exits.push(
+            Exit.make({
+              id: yield* mintId(random, "ext", ExitId),
+              appearanceId: exit.appearanceId,
+              order: exitOrder,
+              kind: exit.kind,
+              episodeId: episode.id,
+              day: exit.day,
+              tribalCouncilId: null,
+            }),
+          );
+        }
       }
 
       continue;
     }
 
-    if (voteEntries.length === 0) {
+    const nonNullDays = Array.from(
+      new Set(resolvedExits.flatMap((exit) => (exit.day === null ? [] : [exit.day]))),
+    );
+
+    if (nonNullDays.length > 1) {
       issues.push(
         makeIssue(
-          votetableSource,
+          seasonSource,
           "inconsistent_data",
-          `${colCell} Vote`,
-          `Council column has tally "${column.tally}" but contains zero ballots`,
+          eventCell,
+          `Exits at the same Tribal Council disagree on Day (${nonNullDays.join(", ")})`,
         ),
       );
     }
 
+    const councilDay = nonNullDays[0] ?? null;
     const attendingSlugSet = new Set<string>();
 
-    if (column.votedOut.key !== null) {
-      const key = column.votedOut.key.trim().toLowerCase();
+    for (const { column } of terminalRound.columns) {
+      if (column.votedOut.key !== null) {
+        const key = column.votedOut.key.trim().toLowerCase();
 
-      if (tribeBySlug.has(key)) {
-        attendingSlugSet.add(key);
-      } else if (key !== "status" && key !== "none") {
-        issues.push(
-          makeIssue(
-            votetableSource,
-            "inconsistent_data",
-            `${colCell} Voted Out`,
-            `Voted Out tribe key "${key}" does not match any Tribe in the cast table`,
-          ),
-        );
+        if (tribeBySlug.has(key)) {
+          attendingSlugSet.add(key);
+        } else if (key !== "status" && key !== "none" && key !== "tie") {
+          issues.push(
+            makeIssue(
+              votetableSource,
+              "inconsistent_data",
+              `col ${column.col} (ep ${column.episode}) Voted Out`,
+              `Voted Out tribe key "${key}" does not match any Tribe in the cast table`,
+            ),
+          );
+        }
       }
     }
 
     const votes: Array<Vote> = [];
+    let voteRoundNumber = 0;
 
-    for (const voteEntry of voteEntries) {
-      const groupKey = voteEntry.groupKey.trim().toLowerCase();
-
-      if (tribeBySlug.has(groupKey)) {
-        attendingSlugSet.add(groupKey);
-      } else if (groupKey !== "none") {
-        issues.push(
-          makeIssue(
-            votetableSource,
-            "inconsistent_data",
-            voteEntry.cellLabel,
-            `Vote cell tribe key "${groupKey}" does not match any Tribe in the cast table`,
-          ),
-        );
-      }
-
-      const targetId = resolveCellName(
-        voteEntry.targetName,
-        voteEntry.targetPage,
-        voteEntry.cellLabel,
-      );
-
-      if (targetId === null) {
+    for (const { voteEntries } of roundBallots) {
+      if (voteEntries.length === 0) {
         continue;
       }
 
-      votes.push(
-        Vote.make({
-          id: yield* mintId(random, "vot", VoteId),
-          round: 1,
-          voterId: voteEntry.voterAppearanceId,
-          targetIds: [targetId],
-          nullified: voteEntry.nullified,
-        }),
-      );
+      voteRoundNumber += 1;
+
+      for (const voteEntry of voteEntries) {
+        const groupKey = voteEntry.groupKey.trim().toLowerCase();
+
+        if (tribeBySlug.has(groupKey)) {
+          attendingSlugSet.add(groupKey);
+        } else if (groupKey !== "none") {
+          issues.push(
+            makeIssue(
+              votetableSource,
+              "inconsistent_data",
+              voteEntry.cellLabel,
+              `Vote cell tribe key "${groupKey}" does not match any Tribe in the cast table`,
+            ),
+          );
+        }
+
+        const targetId = resolveCellName(
+          voteEntry.targetName,
+          voteEntry.targetPage,
+          voteEntry.cellLabel,
+        );
+
+        if (targetId === null) {
+          continue;
+        }
+
+        votes.push(
+          Vote.make({
+            id: yield* mintId(random, "vot", VoteId),
+            round: voteRoundNumber,
+            voterId: voteEntry.voterAppearanceId,
+            targetIds: [targetId],
+            nullified: voteEntry.nullified,
+          }),
+        );
+      }
     }
 
+    const activePhase = findPhaseForEpisodeNumber(episode.number);
     const tribeIds: Array<TribeId> = [];
 
-    for (const slug of orderedSlugs) {
-      if (attendingSlugSet.has(slug)) {
-        const tribe = tribeBySlug.get(slug);
+    if (activePhase?.kind === "merged" && mergedTribe !== null) {
+      // Mergatory, split merge councils, and zero-ballot F4 fire-making all list the merged Tribe (#51, #71).
+      tribeIds.push(mergedTribe.id);
+    } else {
+      for (const slug of orderedSlugs) {
+        if (attendingSlugSet.has(slug)) {
+          const tribe = tribeBySlug.get(slug);
 
-        if (tribe !== undefined) {
-          tribeIds.push(tribe.id);
+          if (tribe !== undefined) {
+            tribeIds.push(tribe.id);
+          }
         }
       }
     }
@@ -1734,7 +2524,7 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
         makeIssue(
           votetableSource,
           "missing_data",
-          colCell,
+          eventCell,
           "Could not determine attending Tribe(s) for Tribal Council",
         ),
       );
@@ -1748,24 +2538,28 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
         id: councilId,
         number: councilNumber,
         episodeId: episode.id,
-        day: exitDay,
+        day: councilDay,
         tribeIds,
         votes,
       }),
     );
 
-    if (exitKind !== null) {
-      exits.push(
-        Exit.make({
-          id: yield* mintId(random, "ext", ExitId),
-          appearanceId: exitedAppearanceId,
-          order: exitOrder,
-          kind: exitKind,
-          episodeId: episode.id,
-          day: exitDay,
-          tribalCouncilId: councilId,
-        }),
-      );
+    for (const exit of resolvedExits) {
+      exitOrder += 1;
+
+      if (exit.kind !== null) {
+        exits.push(
+          Exit.make({
+            id: yield* mintId(random, "ext", ExitId),
+            appearanceId: exit.appearanceId,
+            order: exitOrder,
+            kind: exit.kind,
+            episodeId: episode.id,
+            day: exit.day,
+            tribalCouncilId: councilId,
+          }),
+        );
+      }
     }
   }
 
@@ -1827,14 +2621,11 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     const juryVotes: Array<JuryVote> = [];
 
     for (const voter of resolvedVoters) {
-      const jurorCells = juryColumns.map(({ colIndex, column }) => ({
-        cell: voter.cells[colIndex],
-        cellLabel: `row ${voter.rowNumber} (${voter.name}) col ${column.col} (jury)`,
-      }));
-
-      const nonNullCells = jurorCells.filter(
-        (entry): entry is { readonly cell: VoteCell; readonly cellLabel: string } =>
-          entry.cell !== null && entry.cell !== undefined,
+      const nonNullCells = juryColumns.flatMap(({ colIndex, column }) =>
+        (voter.cells[colIndex] ?? []).map((cell) => ({
+          cell,
+          cellLabel: `row ${voter.rowNumber} (${voter.name}) col ${column.col} (jury)`,
+        })),
       );
 
       if (nonNullCells.length === 0) {

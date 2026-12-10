@@ -9,40 +9,49 @@ export interface FinishParseContext {
 }
 
 const ORDINAL = String.raw`([1-9]\d*)(?:st|nd|rd|th)`;
+const ORDINAL_LIST = String.raw`${ORDINAL}(?:(?:,\s*|\s*&\s*)${ORDINAL})+`;
 
-const DOUBLE_BOOT_VOTED_OUT_RE = new RegExp(`^${ORDINAL} & ${ORDINAL} Voted Out$`);
-const DOUBLE_BOOT_JURY_RE = new RegExp(`^${ORDINAL} & ${ORDINAL} Jury Members$`);
+const MULTI_VOTED_OUT_RE = new RegExp(`^(${ORDINAL_LIST}) Voted Out$`);
+const MULTI_ELIMINATED_RE = new RegExp(`^(${ORDINAL_LIST}) Eliminated$`);
+const MULTI_JURY_RE = new RegExp(`^(${ORDINAL_LIST}) Jury Members?$`);
+const SINGLE_ORDINAL_G_RE = /([1-9]\d*)(?:st|nd|rd|th)/g;
 const VOTED_OUT_RE = new RegExp(`^(?:${ORDINAL} )?Voted Out$`);
 const ELIMINATED_RE = new RegExp(`^(?:${ORDINAL} )?Eliminated$`);
 const JURY_MEMBER_RE = new RegExp(`^${ORDINAL} Jury Member$`);
 const RETURNEE_RE = new RegExp(`^(?:${ORDINAL} )?Returnee$`);
 const DAY_RE = /^Day ([1-9]\d*)$/;
 
-const isUnsupportedFinishLine = (line: string): string | null => {
-  if (DOUBLE_BOOT_VOTED_OUT_RE.test(line) || DOUBLE_BOOT_JURY_RE.test(line)) {
-    return `Double-boot Finish line "${line}" is not supported in plain Seasons`;
+const extractOrdinals = (listText: string): ReadonlyArray<number> => {
+  const ordinals: Array<number> = [];
+
+  for (const match of listText.matchAll(SINGLE_ORDINAL_G_RE)) {
+    ordinals.push(Number.parseInt(match[1]!, 10));
   }
 
+  return ordinals;
+};
+
+const isUnsupportedFinishLine = (line: string): string | null => {
   if (RETURNEE_RE.test(line) || line === "Returned") {
-    return `Return Finish line "${line}" is not supported in plain Seasons`;
+    return `Return Finish line "${line}" is not supported yet`;
   }
 
   if (/^Switched(?: with .+)?$/.test(line)) {
-    return `Switched Finish line "${line}" is not supported in plain Seasons`;
+    return `Switched Finish line "${line}" is not supported yet`;
   }
 
   if (line === "Removed from Jury" || line === "Withdrew from Jury") {
-    return `Jury-change Finish line "${line}" is not supported in plain Seasons`;
+    return `Jury-change Finish line "${line}" is not supported yet`;
   }
 
   if (line === "Day TBD" || line === "TBD") {
-    return `Airing-season Finish line "${line}" is not supported in plain Seasons`;
+    return `Airing-season Finish line "${line}" is not supported yet`;
   }
 
   return null;
 };
 
-export const parsePlainFinish = Effect.fn("Extract.parsePlainFinish")(function* (
+export const parseFinish = Effect.fn("Extract.parseFinish")(function* (
   blocks: ReadonlyArray<string>,
   context: FinishParseContext,
 ): Effect.fn.Return<ReadonlyArray<FinishBlock>, ExtractError> {
@@ -64,7 +73,7 @@ export const parsePlainFinish = Effect.fn("Extract.parsePlainFinish")(function* 
       page: context.source.page,
       revId: context.source.revId,
       cell: context.cell,
-      detail: `Multi-exit (<hr>-separated) Finish cell with ${blocks.length} blocks is not supported in plain Seasons`,
+      detail: `Multi-exit (<hr>-separated) Finish cell with ${blocks.length} blocks is not supported yet`,
     });
   }
 
@@ -103,6 +112,44 @@ export const parsePlainFinish = Effect.fn("Extract.parsePlainFinish")(function* 
         cell: context.cell,
         detail: unsupportedReason,
       });
+    }
+
+    const multiVotedOutMatch = MULTI_VOTED_OUT_RE.exec(line);
+
+    if (multiVotedOutMatch !== null) {
+      for (const ordinal of extractOrdinals(multiVotedOutMatch[1]!)) {
+        events.push(FinishEvent.cases.voted_out.make({ ordinal }));
+      }
+
+      continue;
+    }
+
+    const multiEliminatedMatch = MULTI_ELIMINATED_RE.exec(line);
+
+    if (multiEliminatedMatch !== null) {
+      for (const ordinal of extractOrdinals(multiEliminatedMatch[1]!)) {
+        events.push(FinishEvent.cases.eliminated.make({ ordinal }));
+      }
+
+      continue;
+    }
+
+    const multiJuryMatch = MULTI_JURY_RE.exec(line);
+
+    if (multiJuryMatch !== null) {
+      if (juryOrdinal !== null) {
+        return yield* new ExtractError({
+          kind: "invalid_cell",
+          table: context.table,
+          page: context.source.page,
+          revId: context.source.revId,
+          cell: context.cell,
+          detail: `Duplicate Jury Member line "${line}" in Finish cell`,
+        });
+      }
+
+      juryOrdinal = extractOrdinals(multiJuryMatch[1]!)[0] ?? null;
+      continue;
     }
 
     const votedOutMatch = VOTED_OUT_RE.exec(line);
@@ -189,7 +236,7 @@ export const parsePlainFinish = Effect.fn("Extract.parsePlainFinish")(function* 
       continue;
     }
 
-    if (line === "Runner-Up" || line === "Runners-Up") {
+    if (/^(?:Co-)?Runners?-Up$/.test(line)) {
       events.push(FinishEvent.cases.runner_up.make({ place: 2 }));
       continue;
     }
@@ -218,3 +265,5 @@ export const parsePlainFinish = Effect.fn("Extract.parsePlainFinish")(function* 
     }),
   ];
 });
+
+export const parsePlainFinish = parseFinish;

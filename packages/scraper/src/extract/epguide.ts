@@ -1,20 +1,24 @@
 import { Effect } from "effect";
 import { ExtractError } from "../errors.ts";
 import { type HtmlDocument, type HtmlElement, HtmlParser } from "../html/parser.ts";
-import { parsePlainFinish } from "./finish.ts";
+import { parseFinish } from "./finish.ts";
 import { expandTable, type GridCell, headerPaths } from "./grid.ts";
 import { EpisodeDeparture, EpisodeRow, type PageSource } from "./schema.ts";
 
-const KNOWN_TRIBE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribeboxcolspan"]);
+const KNOWN_TRIBE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribebox3", "tribeboxcolspan"]);
 const FILLER_DEP_TEXT = new Set(["None", "Jury Vote"]);
 
-const IGNORED_PLAIN_HEADERS = new Set([
+const IGNORED_EPGUIDE_HEADERS = new Set([
   "Challenges",
   "Challenges › Reward",
   "Challenges › Immunity",
   "Challenges › Reward / Immunity",
   "Reward",
   "Immunity",
+  "Exiled",
+  "Kidnapped",
+  "Observer",
+  "Journey",
   "Viewers (in millions)",
   "U.S. viewers (millions)",
   "U.S. Viewers (millions)",
@@ -28,17 +32,19 @@ const IGNORED_PLAIN_HEADERS = new Set([
   "Ratings",
 ]);
 
-const UNSUPPORTED_EPGUIDE_HEADERS = new Set([
-  "Exiled",
-  "Kidnapped",
-  "Observer",
-  "Journey",
-  "Bequeathed Fire Token Recipient",
-]);
+const isIgnoredEpguideHeader = (label: string): boolean =>
+  IGNORED_EPGUIDE_HEADERS.has(label) ||
+  /^Ratings?\/[Ss]hare(?:\s*\(18[-–]49\))?$/.test(label) ||
+  label.startsWith("Challenges › ") ||
+  label.startsWith("Exiled › ") ||
+  label.startsWith("Kidnapped › ") ||
+  label.startsWith("Observer › ") ||
+  label.startsWith("Journey › ") ||
+  label === "Medallion of Power" ||
+  label.startsWith("Medallion of Power › ");
 
 const isUnsupportedEpguideHeader = (label: string): boolean =>
-  UNSUPPORTED_EPGUIDE_HEADERS.has(label) ||
-  label.startsWith("Medallion of Power") ||
+  label === "Bequeathed Fire Token Recipient" ||
   label.startsWith("Redemption Island") ||
   label.startsWith("Edge of Extinction");
 
@@ -140,7 +146,7 @@ const mapEpguideColumns = Effect.fn("Extract.mapEpguideColumns")(function* (
       continue;
     }
 
-    if (IGNORED_PLAIN_HEADERS.has(label)) {
+    if (isIgnoredEpguideHeader(label)) {
       continue;
     }
 
@@ -151,7 +157,7 @@ const mapEpguideColumns = Effect.fn("Extract.mapEpguideColumns")(function* (
         page: source.page,
         revId: source.revId,
         cell: `header col ${col}`,
-        detail: `Optional episode guide column "${label}" is not supported in plain Seasons`,
+        detail: `Optional episode guide column "${label}" is not supported yet`,
       });
     }
 
@@ -320,14 +326,21 @@ const parseDepartureCell = Effect.fn("Extract.parseDepartureCell")(function* (
   const namePart = match[1]!.trim();
   const roundsPart = match[2]!.trim();
 
-  if (namePart.includes("&") || namePart.includes(",")) {
+  const names = namePart
+    .split(/\s*&\s*|\s*,\s*/)
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0);
+
+  const [firstName, ...restNames] = names;
+
+  if (firstName === undefined) {
     return yield* new ExtractError({
-      kind: "unsupported_shape",
+      kind: "invalid_cell",
       table: "epguide",
       page: source.page,
       revId: source.revId,
       cell: cellLabel,
-      detail: `Multi-castaway departure "${namePart}" is not supported in plain Seasons`,
+      detail: `Empty castaway name in departure cell "${text}"`,
     });
   }
 
@@ -336,53 +349,55 @@ const parseDepartureCell = Effect.fn("Extract.parseDepartureCell")(function* (
     .map((round) => round.trim())
     .filter((round) => round.length > 0);
 
-  if (rounds.length > 1) {
-    return yield* new ExtractError({
-      kind: "unsupported_shape",
-      table: "epguide",
-      page: source.page,
-      revId: source.revId,
-      cell: cellLabel,
-      detail: `Multi-round/revote departure "${roundsPart}" is not supported in plain Seasons`,
-    });
-  }
-
-  const singleRound = rounds[0] ?? "";
-
-  if (/^(?:Tiebreaker|Lottery|Default|TBD)$/i.test(singleRound)) {
-    return yield* new ExtractError({
-      kind: "unsupported_shape",
-      table: "epguide",
-      page: source.page,
-      revId: source.revId,
-      cell: cellLabel,
-      detail: `Special departure round "${singleRound}" is not supported in plain Seasons`,
-    });
-  }
-
-  const isPlainTally = /^\d+(?:-\d+)+$/.test(singleRound);
-  const isNoVote = /^no vote$/i.test(singleRound);
-
-  if (!isPlainTally && !isNoVote) {
+  if (rounds.length === 0) {
     return yield* new ExtractError({
       kind: "invalid_cell",
       table: "epguide",
       page: source.page,
       revId: source.revId,
       cell: cellLabel,
-      detail: `Unrecognized vote tally "${singleRound}" in departure cell "${text}"`,
+      detail: `Empty vote tally in departure cell "${text}"`,
     });
   }
 
-  const finish = yield* parsePlainFinish(finishCell?.blocks ?? [], {
+  for (const round of rounds) {
+    if (/^tbd$/i.test(round)) {
+      return yield* new ExtractError({
+        kind: "unsupported_shape",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: cellLabel,
+        detail: `Airing-season departure round "${round}" is not supported yet`,
+      });
+    }
+
+    const isPlainTally = /^\d+(?:-\d+)+$/.test(round);
+
+    const isSpecialRound =
+      /^(?:no\s+vote|tiebreaker|lottery|past\s+votes|default|fire-?making|consensus)$/i.test(round);
+
+    if (!isPlainTally && !isSpecialRound) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: cellLabel,
+        detail: `Unrecognized vote tally "${round}" in departure cell "${text}"`,
+      });
+    }
+  }
+
+  const finish = yield* parseFinish(finishCell?.blocks ?? [], {
     table: "epguide",
     source,
     cell: finishCellLabel,
   });
 
   return EpisodeDeparture.make({
-    names: [namePart],
-    rounds: [singleRound],
+    names: [firstName, ...restNames],
+    rounds,
     tribeKey,
     finish,
   });
@@ -440,6 +455,12 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
 
   for (let rowIndex = 2; rowIndex < expanded.rows.length; rowIndex++) {
     const row = expanded.rows[rowIndex]!;
+
+    // Stray empty <tr> rows with no originating cells (e.g. a blank wikitable separator) carry no data.
+    if (row.every((cell) => cell === undefined || cell.origin.row !== rowIndex)) {
+      continue;
+    }
+
     const numCell = row[cols.numberCol];
 
     if (numCell === undefined) {
@@ -560,6 +581,11 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
         cell: `row ${rowIndex} (ep ${current.number})`,
         detail: "Recap Episode rows are not supported in plain Seasons",
       });
+    }
+
+    // Final Tribal Council summary sub-rows put "Jury Vote" in the Challenges cell (or departure cell).
+    if (row.some((cell) => /^Jury Vote$/i.test(cell?.text.replace(/\s+/g, " ").trim() ?? ""))) {
+      continue;
     }
 
     const depCell = row[cols.departureCol];

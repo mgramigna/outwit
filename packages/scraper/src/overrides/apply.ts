@@ -290,18 +290,38 @@ const indexVoteTableColumns = (columns: ReadonlyArray<VoteColumn>): VoteTableCol
   const councilColIndexByKey = new Map<string, number>();
   const councilCountsByEpisode = new Map<number, number>();
   const juryColIndices: Array<number> = [];
+  let hasPendingMarker = false;
+  let lastCouncilTallyId: string | null = null;
 
   for (let colIdx = 0; colIdx < columns.length; colIdx++) {
     const column = columns[colIdx]!;
 
     if (column.isJury) {
       juryColIndices.push(colIdx);
+      hasPendingMarker = false;
+      lastCouncilTallyId = null;
       continue;
     }
 
-    // Use the exact same Tribal Council classification as assembly so non-council departure
-    // columns (e.g. No vote / evacuation) never receive or shift council ordinals.
-    if (!isTribalCouncilColumn(column)) {
+    if (column.votedOut.marker) {
+      hasPendingMarker = true;
+      lastCouncilTallyId = null;
+      continue;
+    }
+
+    // Multiple Voted Out columns sharing one Vote-row cell belong to the same council.
+    if (lastCouncilTallyId !== null && column.tallyId === lastCouncilTallyId) {
+      continue;
+    }
+
+    // A terminal column preceded by a Tie/Deadlock/Null marker belongs to a Tribal Council
+    // even when the final resolution column itself has No vote / Tiebreaker / Lottery.
+    const isCouncil = hasPendingMarker || isTribalCouncilColumn(column);
+
+    hasPendingMarker = false;
+
+    if (!isCouncil) {
+      lastCouncilTallyId = null;
       continue;
     }
 
@@ -309,6 +329,7 @@ const indexVoteTableColumns = (columns: ReadonlyArray<VoteColumn>): VoteTableCol
 
     councilCountsByEpisode.set(column.episode, ordinal);
     councilColIndexByKey.set(`${column.episode}:${ordinal}`, colIdx);
+    lastCouncilTallyId = column.tallyId;
   }
 
   return { councilColIndexByKey, juryColIndices };

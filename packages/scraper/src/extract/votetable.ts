@@ -11,26 +11,53 @@ import {
   VoteTable,
 } from "./schema.ts";
 
-const KNOWN_VOTE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribeboxcolspan"]);
+const KNOWN_VOTE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribebox3", "tribeboxcolspan"]);
 const OUT_KEYS = new Set(["out", "outrow"]);
 const ABSENT_MARKERS = new Set(["—", "–", "-"]);
 
 const UNSUPPORTED_VOTE_STATUSES = new Set([
-  "Exiled",
-  "Kidnapped",
-  "Switched",
-  "On Redemption",
-  "Redemption Island",
-  "Edge of Extinction",
-  "Removed from Jury",
-  "Withdrew from Jury",
+  "switched",
+  "on redemption",
+  "redemption island",
+  "on extinction",
+  "edge of extinction",
+  "removed from jury",
+  "withdrew from jury",
 ]);
 
-const PLAIN_VOTE_STATUSES = new Set(["Eliminated", "Evacuated", "Quit", "Ejected"]);
+const SUPPORTED_VOTE_STATUSES = new Set([
+  "eliminated",
+  "evacuated",
+  "quit",
+  "ejected",
+  "exiled",
+  "kidnapped",
+  "voted out",
+  "tiebreaker",
+  "fire-making",
+  "fire making",
+  "win",
+  "won",
+  "lose",
+  "lost",
+  "safe",
+  "immune",
+  "draw",
+  "deadlock",
+]);
+
+const UNSUPPORTED_VOTE_PHASE_RE = /outcast|re-entry/i;
+const ROUND_MARKER_RE = /^(?:tie|deadlock|null)$/i;
 const NO_VOTE_TALLY_RE = /^no\s+vote$/i;
+
+const ZERO_BALLOT_TALLY_RE =
+  /^(?:no\s+vote|tiebreaker|lottery|past\s+votes|default|fire-?making|consensus)$/i;
 
 export const isNoVoteColumn = (column: VoteColumn): boolean =>
   NO_VOTE_TALLY_RE.test(column.tally.trim());
+
+export const isZeroBallotTally = (tally: string): boolean =>
+  ZERO_BALLOT_TALLY_RE.test(tally.trim());
 
 // Shared classification used by both override indexing and Season assembly so Tribal Council
 // (Episode, ordinal) keys match real councils and skip jury, round-marker, and No-vote columns.
@@ -177,6 +204,7 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
   cell: GridCell | undefined,
   source: PageSource,
   cellLabel: string,
+  isJury: boolean,
 ): Effect.fn.Return<VoteCell, ExtractError> {
   if (cell === undefined) {
     return yield* new ExtractError({
@@ -241,6 +269,12 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
   }
 
   if (text === "") {
+    // Structurally empty cells with no template appear in Jury Vote columns (finalists a juror did
+    // not vote for) and in older vote tables for out-of-game cells. Meaning never comes from colours.
+    if (template === null && cell.links.length === 0) {
+      return isJury ? VoteCell.cases.absent.make({}) : VoteCell.cases.out.make({});
+    }
+
     return yield* new ExtractError({
       kind: "invalid_cell",
       table: "votetable",
@@ -263,8 +297,8 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
     });
   }
 
-  if (cell.italic && /^None$/i.test(text)) {
-    if (key !== "none" && key !== "status") {
+  if (cell.italic && /^(?:None|No vote)$/i.test(text)) {
+    if (key !== "none" && key !== "status" && key !== "tie") {
       return yield* new ExtractError({
         kind: "invalid_cell",
         table: "votetable",
@@ -278,19 +312,21 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
     return VoteCell.cases.no_vote.make({});
   }
 
-  if (key === "status") {
-    if (UNSUPPORTED_VOTE_STATUSES.has(text)) {
+  const normalizedStatus = text.toLowerCase();
+
+  if (key === "status" || (key === "tie" && cell.italic)) {
+    if (UNSUPPORTED_VOTE_STATUSES.has(normalizedStatus)) {
       return yield* new ExtractError({
         kind: "unsupported_shape",
         table: "votetable",
         page: source.page,
         revId: source.revId,
         cell: cellLabel,
-        detail: `Status "${text}" in vote table is not supported in plain Seasons`,
+        detail: `Status "${text}" in vote table is not supported yet`,
       });
     }
 
-    if (!PLAIN_VOTE_STATUSES.has(text)) {
+    if (!SUPPORTED_VOTE_STATUSES.has(normalizedStatus)) {
       return yield* new ExtractError({
         kind: "invalid_cell",
         table: "votetable",
@@ -306,12 +342,12 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
 
   if (key === "tie") {
     return yield* new ExtractError({
-      kind: "unsupported_shape",
+      kind: "invalid_cell",
       table: "votetable",
       page: source.page,
       revId: source.revId,
       cell: cellLabel,
-      detail: `Tie/revote cell "${text}" is not supported in plain Seasons`,
+      detail: `Unrecognized non-italic tie cell "${text}" in vote table`,
     });
   }
 
@@ -322,7 +358,7 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
       page: source.page,
       revId: source.revId,
       cell: cellLabel,
-      detail: `Double Duo ballot "${text}" is not supported in plain Seasons`,
+      detail: `Double Duo ballot "${text}" is not supported yet`,
     });
   }
 
@@ -391,7 +427,7 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
   }
 
   const columns: Array<VoteColumn> = [];
-  const nonJuryPhases = new Set<string>();
+  let hasAnyNonJuryPhaseLabel = false;
 
   for (let col = 2; col < width; col++) {
     const epCell = expanded.rows[header.episodeRow]?.[col];
@@ -453,14 +489,27 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
     const isMarker = voCell.italic || voKey === "tie";
 
     if (isMarker) {
-      return yield* new ExtractError({
-        kind: "unsupported_shape",
-        table: "votetable",
-        page: source.page,
-        revId: source.revId,
-        cell: `row ${header.votedOutRow} col ${col} (ep ${episode})`,
-        detail: `Round marker "${voText}" in Voted Out row is not supported in plain Seasons`,
-      });
+      if (/outcast/i.test(voText)) {
+        return yield* new ExtractError({
+          kind: "unsupported_shape",
+          table: "votetable",
+          page: source.page,
+          revId: source.revId,
+          cell: `row ${header.votedOutRow} col ${col} (ep ${episode})`,
+          detail: `Outcasts round marker "${voText}" is not supported yet`,
+        });
+      }
+
+      if (!ROUND_MARKER_RE.test(voText)) {
+        return yield* new ExtractError({
+          kind: "invalid_cell",
+          table: "votetable",
+          page: source.page,
+          revId: source.revId,
+          cell: `row ${header.votedOutRow} col ${col} (ep ${episode})`,
+          detail: `Unrecognized round marker "${voText}" in Voted Out row`,
+        });
+      }
     }
 
     const isJury = bodyRowIndices.some((rowIndex) => {
@@ -480,54 +529,30 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
       });
     }
 
-    if (!isJury && tallyCell.colspan > 1) {
-      return yield* new ExtractError({
-        kind: "unsupported_shape",
-        table: "votetable",
-        page: source.page,
-        revId: source.revId,
-        cell: `row ${header.voteRow} col ${col} (ep ${episode})`,
-        detail: `Multi-column non-jury tally "${tallyCell.text}" (colspan=${tallyCell.colspan}) is not supported in plain Seasons`,
-      });
-    }
-
     const phaseLabel = phaseCell?.text.replace(/\s+/g, " ").trim() ?? "";
 
     if (!isJury) {
-      if (phaseLabel === "") {
+      if (phaseLabel !== "") {
+        hasAnyNonJuryPhaseLabel = true;
+
+        if (UNSUPPORTED_VOTE_PHASE_RE.test(phaseLabel)) {
+          return yield* new ExtractError({
+            kind: "unsupported_shape",
+            table: "votetable",
+            page: source.page,
+            revId: source.revId,
+            cell: `row ${header.phaseRow} col ${col} (ep ${episode})`,
+            detail: `Phase header "${phaseLabel}" (Outcasts / Post-Re-Entry) is not supported yet`,
+          });
+        }
+      } else if (phaseCell !== undefined) {
         return yield* new ExtractError({
           kind: "invalid_cell",
           table: "votetable",
           page: source.page,
           revId: source.revId,
           cell: `row ${header.phaseRow} col ${col} (ep ${episode})`,
-          detail: "Missing phase header label for council column",
-        });
-      }
-
-      if (
-        /swap|switch|shuffl|expand|dissolv|absorb|disband|mutiny|outcast|re-entry/i.test(phaseLabel)
-      ) {
-        return yield* new ExtractError({
-          kind: "unsupported_shape",
-          table: "votetable",
-          page: source.page,
-          revId: source.revId,
-          cell: `row ${header.phaseRow} col ${col} (ep ${episode})`,
-          detail: `Non-plain phase header "${phaseLabel}" is not supported in plain Seasons`,
-        });
-      }
-
-      nonJuryPhases.add(phaseLabel);
-
-      if (nonJuryPhases.size > 2) {
-        return yield* new ExtractError({
-          kind: "unsupported_shape",
-          table: "votetable",
-          page: source.page,
-          revId: source.revId,
-          cell: `row ${header.phaseRow} col ${col} (ep ${episode})`,
-          detail: `More than two non-jury phases (${Array.from(nonJuryPhases).join(", ")}) are not supported in plain Seasons`,
+          detail: "Empty phase header cell for council column",
         });
       }
     }
@@ -541,7 +566,7 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
           text: voText,
           page: voCell.links[0] ?? null,
           key: voKey,
-          marker: false,
+          marker: isMarker,
         }),
         tally: tallyCell.text.replace(/\s+/g, " ").trim(),
         tallyId: `${tallyCell.origin.row}:${tallyCell.origin.col}`,
@@ -550,9 +575,21 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
     );
   }
 
+  if (columns.some((column) => !column.isJury) && !hasAnyNonJuryPhaseLabel) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "votetable",
+      page: source.page,
+      revId: source.revId,
+      cell: `row ${header.phaseRow}`,
+      detail: "Vote table has no phase header labels for non-jury columns",
+    });
+  }
+
   const voters: Array<VoterRow> = [];
 
-  for (const rowIndex of bodyRowIndices) {
+  for (let bodyIndex = 0; bodyIndex < bodyRowIndices.length; bodyIndex++) {
+    const rowIndex = bodyRowIndices[bodyIndex]!;
     const row = expanded.rows[rowIndex]!;
     const nameCell = row[1];
 
@@ -567,15 +604,9 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
       });
     }
 
-    if (nameCell.rowspan > 1 || nameCell.origin.row !== rowIndex) {
-      return yield* new ExtractError({
-        kind: "unsupported_shape",
-        table: "votetable",
-        page: source.page,
-        revId: source.revId,
-        cell: `row ${rowIndex} col 1`,
-        detail: `Two-row voter "${nameCell.text}" is not supported in plain Seasons`,
-      });
+    if (nameCell.origin.row !== rowIndex) {
+      // Continuation row of a multi-row voter already consumed when its first row was visited.
+      continue;
     }
 
     const voterName = nameCell.text.replace(/\n/g, " ").trim();
@@ -591,23 +622,111 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
       });
     }
 
+    const voterRowNumbers: Array<number> = [rowIndex];
+
+    for (let dr = 1; dr < nameCell.rowspan; dr++) {
+      const nextRowIndex = rowIndex + dr;
+      const nextNameCell = expanded.rows[nextRowIndex]?.[1];
+
+      if (nextNameCell?.origin.row !== rowIndex) {
+        return yield* new ExtractError({
+          kind: "invalid_cell",
+          table: "votetable",
+          page: source.page,
+          revId: source.revId,
+          cell: `row ${nextRowIndex} col 1`,
+          detail: `Multi-row voter "${voterName}" rowspan does not align with row ${nextRowIndex}`,
+        });
+      }
+
+      voterRowNumbers.push(nextRowIndex);
+    }
+
     const voterCells: Array<ReadonlyArray<VoteCell>> = [];
+    // Track vote-cell origins already emitted per non-jury tallyId so one ballot cell with
+    // colspan > 1 across a multi-column round (e.g. a double-boot council) is never double-counted.
+    const seenVoteOriginsByTallyId = new Map<string, Set<string>>();
+    let seenAnyDefinedCell = false;
 
     for (const column of columns) {
-      const cell = yield* readVoteCell(
-        row[column.col],
-        source,
-        `row ${rowIndex} (${voterName}) col ${column.col} (ep ${column.episode})`,
-      );
+      const uniqueGridCells: Array<{ readonly gridRow: number; readonly gridCell: GridCell }> = [];
+      const seenCellOriginsInSlot = new Set<string>();
 
-      voterCells.push([cell]);
+      for (const r of voterRowNumbers) {
+        const gridCell = expanded.rows[r]?.[column.col];
+
+        if (gridCell === undefined) {
+          continue;
+        }
+
+        const originKey = `${gridCell.origin.row}:${gridCell.origin.col}`;
+
+        if (seenCellOriginsInSlot.has(originKey)) {
+          continue;
+        }
+
+        seenCellOriginsInSlot.add(originKey);
+        uniqueGridCells.push({ gridRow: r, gridCell });
+      }
+
+      if (uniqueGridCells.length === 0) {
+        // Ragged trailing cells on already-eliminated rows pad out to out-of-game cells.
+        if (seenAnyDefinedCell) {
+          voterCells.push([VoteCell.cases.out.make({})]);
+          continue;
+        }
+
+        return yield* new ExtractError({
+          kind: "invalid_cell",
+          table: "votetable",
+          page: source.page,
+          revId: source.revId,
+          cell: `row ${rowIndex} (${voterName}) col ${column.col} (ep ${column.episode})`,
+          detail: "Missing vote cell (ragged row)",
+        });
+      }
+
+      seenAnyDefinedCell = true;
+
+      const slotCells: Array<VoteCell> = [];
+
+      for (const { gridRow, gridCell } of uniqueGridCells) {
+        const parsed = yield* readVoteCell(
+          gridCell,
+          source,
+          `row ${gridRow} (${voterName}) col ${column.col} (ep ${column.episode})`,
+          column.isJury,
+        );
+
+        if (!column.isJury && parsed.kind === "vote") {
+          const originKey = `${gridCell.origin.row}:${gridCell.origin.col}`;
+          let seenOrigins = seenVoteOriginsByTallyId.get(column.tallyId);
+
+          if (seenOrigins === undefined) {
+            seenOrigins = new Set<string>();
+            seenVoteOriginsByTallyId.set(column.tallyId, seenOrigins);
+          }
+
+          if (seenOrigins.has(originKey)) {
+            continue;
+          }
+
+          seenOrigins.add(originKey);
+        }
+
+        slotCells.push(parsed);
+      }
+
+      voterCells.push(slotCells);
     }
+
+    const [firstRow, ...restRows] = voterRowNumbers;
 
     voters.push(
       VoterRow.make({
         name: voterName,
         page: nameCell.links[0] ?? null,
-        rows: [rowIndex],
+        rows: [firstRow!, ...restRows],
         cells: voterCells,
       }),
     );
