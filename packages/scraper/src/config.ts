@@ -34,8 +34,11 @@ export const WikiPolicyLive = Layer.succeed(WikiPolicy, WIKI_POLICY);
 
 export interface ScraperConfigData {
   readonly wikiBaseUrl: string;
+  readonly dataDir: string;
   readonly sourcesDir: string;
   readonly cacheDir: string;
+  readonly seedSqlPath: string;
+  readonly reportPath: string;
 }
 
 export class ScraperConfig extends Context.Service<ScraperConfig, ScraperConfigData>()(
@@ -59,21 +62,35 @@ export const ScraperConfigLive = Layer.effect(
       Config.withDefault(defaultRepoRoot),
     );
 
+    const dataDirOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_DATA_DIR"));
     const sourcesDirOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_SOURCES_DIR"));
     const cacheDirOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_CACHE_DIR"));
+    const seedSqlOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_SEED_SQL_PATH"));
+    const reportPathOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_REPORT_PATH"));
 
-    const sourcesDir = Option.getOrElse(sourcesDirOverride, () =>
-      path.join(repoRoot, "data", "sources"),
-    );
+    const dataDir = Option.getOrElse(dataDirOverride, () => path.join(repoRoot, "data"));
+
+    const sourcesDir = Option.getOrElse(sourcesDirOverride, () => path.join(dataDir, "sources"));
 
     const cacheDir = Option.getOrElse(cacheDirOverride, () =>
       path.join(repoRoot, "packages", "scraper", ".cache", "wiki"),
     );
 
+    const seedSqlPath = Option.getOrElse(seedSqlOverride, () =>
+      path.join(repoRoot, "packages", "api", "seed", "seed.sql"),
+    );
+
+    const reportPath = Option.getOrElse(reportPathOverride, () =>
+      path.join(repoRoot, "packages", "scraper", ".cache", "report.md"),
+    );
+
     return ScraperConfig.of({
       wikiBaseUrl,
+      dataDir,
       sourcesDir,
       cacheDir,
+      seedSqlPath,
+      reportPath,
     });
   }),
 );

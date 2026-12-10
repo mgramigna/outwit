@@ -678,7 +678,7 @@ export const makeCliTestEnv = Effect.fn("Test.makeCliTestEnv")(function* (option
   const configProvider = ConfigProvider.fromUnknown({ OUTWIT_REPO_ROOT: tempDir });
 
   const scraperLayer = ScraperServicesLive.pipe(
-    Layer.provide(ScraperConfigLive),
+    Layer.provideMerge(ScraperConfigLive),
     Layer.provide(Layer.succeed(WikiPolicy, options.policy ?? WIKI_POLICY)),
     Layer.provide(http.layer),
     Layer.provide(NodeServices.layer),
@@ -694,8 +694,11 @@ export const makeCliTestEnv = Effect.fn("Test.makeCliTestEnv")(function* (option
 
   return {
     tempDir,
+    dataDir: path.join(tempDir, "data"),
     sourcesDir: path.join(tempDir, "data", "sources"),
     cacheDir: path.join(tempDir, "packages", "scraper", ".cache", "wiki"),
+    seedSqlPath: path.join(tempDir, "packages", "api", "seed", "seed.sql"),
+    reportPath: path.join(tempDir, "packages", "scraper", ".cache", "report.md"),
     http,
     layer,
   };

@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@effect/platform-bun": "catalog:",
+    "@outwit/api": "workspace:*",
     "@outwit/domain": "workspace:*",
     "effect": "catalog:",
     "linkedom": "catalog:"

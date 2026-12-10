@@ -17,5 +17,8 @@ attribution for that Season's data; the full notice is in [THIRD_PARTY_NOTICES.m
 No Season has been scraped yet, so there are no manifests. Adding a Season via
 `bun run scraper add-season <n> "<title>"` writes `seasons/<n>.json` and updates `shared.json` without moving existing
 pins. `bun run scraper fetch` caches every pinned revision (including infobox `properties.json` for season and castaway
-pages) without modifying any manifest. A Season with no manifest here is synthetic test data and contains nothing from
-the wiki.
+pages) without modifying any manifest. `bun run scraper build [seasons...]` fetches any missing pinned revisions without
+moving pins, extracts and assembles each manifested Season, validates and derives it through `@outwit/domain`, writes
+`data/castaways.json` and `data/seasons/<n>.json` for every Season that passes, regenerates `packages/api/seed/seed.sql`,
+prints a summary table, and writes a full Markdown report to `packages/scraper/.cache/report.md` (gitignored). A Season
+with no manifest here is left out of scraper builds (synthetic test fixtures live under `packages/api/test/fixtures/`).

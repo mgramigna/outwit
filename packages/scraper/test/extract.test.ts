@@ -7,7 +7,9 @@ import {
   extractCastTable,
   extractEpisodeGuide,
   ExtractError,
+  extractSeasonInfobox,
   extractSeasonTables,
+  extractTribecolor,
   extractVoteTable,
   HtmlParserLive,
   PageProperties,
@@ -1059,5 +1061,186 @@ describe("extract: castaway infobox birthdate", () => {
         cellIncludes: "infoboxes",
       },
     ),
+  );
+});
+
+describe("extract: season infobox", () => {
+  const propsWithSeasonFields = (fields: Readonly<Record<string, string>>): PageProperties =>
+    PageProperties.make({
+      infoboxes: JSON.stringify([
+        {
+          type: "infobox",
+          data: [
+            {
+              type: "group",
+              data: {
+                value: Object.entries(fields).map(([source, value]) => ({
+                  type: "data",
+                  data: { source, value },
+                })),
+              },
+            },
+          ],
+        },
+      ]),
+    });
+
+  it.effect("extracts location, filming dates, season run, and day count with HTML cleanup", () =>
+    Effect.gen(function* () {
+      const properties = propsWithSeasonFields({
+        location:
+          '<a href="./Coral_Atoll">Coral Atoll</a>, <a href="./Veridia">Veridia</a><br />South Pacific<sup><a href="#cite_note-1">[1]</a></sup>',
+        filmingdates: "March 13 – April 20, 2025<sup>[2]</sup>",
+        seasonrun: "May 1, 2025 - May 22, 2025",
+        days: "16<sup>[3]</sup>",
+      });
+
+      const infobox = yield* extractSeasonInfobox(properties, castSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(infobox).toEqual({
+        location: "Coral Atoll, Veridia, South Pacific",
+        filmingStart: "2025-03-13",
+        filmingEnd: "2025-04-20",
+        premiereDate: "2025-05-01",
+        finaleDate: "2025-05-22",
+        dayCount: 16,
+      });
+    }),
+  );
+
+  it.effect("supports same-month shorthand, open-ended airing ranges, and TBD/absent fields", () =>
+    Effect.gen(function* () {
+      const airing = yield* extractSeasonInfobox(
+        propsWithSeasonFields({
+          filmingdates: "March 13–29, 2025",
+          seasonrun: "September 18, 2025 – present",
+          days: "26 days",
+        }),
+        castSource,
+      ).pipe(Effect.provide(TestLayer));
+
+      expect(airing).toEqual({
+        location: null,
+        filmingStart: "2025-03-13",
+        filmingEnd: "2025-03-29",
+        premiereDate: "2025-09-18",
+        finaleDate: null,
+        dayCount: 26,
+      });
+
+      const tbd = yield* extractSeasonInfobox(
+        propsWithSeasonFields({
+          location: "TBD",
+          filmingdates: "TBA",
+          seasonrun: "TBD",
+          days: "TBD",
+        }),
+        castSource,
+      ).pipe(Effect.provide(TestLayer));
+
+      expect(tbd).toEqual({
+        location: null,
+        filmingStart: null,
+        filmingEnd: null,
+        premiereDate: null,
+        finaleDate: null,
+        dayCount: null,
+      });
+
+      const empty = yield* extractSeasonInfobox(PageProperties.make({}), castSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(empty).toEqual({
+        location: null,
+        filmingStart: null,
+        filmingEnd: null,
+        premiereDate: null,
+        finaleDate: null,
+        dayCount: null,
+      });
+    }),
+  );
+
+  it.effect("fails loudly on malformed days, malformed date ranges, and inverted ranges", () =>
+    Effect.gen(function* () {
+      yield* expectExtractError(
+        extractSeasonInfobox(propsWithSeasonFields({ days: "0" }), castSource).pipe(
+          Effect.provide(TestLayer),
+        ),
+        {
+          kind: "invalid_cell",
+          table: "infobox",
+          source: castSource,
+          cellIncludes: "days",
+        },
+      );
+
+      yield* expectExtractError(
+        extractSeasonInfobox(
+          propsWithSeasonFields({ filmingdates: "April 20, 2025 – March 13, 2025" }),
+          castSource,
+        ).pipe(Effect.provide(TestLayer)),
+        {
+          kind: "invalid_cell",
+          table: "infobox",
+          source: castSource,
+          cellIncludes: "filmingdates",
+        },
+      );
+
+      yield* expectExtractError(
+        extractSeasonInfobox(
+          propsWithSeasonFields({ seasonrun: "May 1, 2025 May 22, 2025" }),
+          castSource,
+        ).pipe(Effect.provide(TestLayer)),
+        {
+          kind: "invalid_cell",
+          table: "infobox",
+          source: castSource,
+          cellIncludes: "seasonrun",
+        },
+      );
+    }),
+  );
+});
+
+describe("extract: Template:Tribecolor", () => {
+  const tribecolorSource = PageSource.make({ page: "Template:Tribecolor", revId: 9000 });
+
+  it.effect(
+    "parses #switch hex, 3-digit hex, rgb, fallthrough keys, comments, and ignores text color and #default",
+    () =>
+      Effect.gen(function* () {
+        const wikitext = `<includeonly>{{#switch:{{lc:{{{1|}}}}}
+<!-- Original tribes -->
+|kestrel = background:#c04020; color:#ffffff
+|osprey
+|osprey_alt = background-color: #26a; color: #000
+|vespera = background: rgb(80, 48, 128);
+|bare = #12ab34
+|#default = background:#999999
+}}</includeonly><noinclude>Documentation</noinclude>`;
+
+        const colors = yield* extractTribecolor(wikitext, tribecolorSource);
+
+        expect(colors.get("kestrel")).toBe("#C04020");
+        expect(colors.get("osprey")).toBe("#2266AA");
+        expect(colors.get("osprey_alt")).toBe("#2266AA");
+        expect(colors.get("vespera")).toBe("#503080");
+        expect(colors.get("bare")).toBe("#12AB34");
+        expect(colors.has("#default")).toBe(false);
+      }),
+  );
+
+  it.effect("fails loudly when Template:Tribecolor has no #switch block", () =>
+    expectExtractError(extractTribecolor("No switch here", tribecolorSource), {
+      kind: "invalid_cell",
+      table: "tribecolor",
+      source: tribecolorSource,
+      cellIncludes: "wikitext",
+    }),
   );
 });

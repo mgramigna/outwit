@@ -1,9 +1,14 @@
-import { CalendarDate } from "@outwit/domain";
-import { Effect, Option, Predicate, Schema } from "effect";
+import type { CalendarDate } from "@outwit/domain";
+import { Effect, Option, Predicate, Result, Schema } from "effect";
 import { ExtractError } from "../errors.ts";
-import { HtmlParser } from "../html/parser.ts";
+import { HtmlParser, type HtmlElement } from "../html/parser.ts";
 import type { PageProperties } from "../schema.ts";
-import { CastawayInfobox, type PageSource } from "./schema.ts";
+import {
+  parseCalendarDateResult,
+  parseDateRangeResult,
+  parseStrictIsoDateResult,
+} from "./dates.ts";
+import { CastawayInfobox, type PageSource, SeasonInfobox } from "./schema.ts";
 
 const PortableInfoboxEntry = Schema.Struct({
   type: Schema.String,
@@ -30,24 +35,7 @@ const PortableInfoboxArrayDataNode = Schema.Struct({
   data: Schema.Array(Schema.Json),
 });
 
-const MONTHS = new Map<string, number>([
-  ["january", 1],
-  ["february", 2],
-  ["march", 3],
-  ["april", 4],
-  ["may", 5],
-  ["june", 6],
-  ["july", 7],
-  ["august", 8],
-  ["september", 9],
-  ["october", 10],
-  ["november", 11],
-  ["december", 12],
-]);
-
-const pad2 = (value: number): string => String(value).padStart(2, "0");
-
-const pad4 = (value: number): string => String(value).padStart(4, "0");
+const PLACEHOLDER_RE = /^(?:tbd|tba|n\/a|unknown|\?)$/i;
 
 const normalizeWhitespace = (value: string): string =>
   value
@@ -58,152 +46,12 @@ const normalizeWhitespace = (value: string): string =>
 const stripTrailingAge = (value: string): string =>
   value.replace(/\s*\(aged?\s+\d+\)\s*$/i, "").trim();
 
-const buildCalendarDate = Effect.fn("Extract.buildCalendarDate")(function* (
-  year: number,
-  month: number,
-  day: number,
-  rawLabel: string,
-  source: PageSource,
-): Effect.fn.Return<CalendarDate, ExtractError> {
-  if (
-    !Number.isInteger(year) ||
-    !Number.isInteger(month) ||
-    !Number.isInteger(day) ||
-    year < 1 ||
-    year > 9999 ||
-    month < 1 ||
-    month > 12 ||
-    day < 1 ||
-    day > 31
-  ) {
-    return yield* new ExtractError({
-      kind: "invalid_cell",
-      table: "infobox",
-      page: source.page,
-      revId: source.revId,
-      cell: "infobox birthdate",
-      detail: `Invalid calendar date in birthdate "${rawLabel}"`,
-    });
-  }
-
-  // Verify real Gregorian calendar existence (e.g. reject 1985-02-29 or 1984-04-31).
-  const check = new Date(Date.UTC(year, month - 1, day));
-
-  if (
-    check.getUTCFullYear() !== year ||
-    check.getUTCMonth() !== month - 1 ||
-    check.getUTCDate() !== day
-  ) {
-    return yield* new ExtractError({
-      kind: "invalid_cell",
-      table: "infobox",
-      page: source.page,
-      revId: source.revId,
-      cell: "infobox birthdate",
-      detail: `Nonexistent calendar date in birthdate "${rawLabel}"`,
-    });
-  }
-
-  const formatted = `${pad4(year)}-${pad2(month)}-${pad2(day)}`;
-
-  return yield* Schema.decodeEffect(CalendarDate)(formatted).pipe(
-    Effect.mapError(
-      (cause) =>
-        new ExtractError({
-          kind: "invalid_cell",
-          table: "infobox",
-          page: source.page,
-          revId: source.revId,
-          cell: "infobox birthdate",
-          detail: `Could not decode calendar date "${formatted}" from birthdate "${rawLabel}": ${cause.message}`,
-          cause,
-        }),
-    ),
-  );
-});
-
-const parseStrictIsoDate = Effect.fn("Extract.parseStrictIsoDate")(function* (
-  text: string,
-  source: PageSource,
-): Effect.fn.Return<CalendarDate, ExtractError> {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-
-  if (match === null) {
-    return yield* new ExtractError({
-      kind: "invalid_cell",
-      table: "infobox",
-      page: source.page,
-      revId: source.revId,
-      cell: "infobox birthdate",
-      detail: `Expected ISO date YYYY-MM-DD in birthdate, found "${text}"`,
-    });
-  }
-
-  return yield* buildCalendarDate(
-    Number.parseInt(match[1]!, 10),
-    Number.parseInt(match[2]!, 10),
-    Number.parseInt(match[3]!, 10),
-    text,
-    source,
-  );
-});
-
-const parseWrittenOrIsoDate = Effect.fn("Extract.parseWrittenOrIsoDate")(function* (
-  text: string,
-  source: PageSource,
-): Effect.fn.Return<CalendarDate, ExtractError> {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
-    return yield* parseStrictIsoDate(text, source);
-  }
-
-  // Month D, YYYY (e.g. "June 14, 1984")
-  const mdyMatch = /^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/.exec(text);
-
-  if (mdyMatch !== null) {
-    const month = MONTHS.get(mdyMatch[1]!.toLowerCase());
-
-    if (month !== undefined) {
-      return yield* buildCalendarDate(
-        Number.parseInt(mdyMatch[3]!, 10),
-        month,
-        Number.parseInt(mdyMatch[2]!, 10),
-        text,
-        source,
-      );
-    }
-  }
-
-  // D Month YYYY (e.g. "14 June 1984")
-  const dmyMatch = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/.exec(text);
-
-  if (dmyMatch !== null) {
-    const month = MONTHS.get(dmyMatch[2]!.toLowerCase());
-
-    if (month !== undefined) {
-      return yield* buildCalendarDate(
-        Number.parseInt(dmyMatch[3]!, 10),
-        month,
-        Number.parseInt(dmyMatch[1]!, 10),
-        text,
-        source,
-      );
-    }
-  }
-
-  return yield* new ExtractError({
-    kind: "invalid_cell",
-    table: "infobox",
-    page: source.page,
-    revId: source.revId,
-    cell: "infobox birthdate",
-    detail: `Malformed birthdate "${text}"`,
-  });
-});
-
-const decodeBirthDateHtml = Effect.fn("Extract.decodeBirthDateHtml")(function* (
+const parseInfoboxFragment = Effect.fn("Extract.parseInfoboxFragment")(function* (
   rawHtml: string,
   source: PageSource,
-): Effect.fn.Return<CalendarDate | null, ExtractError, HtmlParser> {
+  cell: string,
+  brReplacement: string,
+): Effect.fn.Return<HtmlElement, ExtractError, HtmlParser> {
   const parser = yield* HtmlParser;
 
   const doc = yield* parser
@@ -216,7 +64,7 @@ const decodeBirthDateHtml = Effect.fn("Extract.decodeBirthDateHtml")(function* (
             table: "infobox",
             page: source.page,
             revId: source.revId,
-            cell: "infobox birthdate",
+            cell,
             detail: cause.detail,
             cause,
           }),
@@ -231,8 +79,8 @@ const decodeBirthDateHtml = Effect.fn("Extract.decodeBirthDateHtml")(function* (
       table: "infobox",
       page: source.page,
       revId: source.revId,
-      cell: "infobox birthdate",
-      detail: "Failed to locate parsed birthdate fragment root",
+      cell,
+      detail: `Failed to locate parsed fragment root for ${cell}`,
     });
   }
 
@@ -245,9 +93,57 @@ const decodeBirthDateHtml = Effect.fn("Extract.decodeBirthDateHtml")(function* (
   }
 
   for (const br of root.querySelectorAll("br")) {
-    br.replaceWithText(" ");
+    br.replaceWithText(brReplacement);
   }
 
+  return root;
+});
+
+const parseStrictIsoDate = Effect.fn("Extract.parseStrictIsoDate")(function* (
+  text: string,
+  source: PageSource,
+): Effect.fn.Return<CalendarDate, ExtractError> {
+  const parsed = parseStrictIsoDateResult(text);
+
+  if (Result.isFailure(parsed)) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "infobox",
+      page: source.page,
+      revId: source.revId,
+      cell: "infobox birthdate",
+      detail: `${parsed.failure} in birthdate`,
+    });
+  }
+
+  return parsed.success;
+});
+
+const parseWrittenOrIsoDate = Effect.fn("Extract.parseWrittenOrIsoDate")(function* (
+  text: string,
+  source: PageSource,
+): Effect.fn.Return<CalendarDate, ExtractError> {
+  const parsed = parseCalendarDateResult(text);
+
+  if (Result.isFailure(parsed)) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "infobox",
+      page: source.page,
+      revId: source.revId,
+      cell: "infobox birthdate",
+      detail: `${parsed.failure} in birthdate`,
+    });
+  }
+
+  return parsed.success;
+});
+
+const decodeBirthDateHtml = Effect.fn("Extract.decodeBirthDateHtml")(function* (
+  rawHtml: string,
+  source: PageSource,
+): Effect.fn.Return<CalendarDate | null, ExtractError, HtmlParser> {
+  const root = yield* parseInfoboxFragment(rawHtml, source, "infobox birthdate", " ");
   const bdayNodes = root.querySelectorAll(".bday");
 
   if (bdayNodes.length > 1) {
@@ -325,16 +221,19 @@ const decodeBirthDateHtml = Effect.fn("Extract.decodeBirthDateHtml")(function* (
   return yield* parseWrittenOrIsoDate(text, source);
 });
 
-const collectBirthDateValues = Effect.fn("Extract.collectBirthDateValues")(function* (
+const collectInfoboxValues = Effect.fn("Extract.collectInfoboxValues")(function* (
   nodes: ReadonlyArray<Schema.Json>,
+  allowedSources: ReadonlySet<string>,
   source: PageSource,
-  collected: Array<string>,
+  collected: Map<string, Array<string>>,
 ): Effect.fn.Return<void, ExtractError> {
   for (const node of nodes) {
     const dataNode = Schema.decodeUnknownOption(PortableInfoboxDataNode)(node);
 
     if (Option.isSome(dataNode)) {
-      if (dataNode.value.data.source.trim().toLowerCase() === "birthdate") {
+      const key = dataNode.value.data.source.trim().toLowerCase();
+
+      if (allowedSources.has(key)) {
         const rawValue = dataNode.value.data.value;
 
         if (rawValue === undefined || rawValue === null) {
@@ -347,12 +246,18 @@ const collectBirthDateValues = Effect.fn("Extract.collectBirthDateValues")(funct
             table: "infobox",
             page: source.page,
             revId: source.revId,
-            cell: "infobox birthdate",
-            detail: "Expected string value for infobox birthdate",
+            cell: `infobox ${key}`,
+            detail: `Expected string value for infobox ${key}`,
           });
         }
 
-        collected.push(rawValue);
+        const list = collected.get(key);
+
+        if (list === undefined) {
+          collected.set(key, [rawValue]);
+        } else {
+          list.push(rawValue);
+        }
       }
 
       continue;
@@ -362,26 +267,31 @@ const collectBirthDateValues = Effect.fn("Extract.collectBirthDateValues")(funct
     const containerNode = Schema.decodeUnknownOption(PortableInfoboxContainerNode)(node);
 
     if (Option.isSome(containerNode)) {
-      yield* collectBirthDateValues(containerNode.value.data.value, source, collected);
+      yield* collectInfoboxValues(
+        containerNode.value.data.value,
+        allowedSources,
+        source,
+        collected,
+      );
       continue;
     }
 
     const arrayDataNode = Schema.decodeUnknownOption(PortableInfoboxArrayDataNode)(node);
 
     if (Option.isSome(arrayDataNode)) {
-      yield* collectBirthDateValues(arrayDataNode.value.data, source, collected);
+      yield* collectInfoboxValues(arrayDataNode.value.data, allowedSources, source, collected);
     }
   }
 });
 
-export const extractCastawayInfobox = Effect.fn("Extract.extractCastawayInfobox")(function* (
+const decodeInfoboxList = Effect.fn("Extract.decodeInfoboxList")(function* (
   properties: PageProperties,
   source: PageSource,
-): Effect.fn.Return<CastawayInfobox, ExtractError, HtmlParser> {
+): Effect.fn.Return<ReadonlyArray<Schema.Schema.Type<typeof PortableInfoboxEntry>>, ExtractError> {
   const rawInfoboxes = properties["infoboxes"];
 
   if (rawInfoboxes === undefined) {
-    return CastawayInfobox.make({ birthDate: null });
+    return [];
   }
 
   if (!Predicate.isString(rawInfoboxes)) {
@@ -395,7 +305,7 @@ export const extractCastawayInfobox = Effect.fn("Extract.extractCastawayInfobox"
     });
   }
 
-  const infoboxes = yield* Schema.decodeEffect(PortableInfoboxListFromJson)(rawInfoboxes).pipe(
+  return yield* Schema.decodeEffect(PortableInfoboxListFromJson)(rawInfoboxes).pipe(
     Effect.mapError(
       (cause) =>
         new ExtractError({
@@ -409,15 +319,30 @@ export const extractCastawayInfobox = Effect.fn("Extract.extractCastawayInfobox"
         }),
     ),
   );
+});
 
-  const rawBirthDates: Array<string> = [];
+const CASTAWAY_INFOBOX_SOURCES = new Set(["birthdate"]);
+const SEASON_INFOBOX_SOURCES = new Set(["location", "filmingdates", "seasonrun", "days"]);
+
+export const extractCastawayInfobox = Effect.fn("Extract.extractCastawayInfobox")(function* (
+  properties: PageProperties,
+  source: PageSource,
+): Effect.fn.Return<CastawayInfobox, ExtractError, HtmlParser> {
+  const infoboxes = yield* decodeInfoboxList(properties, source);
+
+  if (infoboxes.length === 0) {
+    return CastawayInfobox.make({ birthDate: null });
+  }
+
+  const collected = new Map<string, Array<string>>();
 
   for (const infobox of infoboxes) {
     if (infobox.data !== undefined) {
-      yield* collectBirthDateValues(infobox.data, source, rawBirthDates);
+      yield* collectInfoboxValues(infobox.data, CASTAWAY_INFOBOX_SOURCES, source, collected);
     }
   }
 
+  const rawBirthDates = collected.get("birthdate") ?? [];
   let resolvedBirthDate: CalendarDate | null = null;
 
   for (const rawValue of rawBirthDates) {
@@ -442,4 +367,215 @@ export const extractCastawayInfobox = Effect.fn("Extract.extractCastawayInfobox"
   }
 
   return CastawayInfobox.make({ birthDate: resolvedBirthDate });
+});
+
+const decodeLocationHtml = Effect.fn("Extract.decodeLocationHtml")(function* (
+  rawHtml: string,
+  source: PageSource,
+): Effect.fn.Return<string | null, ExtractError, HtmlParser> {
+  const root = yield* parseInfoboxFragment(rawHtml, source, "infobox location", ", ");
+
+  const text = normalizeWhitespace(root.textContent)
+    .replace(/\s*,\s*/g, ", ")
+    .replace(/(?:,\s*){2,}/g, ", ")
+    .replace(/^,\s*|,\s*$/g, "")
+    .trim();
+
+  if (text === "" || PLACEHOLDER_RE.test(text)) {
+    return null;
+  }
+
+  return text;
+});
+
+const decodeDaysHtml = Effect.fn("Extract.decodeDaysHtml")(function* (
+  rawHtml: string,
+  source: PageSource,
+): Effect.fn.Return<number | null, ExtractError, HtmlParser> {
+  const root = yield* parseInfoboxFragment(rawHtml, source, "infobox days", " ");
+  const text = normalizeWhitespace(root.textContent);
+
+  if (text === "" || PLACEHOLDER_RE.test(text)) {
+    return null;
+  }
+
+  const match = /^([1-9]\d*)(?:\s+days?)?$/i.exec(text);
+
+  if (match === null) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "infobox",
+      page: source.page,
+      revId: source.revId,
+      cell: "infobox days",
+      detail: `Expected positive integer day count, found "${text}"`,
+    });
+  }
+
+  return Number.parseInt(match[1]!, 10);
+});
+
+const decodeDateRangeHtml = Effect.fn("Extract.decodeDateRangeHtml")(function* (
+  rawHtml: string,
+  source: PageSource,
+  field: "filmingdates" | "seasonrun",
+): Effect.fn.Return<
+  { readonly start: CalendarDate | null; readonly end: CalendarDate | null },
+  ExtractError,
+  HtmlParser
+> {
+  const cell = `infobox ${field}`;
+  const root = yield* parseInfoboxFragment(rawHtml, source, cell, " ");
+  const text = normalizeWhitespace(root.textContent);
+  const parsed = parseDateRangeResult(text);
+
+  if (Result.isFailure(parsed)) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "infobox",
+      page: source.page,
+      revId: source.revId,
+      cell,
+      detail: parsed.failure,
+    });
+  }
+
+  return parsed.success;
+});
+
+export const extractSeasonInfobox = Effect.fn("Extract.extractSeasonInfobox")(function* (
+  properties: PageProperties,
+  source: PageSource,
+): Effect.fn.Return<SeasonInfobox, ExtractError, HtmlParser> {
+  const infoboxes = yield* decodeInfoboxList(properties, source);
+
+  if (infoboxes.length === 0) {
+    return SeasonInfobox.make({
+      location: null,
+      filmingStart: null,
+      filmingEnd: null,
+      premiereDate: null,
+      finaleDate: null,
+      dayCount: null,
+    });
+  }
+
+  const collected = new Map<string, Array<string>>();
+
+  for (const infobox of infoboxes) {
+    if (infobox.data !== undefined) {
+      yield* collectInfoboxValues(infobox.data, SEASON_INFOBOX_SOURCES, source, collected);
+    }
+  }
+
+  let location: string | null = null;
+
+  for (const rawValue of collected.get("location") ?? []) {
+    const parsed = yield* decodeLocationHtml(rawValue, source);
+
+    if (parsed === null) {
+      continue;
+    }
+
+    if (location !== null && location !== parsed) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "infobox",
+        page: source.page,
+        revId: source.revId,
+        cell: "infobox location",
+        detail: `Conflicting infobox location values "${location}" and "${parsed}"`,
+      });
+    }
+
+    location = parsed;
+  }
+
+  let dayCount: number | null = null;
+
+  for (const rawValue of collected.get("days") ?? []) {
+    const parsed = yield* decodeDaysHtml(rawValue, source);
+
+    if (parsed === null) {
+      continue;
+    }
+
+    if (dayCount !== null && dayCount !== parsed) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "infobox",
+        page: source.page,
+        revId: source.revId,
+        cell: "infobox days",
+        detail: `Conflicting infobox days values "${dayCount}" and "${parsed}"`,
+      });
+    }
+
+    dayCount = parsed;
+  }
+
+  let filmingStart: CalendarDate | null = null;
+  let filmingEnd: CalendarDate | null = null;
+
+  for (const rawValue of collected.get("filmingdates") ?? []) {
+    const parsed = yield* decodeDateRangeHtml(rawValue, source, "filmingdates");
+
+    if (parsed.start === null && parsed.end === null) {
+      continue;
+    }
+
+    if (
+      (filmingStart !== null && filmingStart !== parsed.start) ||
+      (filmingEnd !== null && filmingEnd !== parsed.end)
+    ) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "infobox",
+        page: source.page,
+        revId: source.revId,
+        cell: "infobox filmingdates",
+        detail: "Conflicting infobox filmingdates values",
+      });
+    }
+
+    filmingStart = parsed.start;
+    filmingEnd = parsed.end;
+  }
+
+  let premiereDate: CalendarDate | null = null;
+  let finaleDate: CalendarDate | null = null;
+
+  for (const rawValue of collected.get("seasonrun") ?? []) {
+    const parsed = yield* decodeDateRangeHtml(rawValue, source, "seasonrun");
+
+    if (parsed.start === null && parsed.end === null) {
+      continue;
+    }
+
+    if (
+      (premiereDate !== null && premiereDate !== parsed.start) ||
+      (finaleDate !== null && finaleDate !== parsed.end)
+    ) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "infobox",
+        page: source.page,
+        revId: source.revId,
+        cell: "infobox seasonrun",
+        detail: "Conflicting infobox seasonrun values",
+      });
+    }
+
+    premiereDate = parsed.start;
+    finaleDate = parsed.end;
+  }
+
+  return SeasonInfobox.make({
+    location,
+    filmingStart,
+    filmingEnd,
+    premiereDate,
+    finaleDate,
+    dayCount,
+  });
 });

@@ -63,7 +63,13 @@ const registerTarget = Effect.fn("Scraper.registerFetchTarget")(function* (
   targetsByRevId.set(target.revId, target);
 });
 
-export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (): Effect.fn.Return<
+export interface FetchRevisionsOptions {
+  readonly seasons?: ReadonlySet<number> | undefined;
+}
+
+export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (
+  options?: FetchRevisionsOptions,
+): Effect.fn.Return<
   FetchSummary,
   ManifestError | CacheError | Sha1MismatchError | WikiClientError,
   Manifests | RevisionCache | WikiClient
@@ -72,7 +78,14 @@ export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (): 
   const cache = yield* RevisionCache;
   const wikiClient = yield* WikiClient;
 
-  const seasons = yield* manifests.listSeasons();
+  const allSeasons = yield* manifests.listSeasons();
+  const seasonFilter = options?.seasons;
+
+  const seasons =
+    seasonFilter === undefined
+      ? allSeasons
+      : allSeasons.filter((manifest) => seasonFilter.has(manifest.season));
+
   const shared = yield* manifests.readShared();
 
   const targetsByRevId = new Map<number, PinnedRevisionTarget>();
