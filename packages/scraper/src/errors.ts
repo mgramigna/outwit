@@ -175,3 +175,47 @@ export class Sha1MismatchError extends Schema.TaggedError<
     return `SHA-1 mismatch for revision ${this.revId} (${this.source}): expected ${this.expectedSha1}, got ${this.actualSha1}`;
   }
 }
+
+export class HtmlParseError extends Schema.TaggedError<
+  HtmlParseError,
+  { readonly brand: unique symbol }
+>()("HtmlParseError", {
+  detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get [CliError.userMessage](): string {
+    return `Failed to parse HTML document: ${this.detail}`;
+  }
+}
+
+export const ExtractTableKind = Schema.Literals(["cast", "epguide", "votetable"]);
+
+export type ExtractTableKind = typeof ExtractTableKind.Type;
+
+export const ExtractErrorKind = Schema.Literals([
+  "html_parse",
+  "table_not_found",
+  "unknown_header",
+  "unknown_template",
+  "invalid_cell",
+  "unsupported_shape",
+]);
+
+export type ExtractErrorKind = typeof ExtractErrorKind.Type;
+
+export class ExtractError extends Schema.TaggedError<
+  ExtractError,
+  { readonly brand: unique symbol }
+>()("ExtractError", {
+  kind: ExtractErrorKind,
+  table: ExtractTableKind,
+  page: Schema.NonEmptyString,
+  revId: PositiveInt,
+  cell: Schema.NonEmptyString,
+  detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get [CliError.userMessage](): string {
+    return `Extract error [${this.kind}] in ${this.table} table (${this.page} @ rev ${this.revId}, ${this.cell}): ${this.detail}`;
+  }
+}

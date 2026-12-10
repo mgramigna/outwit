@@ -1,0 +1,220 @@
+import { Effect } from "effect";
+import { ExtractError, type ExtractTableKind } from "../errors.ts";
+import { FinishBlock, FinishEvent, type PageSource } from "./schema.ts";
+
+export interface FinishParseContext {
+  readonly table: ExtractTableKind;
+  readonly source: PageSource;
+  readonly cell: string;
+}
+
+const ORDINAL = String.raw`([1-9]\d*)(?:st|nd|rd|th)`;
+
+const DOUBLE_BOOT_VOTED_OUT_RE = new RegExp(`^${ORDINAL} & ${ORDINAL} Voted Out$`);
+const DOUBLE_BOOT_JURY_RE = new RegExp(`^${ORDINAL} & ${ORDINAL} Jury Members$`);
+const VOTED_OUT_RE = new RegExp(`^(?:${ORDINAL} )?Voted Out$`);
+const ELIMINATED_RE = new RegExp(`^(?:${ORDINAL} )?Eliminated$`);
+const JURY_MEMBER_RE = new RegExp(`^${ORDINAL} Jury Member$`);
+const RETURNEE_RE = new RegExp(`^(?:${ORDINAL} )?Returnee$`);
+const DAY_RE = /^Day ([1-9]\d*)$/;
+
+const isUnsupportedFinishLine = (line: string): string | null => {
+  if (DOUBLE_BOOT_VOTED_OUT_RE.test(line) || DOUBLE_BOOT_JURY_RE.test(line)) {
+    return `Double-boot Finish line "${line}" is not supported in plain Seasons`;
+  }
+
+  if (RETURNEE_RE.test(line) || line === "Returned") {
+    return `Return Finish line "${line}" is not supported in plain Seasons`;
+  }
+
+  if (/^Switched(?: with .+)?$/.test(line)) {
+    return `Switched Finish line "${line}" is not supported in plain Seasons`;
+  }
+
+  if (line === "Removed from Jury" || line === "Withdrew from Jury") {
+    return `Jury-change Finish line "${line}" is not supported in plain Seasons`;
+  }
+
+  if (line === "Day TBD" || line === "TBD") {
+    return `Airing-season Finish line "${line}" is not supported in plain Seasons`;
+  }
+
+  return null;
+};
+
+export const parsePlainFinish = Effect.fn("Extract.parsePlainFinish")(function* (
+  blocks: ReadonlyArray<string>,
+  context: FinishParseContext,
+): Effect.fn.Return<ReadonlyArray<FinishBlock>, ExtractError> {
+  if (blocks.length === 0) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: context.table,
+      page: context.source.page,
+      revId: context.source.revId,
+      cell: context.cell,
+      detail: "Empty Finish cell",
+    });
+  }
+
+  if (blocks.length > 1) {
+    return yield* new ExtractError({
+      kind: "unsupported_shape",
+      table: context.table,
+      page: context.source.page,
+      revId: context.source.revId,
+      cell: context.cell,
+      detail: `Multi-exit (<hr>-separated) Finish cell with ${blocks.length} blocks is not supported in plain Seasons`,
+    });
+  }
+
+  // "Second\nRunner-Up" is one phrase split by <br>.
+  const normalized = blocks[0]!.replace(/Second\s*\n\s*Runner-Up/g, "Second Runner-Up");
+
+  const lines = normalized
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  if (lines.length === 0) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: context.table,
+      page: context.source.page,
+      revId: context.source.revId,
+      cell: context.cell,
+      detail: "Empty Finish cell",
+    });
+  }
+
+  const events: Array<FinishEvent> = [];
+  let juryOrdinal: number | null = null;
+  let day: number | null = null;
+
+  for (const line of lines) {
+    const unsupportedReason = isUnsupportedFinishLine(line);
+
+    if (unsupportedReason !== null) {
+      return yield* new ExtractError({
+        kind: "unsupported_shape",
+        table: context.table,
+        page: context.source.page,
+        revId: context.source.revId,
+        cell: context.cell,
+        detail: unsupportedReason,
+      });
+    }
+
+    const votedOutMatch = VOTED_OUT_RE.exec(line);
+
+    if (votedOutMatch !== null) {
+      events.push(
+        FinishEvent.cases.voted_out.make({
+          ordinal: votedOutMatch[1] === undefined ? null : Number.parseInt(votedOutMatch[1], 10),
+        }),
+      );
+      continue;
+    }
+
+    const eliminatedMatch = ELIMINATED_RE.exec(line);
+
+    if (eliminatedMatch !== null) {
+      events.push(
+        FinishEvent.cases.eliminated.make({
+          ordinal:
+            eliminatedMatch[1] === undefined ? null : Number.parseInt(eliminatedMatch[1], 10),
+        }),
+      );
+      continue;
+    }
+
+    const juryMatch = JURY_MEMBER_RE.exec(line);
+
+    if (juryMatch !== null) {
+      if (juryOrdinal !== null) {
+        return yield* new ExtractError({
+          kind: "invalid_cell",
+          table: context.table,
+          page: context.source.page,
+          revId: context.source.revId,
+          cell: context.cell,
+          detail: `Duplicate Jury Member line "${line}" in Finish cell`,
+        });
+      }
+
+      juryOrdinal = Number.parseInt(juryMatch[1]!, 10);
+      continue;
+    }
+
+    const dayMatch = DAY_RE.exec(line);
+
+    if (dayMatch !== null) {
+      if (day !== null) {
+        return yield* new ExtractError({
+          kind: "invalid_cell",
+          table: context.table,
+          page: context.source.page,
+          revId: context.source.revId,
+          cell: context.cell,
+          detail: `Duplicate Day line "${line}" in Finish cell`,
+        });
+      }
+
+      day = Number.parseInt(dayMatch[1]!, 10);
+      continue;
+    }
+
+    if (line === "Jury Vote") {
+      events.push(FinishEvent.cases.jury_vote.make({}));
+      continue;
+    }
+
+    if (line === "Quit") {
+      events.push(FinishEvent.cases.quit.make({}));
+      continue;
+    }
+
+    if (line === "Evacuated") {
+      events.push(FinishEvent.cases.evacuated.make({}));
+      continue;
+    }
+
+    if (line === "Ejected") {
+      events.push(FinishEvent.cases.ejected.make({}));
+      continue;
+    }
+
+    if (line === "Sole Survivor") {
+      events.push(FinishEvent.cases.sole_survivor.make({}));
+      continue;
+    }
+
+    if (line === "Runner-Up" || line === "Runners-Up") {
+      events.push(FinishEvent.cases.runner_up.make({ place: 2 }));
+      continue;
+    }
+
+    if (/^Second ?Runner-Up$/.test(line)) {
+      events.push(FinishEvent.cases.runner_up.make({ place: 3 }));
+      continue;
+    }
+
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: context.table,
+      page: context.source.page,
+      revId: context.source.revId,
+      cell: context.cell,
+      detail: `Unrecognized Finish line "${line}"`,
+    });
+  }
+
+  return [
+    FinishBlock.make({
+      events,
+      juryOrdinal,
+      day,
+      raw: lines.join(" / "),
+    }),
+  ];
+});

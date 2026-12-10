@@ -9,7 +9,8 @@
   "dependencies": {
     "@effect/platform-bun": "catalog:",
     "@outwit/domain": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "linkedom": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",

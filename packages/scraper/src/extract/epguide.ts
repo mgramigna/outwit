@@ -1,0 +1,613 @@
+import { Effect } from "effect";
+import { ExtractError } from "../errors.ts";
+import { type HtmlDocument, type HtmlElement, HtmlParser } from "../html/parser.ts";
+import { parsePlainFinish } from "./finish.ts";
+import { expandTable, type GridCell, headerPaths } from "./grid.ts";
+import { EpisodeDeparture, EpisodeRow, type PageSource } from "./schema.ts";
+
+const KNOWN_TRIBE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribeboxcolspan"]);
+const FILLER_DEP_TEXT = new Set(["None", "Jury Vote"]);
+
+const IGNORED_PLAIN_HEADERS = new Set([
+  "Challenges",
+  "Challenges › Reward",
+  "Challenges › Immunity",
+  "Challenges › Reward / Immunity",
+  "Reward",
+  "Immunity",
+  "Viewers (in millions)",
+  "U.S. viewers (millions)",
+  "U.S. Viewers (millions)",
+  "Viewership",
+  "Viewers",
+  "Rating/Share (18-49)",
+  "Rating/share (18-49)",
+  "Rating/Share (18–49)",
+  "Rating/share (18–49)",
+  "Rating/Share",
+  "Ratings",
+]);
+
+const UNSUPPORTED_EPGUIDE_HEADERS = new Set([
+  "Exiled",
+  "Kidnapped",
+  "Observer",
+  "Journey",
+  "Bequeathed Fire Token Recipient",
+]);
+
+const isUnsupportedEpguideHeader = (label: string): boolean =>
+  UNSUPPORTED_EPGUIDE_HEADERS.has(label) ||
+  label.startsWith("Medallion of Power") ||
+  label.startsWith("Redemption Island") ||
+  label.startsWith("Edge of Extinction");
+
+const isReunionLink = (title: string): boolean =>
+  title === "Survivor: The Reunion" || /^Reunion \(.+\)$/.test(title);
+
+const locateEpisodeGuideTable = Effect.fn("Extract.locateEpisodeGuideTable")(function* (
+  doc: HtmlDocument,
+  source: PageSource,
+): Effect.fn.Return<HtmlElement, ExtractError> {
+  const table = doc
+    .querySelectorAll("table")
+    .find((el) => el.parentElement?.closest("table") === null);
+
+  if (table === undefined) {
+    return yield* new ExtractError({
+      kind: "table_not_found",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: "document",
+      detail: "No top-level episode guide table found",
+    });
+  }
+
+  return table;
+});
+
+interface EpguideColumnMap {
+  readonly numberCol: number;
+  readonly titleCol: number;
+  readonly airDateCol: number;
+  readonly departureCol: number;
+  readonly finishCol: number;
+}
+
+const mapEpguideColumns = Effect.fn("Extract.mapEpguideColumns")(function* (
+  paths: ReadonlyArray<string>,
+  source: PageSource,
+): Effect.fn.Return<EpguideColumnMap, ExtractError> {
+  const episodeCols: Array<number> = [];
+  let airDateCol: number | null = null;
+  let departureCol: number | null = null;
+  let finishCol: number | null = null;
+
+  for (let col = 0; col < paths.length; col++) {
+    const label = paths[col] ?? "";
+
+    if (label === "Episode") {
+      episodeCols.push(col);
+      continue;
+    }
+
+    if (label === "Air Date") {
+      if (airDateCol !== null) {
+        return yield* new ExtractError({
+          kind: "unknown_header",
+          table: "epguide",
+          page: source.page,
+          revId: source.revId,
+          cell: `header col ${col}`,
+          detail: 'Duplicate "Air Date" column',
+        });
+      }
+
+      airDateCol = col;
+      continue;
+    }
+
+    if (/^(?:Voted Out|Eliminated) \(vote\)$/.test(label)) {
+      if (departureCol !== null) {
+        return yield* new ExtractError({
+          kind: "unknown_header",
+          table: "epguide",
+          page: source.page,
+          revId: source.revId,
+          cell: `header col ${col}`,
+          detail: `Duplicate departure column "${label}"`,
+        });
+      }
+
+      departureCol = col;
+      continue;
+    }
+
+    if (label === "Finish" || label === "Status") {
+      if (finishCol !== null) {
+        return yield* new ExtractError({
+          kind: "unknown_header",
+          table: "epguide",
+          page: source.page,
+          revId: source.revId,
+          cell: `header col ${col}`,
+          detail: `Duplicate finish/status column "${label}"`,
+        });
+      }
+
+      finishCol = col;
+      continue;
+    }
+
+    if (IGNORED_PLAIN_HEADERS.has(label)) {
+      continue;
+    }
+
+    if (isUnsupportedEpguideHeader(label)) {
+      return yield* new ExtractError({
+        kind: "unsupported_shape",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: `header col ${col}`,
+        detail: `Optional episode guide column "${label}" is not supported in plain Seasons`,
+      });
+    }
+
+    return yield* new ExtractError({
+      kind: "unknown_header",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: `header col ${col}`,
+      detail: `Unrecognized episode guide column header "${label}"`,
+    });
+  }
+
+  if (episodeCols.length !== 2) {
+    return yield* new ExtractError({
+      kind: "unknown_header",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: "header",
+      detail: `Expected 2 "Episode" columns (number + title), found ${episodeCols.length}`,
+    });
+  }
+
+  if (airDateCol === null || departureCol === null || finishCol === null) {
+    return yield* new ExtractError({
+      kind: "unknown_header",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: "header",
+      detail:
+        `Missing required episode guide column(s): ${airDateCol === null ? "Air Date " : ""}${departureCol === null ? "Eliminated/Voted Out (vote) " : ""}${finishCol === null ? "Finish/Status" : ""}`.trim(),
+    });
+  }
+
+  return {
+    numberCol: episodeCols[0]!,
+    titleCol: episodeCols[1]!,
+    airDateCol,
+    departureCol,
+    finishCol,
+  };
+});
+
+const parseDepartureCell = Effect.fn("Extract.parseDepartureCell")(function* (
+  depCell: GridCell,
+  finishCell: GridCell | undefined,
+  source: PageSource,
+  cellLabel: string,
+  finishCellLabel: string,
+): Effect.fn.Return<EpisodeDeparture | null, ExtractError> {
+  if (depCell.blocks.length === 0) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: "Empty departure cell in episode guide",
+    });
+  }
+
+  if (depCell.blocks.length > 1) {
+    return yield* new ExtractError({
+      kind: "unsupported_shape",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: "Multi-block (<hr>-separated) departure cell is not supported in plain Seasons",
+    });
+  }
+
+  const text = depCell.text.replace(/\n/g, " ").trim();
+
+  if (text === "Recap Episode") {
+    return yield* new ExtractError({
+      kind: "unsupported_shape",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: "Recap Episode rows are not supported in plain Seasons",
+    });
+  }
+
+  if (FILLER_DEP_TEXT.has(text)) {
+    if (depCell.template !== null && !KNOWN_TRIBE_TEMPLATES.has(depCell.template.name)) {
+      return yield* new ExtractError({
+        kind: "unknown_template",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: cellLabel,
+        detail: `Unknown template "{{${depCell.template.name}}}" in episode guide cell`,
+      });
+    }
+
+    if (
+      finishCell?.template !== null &&
+      finishCell?.template !== undefined &&
+      !KNOWN_TRIBE_TEMPLATES.has(finishCell.template.name)
+    ) {
+      return yield* new ExtractError({
+        kind: "unknown_template",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: finishCellLabel,
+        detail: `Unknown template "{{${finishCell.template.name}}}" in episode guide finish cell`,
+      });
+    }
+
+    return null;
+  }
+
+  if (depCell.template === null) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Departure cell "${text}" has no Parsoid data-mw template (meaning never comes from colours)`,
+    });
+  }
+
+  if (!KNOWN_TRIBE_TEMPLATES.has(depCell.template.name)) {
+    return yield* new ExtractError({
+      kind: "unknown_template",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Unknown template "{{${depCell.template.name}}}" in episode guide departure cell`,
+    });
+  }
+
+  const tribeKey = depCell.template.args[0]?.trim().toLowerCase() ?? "";
+
+  if (tribeKey === "") {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Template "{{${depCell.template.name}}}" is missing its tribe/status key argument`,
+    });
+  }
+
+  const match = /^(.+?)\s*\(([^)]+)\)\s*$/.exec(text);
+
+  if (match === null) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Could not parse departure cell "${text}" as "<name> (<vote>)"`,
+    });
+  }
+
+  const namePart = match[1]!.trim();
+  const roundsPart = match[2]!.trim();
+
+  if (namePart.includes("&") || namePart.includes(",")) {
+    return yield* new ExtractError({
+      kind: "unsupported_shape",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Multi-castaway departure "${namePart}" is not supported in plain Seasons`,
+    });
+  }
+
+  const rounds = roundsPart
+    .split(/;\s*/)
+    .map((round) => round.trim())
+    .filter((round) => round.length > 0);
+
+  if (rounds.length > 1) {
+    return yield* new ExtractError({
+      kind: "unsupported_shape",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Multi-round/revote departure "${roundsPart}" is not supported in plain Seasons`,
+    });
+  }
+
+  const singleRound = rounds[0] ?? "";
+
+  if (/^(?:Tiebreaker|Lottery|Default|TBD)$/i.test(singleRound)) {
+    return yield* new ExtractError({
+      kind: "unsupported_shape",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Special departure round "${singleRound}" is not supported in plain Seasons`,
+    });
+  }
+
+  const isPlainTally = /^\d+(?:-\d+)+$/.test(singleRound);
+  const isNoVote = /^no vote$/i.test(singleRound);
+
+  if (!isPlainTally && !isNoVote) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Unrecognized vote tally "${singleRound}" in departure cell "${text}"`,
+    });
+  }
+
+  const finish = yield* parsePlainFinish(finishCell?.blocks ?? [], {
+    table: "epguide",
+    source,
+    cell: finishCellLabel,
+  });
+
+  return EpisodeDeparture.make({
+    names: [namePart],
+    rounds: [singleRound],
+    tribeKey,
+    finish,
+  });
+});
+
+export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(function* (
+  html: string,
+  source: PageSource,
+): Effect.fn.Return<ReadonlyArray<EpisodeRow>, ExtractError, HtmlParser> {
+  const parser = yield* HtmlParser;
+
+  const doc = yield* parser.parseDocument(html).pipe(
+    Effect.mapError(
+      (cause) =>
+        new ExtractError({
+          kind: "html_parse",
+          table: "epguide",
+          page: source.page,
+          revId: source.revId,
+          cell: "document",
+          detail: cause.detail,
+          cause,
+        }),
+    ),
+  );
+
+  const table = yield* locateEpisodeGuideTable(doc, source);
+  const expanded = yield* expandTable(table, { table: "epguide", source });
+
+  if (expanded.rows.length < 3) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: "header",
+      detail: `Episode guide has only ${expanded.rows.length} row(s); expected 2 header rows plus episode rows`,
+    });
+  }
+
+  const paths = headerPaths(expanded.rows, 2);
+  const cols = yield* mapEpguideColumns(paths, source);
+
+  const episodes: Array<EpisodeRow> = [];
+
+  interface MutableEpisodeBuilder {
+    readonly number: number;
+    readonly title: string;
+    readonly airDate: string;
+    readonly departures: Array<EpisodeDeparture>;
+    readonly seenDepartures: Set<string>;
+  }
+
+  let current: MutableEpisodeBuilder | null = null;
+
+  for (let rowIndex = 2; rowIndex < expanded.rows.length; rowIndex++) {
+    const row = expanded.rows[rowIndex]!;
+    const numCell = row[cols.numberCol];
+
+    if (numCell === undefined) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${rowIndex} col ${cols.numberCol}`,
+        detail: "Missing Episode number cell",
+      });
+    }
+
+    if (!/^[1-9]\d*$/.test(numCell.text)) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${rowIndex} col ${cols.numberCol}`,
+        detail: `Invalid Episode number "${numCell.text}"`,
+      });
+    }
+
+    const episodeNumber = Number.parseInt(numCell.text, 10);
+
+    if (numCell.origin.row === rowIndex) {
+      if (current !== null) {
+        episodes.push(
+          EpisodeRow.make({
+            number: current.number,
+            title: current.title,
+            airDate: current.airDate,
+            kind: "regular",
+            departures: current.departures,
+            sideDepartures: [],
+          }),
+        );
+      }
+
+      const titleCell = row[cols.titleCol];
+
+      if (titleCell === undefined) {
+        return yield* new ExtractError({
+          kind: "invalid_cell",
+          table: "epguide",
+          page: source.page,
+          revId: source.revId,
+          cell: `row ${rowIndex} col ${cols.titleCol}`,
+          detail: `Episode ${episodeNumber} is missing its title cell`,
+        });
+      }
+
+      if (titleCell.links.some(isReunionLink)) {
+        return yield* new ExtractError({
+          kind: "unsupported_shape",
+          table: "epguide",
+          page: source.page,
+          revId: source.revId,
+          cell: `row ${rowIndex} col ${cols.titleCol}`,
+          detail: `Reunion row (Episode ${episodeNumber}) is not supported in plain Seasons`,
+        });
+      }
+
+      const title = titleCell.text.replace(/^"|"$/g, "").trim();
+
+      if (title === "") {
+        return yield* new ExtractError({
+          kind: "invalid_cell",
+          table: "epguide",
+          page: source.page,
+          revId: source.revId,
+          cell: `row ${rowIndex} col ${cols.titleCol}`,
+          detail: `Episode ${episodeNumber} has an empty title`,
+        });
+      }
+
+      const airDateCell = row[cols.airDateCol];
+      const airDate = airDateCell?.text.trim() ?? "";
+
+      if (airDate === "") {
+        return yield* new ExtractError({
+          kind: "invalid_cell",
+          table: "epguide",
+          page: source.page,
+          revId: source.revId,
+          cell: `row ${rowIndex} col ${cols.airDateCol}`,
+          detail: `Episode ${episodeNumber} has an empty Air Date`,
+        });
+      }
+
+      current = {
+        number: episodeNumber,
+        title,
+        airDate,
+        departures: [],
+        seenDepartures: new Set(),
+      };
+    }
+
+    if (current === null) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${rowIndex}`,
+        detail: "Episode guide sub-row appeared before any Episode header row",
+      });
+    }
+
+    if (row.some((cell) => cell?.text.replace(/\s+/g, " ").trim() === "Recap Episode")) {
+      return yield* new ExtractError({
+        kind: "unsupported_shape",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${rowIndex} (ep ${current.number})`,
+        detail: "Recap Episode rows are not supported in plain Seasons",
+      });
+    }
+
+    const depCell = row[cols.departureCol];
+
+    if (depCell === undefined) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${rowIndex} (ep ${current.number}) col ${cols.departureCol}`,
+        detail: `Episode ${current.number} is missing its departure cell`,
+      });
+    }
+
+    const depOriginKey = `${depCell.origin.row}:${depCell.origin.col}`;
+
+    if (current.seenDepartures.has(depOriginKey)) {
+      continue;
+    }
+
+    current.seenDepartures.add(depOriginKey);
+
+    const departure = yield* parseDepartureCell(
+      depCell,
+      row[cols.finishCol],
+      source,
+      `row ${rowIndex} (ep ${current.number}) col ${cols.departureCol}`,
+      `row ${rowIndex} (ep ${current.number}) col ${cols.finishCol}`,
+    );
+
+    if (departure !== null) {
+      current.departures.push(departure);
+    }
+  }
+
+  if (current !== null) {
+    episodes.push(
+      EpisodeRow.make({
+        number: current.number,
+        title: current.title,
+        airDate: current.airDate,
+        kind: "regular",
+        departures: current.departures,
+        sideDepartures: [],
+      }),
+    );
+  }
+
+  return episodes;
+});

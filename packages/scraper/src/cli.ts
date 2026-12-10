@@ -3,18 +3,25 @@ import { Command } from "effect/cli";
 import { RevisionCacheLive } from "./cache.ts";
 import { addSeasonCommand } from "./commands/add-season.ts";
 import { fetchCommand } from "./commands/fetch.ts";
+import { inspectCommand } from "./commands/inspect.ts";
 import { SCRAPER_VERSION, ScraperConfigLive, WikiPolicyLive } from "./config.ts";
+import { HtmlParserLive } from "./html/parser.ts";
 import { ManifestsLive } from "./manifest.ts";
 import { WikiClientLive } from "./wiki/client.ts";
 
 export const scraperCommand = Command.make("scraper").pipe(
   Command.withDescription("Survivor wiki scraper CLI for Outwit"),
-  Command.withSubcommands([addSeasonCommand, fetchCommand]),
+  Command.withSubcommands([addSeasonCommand, fetchCommand, inspectCommand]),
 );
 
 // Needs ScraperConfig and WikiPolicy, so tests can supply a policy whose limits (such as the 30 s
 // backoff cap) are reachable within three attempts.
-export const ScraperServicesLive = Layer.mergeAll(WikiClientLive, ManifestsLive, RevisionCacheLive);
+export const ScraperServicesLive = Layer.mergeAll(
+  WikiClientLive,
+  ManifestsLive,
+  RevisionCacheLive,
+  HtmlParserLive,
+);
 
 export const ScraperLive = ScraperServicesLive.pipe(
   Layer.provide(ScraperConfigLive),
