@@ -24,7 +24,7 @@ export const TribalCouncilVote = Schema.Struct({
   id: VoteId,
   round: PositiveInt,
   voter: Schema.NullOr(AppearanceSummary),
-  target: AppearanceSummary,
+  targets: Schema.Array(AppearanceSummary).check(Schema.isMinLength(1), Schema.isMaxLength(2)),
   nullified: Schema.Boolean,
 }).annotate({ identifier: "TribalCouncilVote" });
 

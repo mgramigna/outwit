@@ -383,11 +383,15 @@ function validateSeasonReferences(
         });
       }
 
-      if (!index.appearanceById.has(vote.targetId)) {
-        violations.push({
-          path: formatViolationPath(path, `tribalCouncils[${i}].votes[${j}].targetId`),
-          message: `Unknown Appearance ID "${vote.targetId}" in Season ${season.number}`,
-        });
+      for (let k = 0; k < vote.targetIds.length; k++) {
+        const targetId = vote.targetIds[k];
+
+        if (targetId !== undefined && !index.appearanceById.has(targetId)) {
+          violations.push({
+            path: formatViolationPath(path, `tribalCouncils[${i}].votes[${j}].targetIds[${k}]`),
+            message: `Unknown Appearance ID "${targetId}" in Season ${season.number}`,
+          });
+        }
       }
     }
   }
@@ -1098,7 +1102,7 @@ function validateTribalCouncilsAndVotes(
       violations,
     );
 
-    // Votes: voter (nullable) and target have not left before this council.
+    // Votes: voter (nullable) and every target have not left before this council.
     if (councilEpisode !== undefined) {
       for (let j = 0; j < council.votes.length; j++) {
         const vote = council.votes[j];
@@ -1118,14 +1122,19 @@ function validateTribalCouncilsAndVotes(
           });
         }
 
-        if (
-          index.appearanceById.has(vote.targetId) &&
-          hasExitedBeforeCouncil(vote.targetId, council, councilEpisode, index)
-        ) {
-          violations.push({
-            path: formatViolationPath(path, `tribalCouncils[${i}].votes[${j}].targetId`),
-            message: `Target "${vote.targetId}" already exited before Tribal Council ${council.number} (Episode ${councilEpisode.number})`,
-          });
+        for (let k = 0; k < vote.targetIds.length; k++) {
+          const targetId = vote.targetIds[k];
+
+          if (
+            targetId !== undefined &&
+            index.appearanceById.has(targetId) &&
+            hasExitedBeforeCouncil(targetId, council, councilEpisode, index)
+          ) {
+            violations.push({
+              path: formatViolationPath(path, `tribalCouncils[${i}].votes[${j}].targetIds[${k}]`),
+              message: `Target "${targetId}" already exited before Tribal Council ${council.number} (Episode ${councilEpisode.number})`,
+            });
+          }
         }
       }
     }

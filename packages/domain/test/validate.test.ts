@@ -176,7 +176,7 @@ describe("validateDataset", () => {
 
       const exitedInTc1 = at(fixture.season2.appearances, 2).id;
 
-      at(at(fixture.season2.tribalCouncils, 1).votes, 0).targetId = exitedInTc1;
+      at(at(fixture.season2.tribalCouncils, 1).votes, 0).targetIds = [exitedInTc1];
 
       const violations = expectViolations([
         { path: "castaways.json", content: fixture.castawaysFile },
@@ -192,7 +192,7 @@ describe("validateDataset", () => {
       expect(paths).toContain("seasons/1.json › number");
       expect(paths).toContain("seasons/1.json › premiereDate");
       expect(paths).toContain("seasons/1.json › unexpectedField");
-      expect(paths).toContain("seasons/2.json › tribalCouncils[1].votes[0].targetId");
+      expect(paths).toContain("seasons/2.json › tribalCouncils[1].votes[0].targetIds[0]");
       expect(paths).toContain("castaways.json › castaways[9].id");
       expect(paths).toContain("seasons/not-a-number.json");
       expect(paths).toContain("other.json");
@@ -270,7 +270,7 @@ describe("validateDataset", () => {
 
       at(fixture.season2.appearances, 1).castawayId = unknownCastaway;
       at(fixture.season2.tribalCouncils, 0).episodeId = season1EpisodeId;
-      at(at(fixture.season2.tribalCouncils, 0).votes, 0).targetId = season1AppearanceId;
+      at(at(fixture.season2.tribalCouncils, 0).votes, 0).targetIds = [season1AppearanceId];
       at(fixture.season2.tribeMemberships, 0).tribeId = unknownTribe;
       at(fixture.season2.exits, 0).tribalCouncilId = unknownCouncil;
       at(requireFtc(fixture.season1.finalTribalCouncil).juryVotes, 0).jurorId = season2AppearanceId;
@@ -293,7 +293,7 @@ describe("validateDataset", () => {
 
       expect(violations).toContainEqual(
         expect.objectContaining({
-          path: "seasons/2.json › tribalCouncils[0].votes[0].targetId",
+          path: "seasons/2.json › tribalCouncils[0].votes[0].targetIds[0]",
           message: expect.stringContaining(season1AppearanceId),
         }),
       );
@@ -1108,7 +1108,7 @@ describe("validateDataset", () => {
       const tc2Votes = at(fixture.season1.tribalCouncils, 1).votes;
 
       at(tc2Votes, 0).voterId = zaraId;
-      at(tc2Votes, 1).targetId = eliId;
+      at(tc2Votes, 1).targetIds = [eliId];
 
       const violations = expectViolations(fixture.toFiles());
 
@@ -1121,7 +1121,7 @@ describe("validateDataset", () => {
 
       expect(violations).toContainEqual(
         expect.objectContaining({
-          path: "seasons/1.json › tribalCouncils[1].votes[1].targetId",
+          path: "seasons/1.json › tribalCouncils[1].votes[1].targetIds[0]",
           message: expect.stringContaining(eliId),
         }),
       );
@@ -1173,12 +1173,111 @@ describe("validateDataset", () => {
       const aliceId = at(fixture.season1.appearances, 0).id;
 
       for (const vote of at(fixture.season1.tribalCouncils, 0).votes) {
-        vote.targetId = aliceId;
+        vote.targetIds = [aliceId];
       }
 
       const result = validateDataset(fixture.toFiles());
 
       expect(Result.isSuccess(result)).toBe(true);
+    });
+
+    it("accepts Double Duo pair ballots with two distinct in-game targets (including nullified)", () => {
+      const fixture = createBaseDatasetFixture();
+      const aliceId = at(fixture.season1.appearances, 0).id;
+      const bobId = at(fixture.season1.appearances, 1).id;
+      const devonId = at(fixture.season1.appearances, 3).id;
+      const tc2Votes = at(fixture.season1.tribalCouncils, 1).votes;
+
+      at(tc2Votes, 0).targetIds = [devonId, bobId];
+      at(tc2Votes, 3).targetIds = [aliceId, bobId]; // nullified: true
+
+      const result = validateDataset(fixture.toFiles());
+
+      expect(Result.isSuccess(result)).toBe(true);
+    });
+
+    it("rejects empty, over-long (>2), and duplicate Vote.targetIds", () => {
+      const fixture = createBaseDatasetFixture();
+      const aliceId = at(fixture.season1.appearances, 0).id;
+      const bobId = at(fixture.season1.appearances, 1).id;
+      const caraId = at(fixture.season1.appearances, 2).id;
+      const tc1Votes = at(fixture.season1.tribalCouncils, 0).votes;
+
+      at(tc1Votes, 0).targetIds = [];
+      at(tc1Votes, 1).targetIds = [aliceId, bobId, caraId];
+      at(tc1Votes, 2).targetIds = [aliceId, aliceId];
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].votes[0].targetIds",
+          message: expect.stringContaining("at least 1"),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].votes[1].targetIds",
+          message: expect.stringContaining("at most 2"),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].votes[2].targetIds",
+          message: expect.stringContaining("unique"),
+        }),
+      );
+    });
+
+    it("checks existence, same-season membership, and attendance on the second target with its element path", () => {
+      const fixture = createBaseDatasetFixture();
+      const unknownAppearance = makeId("apr", 888);
+      const season1AppearanceId = at(fixture.season1.appearances, 0).id;
+      const s1DevonId = at(fixture.season1.appearances, 3).id;
+      const s1EliId = at(fixture.season1.appearances, 4).id; // exited Ep 2 (before TC 2 in Ep 3)
+      const s2OwenId = at(fixture.season2.appearances, 2).id; // exited TC 1 in Ep 2 (before TC 2 in Ep 2)
+      const s2PriyaId = at(fixture.season2.appearances, 3).id;
+
+      // Unknown target in second slot (Season 1 TC 1)
+      at(at(fixture.season1.tribalCouncils, 0).votes, 0).targetIds.push(unknownAppearance);
+      // Cross-season target in second slot (Season 2 TC 1)
+      at(at(fixture.season2.tribalCouncils, 0).votes, 0).targetIds.push(season1AppearanceId);
+      // Earlier-Episode exit in second slot (Season 1 TC 2)
+      at(at(fixture.season1.tribalCouncils, 1).votes, 0).targetIds = [s1DevonId, s1EliId];
+      // Earlier-same-Episode exit in second slot (Season 2 TC 2)
+      at(at(fixture.season2.tribalCouncils, 1).votes, 0).targetIds = [s2PriyaId, s2OwenId];
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].votes[0].targetIds[1]",
+          message: expect.stringContaining(unknownAppearance),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › tribalCouncils[0].votes[0].targetIds[1]",
+          message: expect.stringContaining(season1AppearanceId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[1].votes[0].targetIds[1]",
+          message: expect.stringContaining(s1EliId),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › tribalCouncils[1].votes[0].targetIds[1]",
+          message: expect.stringContaining(s2OwenId),
+        }),
+      );
     });
   });
 

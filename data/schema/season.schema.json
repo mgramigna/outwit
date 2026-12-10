@@ -471,10 +471,25 @@
                     }
                   ]
                 },
-                "targetId": {
-                  "type": "string",
-                  "pattern": "^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
-                  "description": "a apr_ ID (apr_ followed by an uppercase ULID)"
+                "targetIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+                    "description": "a apr_ ID (apr_ followed by an uppercase ULID)"
+                  },
+                  "minItems": 1,
+                  "description": "a value with a length of at least 1",
+                  "allOf": [
+                    {
+                      "maxItems": 2,
+                      "description": "a value with a length of at most 2"
+                    },
+                    {
+                      "uniqueItems": true,
+                      "description": "an array with unique items"
+                    }
+                  ]
                 },
                 "nullified": {
                   "type": "boolean"
@@ -484,7 +499,7 @@
                 "id",
                 "round",
                 "voterId",
-                "targetId",
+                "targetIds",
                 "nullified"
               ],
               "additionalProperties": false

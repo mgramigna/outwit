@@ -82,6 +82,9 @@ const VoteRow = Schema.Struct({
   targetId: AppearanceId,
   targetCastawayId: CastawayId,
   targetBilledName: Schema.String,
+  secondTargetId: Schema.NullOr(AppearanceId),
+  secondTargetCastawayId: Schema.NullOr(CastawayId),
+  secondTargetBilledName: Schema.NullOr(Schema.String),
 });
 
 interface VoteRow extends Schema.Schema.Type<typeof VoteRow> {}
@@ -92,8 +95,30 @@ const SeasonVoteRow = VoteRow.pipe(
   }),
 );
 
-const toTribalCouncilVote = (row: VoteRow): TribalCouncilVote =>
-  TribalCouncilVote.make({
+const toTribalCouncilVote = (row: VoteRow): TribalCouncilVote => {
+  const targets = [
+    AppearanceSummary.make({
+      id: row.targetId,
+      castawayId: row.targetCastawayId,
+      billedName: row.targetBilledName,
+    }),
+  ];
+
+  if (
+    row.secondTargetId !== null &&
+    row.secondTargetCastawayId !== null &&
+    row.secondTargetBilledName !== null
+  ) {
+    targets.push(
+      AppearanceSummary.make({
+        id: row.secondTargetId,
+        castawayId: row.secondTargetCastawayId,
+        billedName: row.secondTargetBilledName,
+      }),
+    );
+  }
+
+  return TribalCouncilVote.make({
     id: row.id,
     round: row.round,
     voter:
@@ -104,13 +129,10 @@ const toTribalCouncilVote = (row: VoteRow): TribalCouncilVote =>
             billedName: row.voterBilledName,
           })
         : null,
-    target: AppearanceSummary.make({
-      id: row.targetId,
-      castawayId: row.targetCastawayId,
-      billedName: row.targetBilledName,
-    }),
+    targets,
     nullified: row.nullified,
   });
+};
 
 const TribalCouncilRepositoryLayer = Layer.effect(
   TribalCouncilRepository,
@@ -194,10 +216,14 @@ const TribalCouncilRepositoryLayer = Layer.effect(
           voter.billed_name AS voterBilledName,
           target.id AS targetId,
           target.castaway_id AS targetCastawayId,
-          target.billed_name AS targetBilledName
+          target.billed_name AS targetBilledName,
+          second_target.id AS secondTargetId,
+          second_target.castaway_id AS secondTargetCastawayId,
+          second_target.billed_name AS secondTargetBilledName
         FROM vote AS v
         LEFT JOIN appearance AS voter ON voter.id = v.voter_id
         JOIN appearance AS target ON target.id = v.target_id
+        LEFT JOIN appearance AS second_target ON second_target.id = v.second_target_id
         WHERE v.season_id = ${seasonId}
         ORDER BY v.round, v.id
       `,
@@ -251,10 +277,14 @@ const TribalCouncilRepositoryLayer = Layer.effect(
           voter.billed_name AS voterBilledName,
           target.id AS targetId,
           target.castaway_id AS targetCastawayId,
-          target.billed_name AS targetBilledName
+          target.billed_name AS targetBilledName,
+          second_target.id AS secondTargetId,
+          second_target.castaway_id AS secondTargetCastawayId,
+          second_target.billed_name AS secondTargetBilledName
         FROM vote AS v
         LEFT JOIN appearance AS voter ON voter.id = v.voter_id
         JOIN appearance AS target ON target.id = v.target_id
+        LEFT JOIN appearance AS second_target ON second_target.id = v.second_target_id
         WHERE v.tribal_council_id = ${tribalCouncilId}
         ORDER BY v.round, v.id
       `,

@@ -38,11 +38,13 @@ const S1_TC1_TIE_REVOTE_DETAIL = {
         castawayId: "cst_01M9C1Z442TEFBMHVYA62Z1KFH",
         billedName: "Camila Reyes",
       },
-      target: {
-        id: "apr_01M9C1Z59NGKJWB128VD7KYS09",
-        castawayId: "cst_01M9C1Z4A6RQTQP6NF5TMP34R7",
-        billedName: "Gavin Mercer",
-      },
+      targets: [
+        {
+          id: "apr_01M9C1Z59NGKJWB128VD7KYS09",
+          castawayId: "cst_01M9C1Z4A6RQTQP6NF5TMP34R7",
+          billedName: "Gavin Mercer",
+        },
+      ],
       nullified: false,
     },
     {
@@ -53,11 +55,13 @@ const S1_TC1_TIE_REVOTE_DETAIL = {
         castawayId: "cst_01M9C1Z44HHVTQZ2ZTKPCDZYNN",
         billedName: "Devon Brooks",
       },
-      target: {
-        id: "apr_01M9C1Z59NGKJWB128VD7KYS09",
-        castawayId: "cst_01M9C1Z4A6RQTQP6NF5TMP34R7",
-        billedName: "Gavin Mercer",
-      },
+      targets: [
+        {
+          id: "apr_01M9C1Z59NGKJWB128VD7KYS09",
+          castawayId: "cst_01M9C1Z4A6RQTQP6NF5TMP34R7",
+          billedName: "Gavin Mercer",
+        },
+      ],
       nullified: false,
     },
     {
@@ -68,11 +72,13 @@ const S1_TC1_TIE_REVOTE_DETAIL = {
         castawayId: "cst_01M9C1Z436S62Z54VVNZ2CG7J4",
         billedName: "Priya Nair",
       },
-      target: {
-        id: "apr_01M9C1Z59EBZDD4VAJFMYT7JR4",
-        castawayId: "cst_01M9C1Z43EMY52QRCFM1H0T2DF",
-        billedName: "Tessa Caldwell",
-      },
+      targets: [
+        {
+          id: "apr_01M9C1Z59EBZDD4VAJFMYT7JR4",
+          castawayId: "cst_01M9C1Z43EMY52QRCFM1H0T2DF",
+          billedName: "Tessa Caldwell",
+        },
+      ],
       nullified: false,
     },
     {
@@ -83,11 +89,13 @@ const S1_TC1_TIE_REVOTE_DETAIL = {
         castawayId: "cst_01M9C1Z4A6RQTQP6NF5TMP34R7",
         billedName: "Gavin Mercer",
       },
-      target: {
-        id: "apr_01M9C1Z59EBZDD4VAJFMYT7JR4",
-        castawayId: "cst_01M9C1Z43EMY52QRCFM1H0T2DF",
-        billedName: "Tessa Caldwell",
-      },
+      targets: [
+        {
+          id: "apr_01M9C1Z59EBZDD4VAJFMYT7JR4",
+          castawayId: "cst_01M9C1Z43EMY52QRCFM1H0T2DF",
+          billedName: "Tessa Caldwell",
+        },
+      ],
       nullified: false,
     },
     {
@@ -98,11 +106,13 @@ const S1_TC1_TIE_REVOTE_DETAIL = {
         castawayId: "cst_01M9C1Z43EMY52QRCFM1H0T2DF",
         billedName: "Tessa Caldwell",
       },
-      target: {
-        id: "apr_01M9C1Z54519ZSVWFZDGWZFKFM",
-        castawayId: "cst_01M9C1Z44HHVTQZ2ZTKPCDZYNN",
-        billedName: "Devon Brooks",
-      },
+      targets: [
+        {
+          id: "apr_01M9C1Z54519ZSVWFZDGWZFKFM",
+          castawayId: "cst_01M9C1Z44HHVTQZ2ZTKPCDZYNN",
+          billedName: "Devon Brooks",
+        },
+      ],
       nullified: false,
     },
     {
@@ -113,11 +123,13 @@ const S1_TC1_TIE_REVOTE_DETAIL = {
         castawayId: "cst_01M9C1Z44HHVTQZ2ZTKPCDZYNN",
         billedName: "Devon Brooks",
       },
-      target: {
-        id: "apr_01M9C1Z59NGKJWB128VD7KYS09",
-        castawayId: "cst_01M9C1Z4A6RQTQP6NF5TMP34R7",
-        billedName: "Gavin Mercer",
-      },
+      targets: [
+        {
+          id: "apr_01M9C1Z59NGKJWB128VD7KYS09",
+          castawayId: "cst_01M9C1Z4A6RQTQP6NF5TMP34R7",
+          billedName: "Gavin Mercer",
+        },
+      ],
       nullified: false,
     },
     {
@@ -128,11 +140,13 @@ const S1_TC1_TIE_REVOTE_DETAIL = {
         castawayId: "cst_01M9C1Z436S62Z54VVNZ2CG7J4",
         billedName: "Priya Nair",
       },
-      target: {
-        id: "apr_01M9C1Z59EBZDD4VAJFMYT7JR4",
-        castawayId: "cst_01M9C1Z43EMY52QRCFM1H0T2DF",
-        billedName: "Tessa Caldwell",
-      },
+      targets: [
+        {
+          id: "apr_01M9C1Z59EBZDD4VAJFMYT7JR4",
+          castawayId: "cst_01M9C1Z43EMY52QRCFM1H0T2DF",
+          billedName: "Tessa Caldwell",
+        },
+      ],
       nullified: false,
     },
     {
@@ -143,11 +157,13 @@ const S1_TC1_TIE_REVOTE_DETAIL = {
         castawayId: "cst_01M9C1Z442TEFBMHVYA62Z1KFH",
         billedName: "Camila Reyes",
       },
-      target: {
-        id: "apr_01M9C1Z59NGKJWB128VD7KYS09",
-        castawayId: "cst_01M9C1Z4A6RQTQP6NF5TMP34R7",
-        billedName: "Gavin Mercer",
-      },
+      targets: [
+        {
+          id: "apr_01M9C1Z59NGKJWB128VD7KYS09",
+          castawayId: "cst_01M9C1Z4A6RQTQP6NF5TMP34R7",
+          billedName: "Gavin Mercer",
+        },
+      ],
       nullified: false,
     },
   ],
@@ -473,11 +489,13 @@ describe("GET /api/v1/tribal-councils/{id}", () => {
         id: "vot_01M9C1ZB50ZZQN2E0Z8M79FFWC",
         round: 1,
         voter: null,
-        target: {
-          id: "apr_01M9C1Z59EBZDD4VAJFMYT7JR4",
-          castawayId: "cst_01M9C1Z43EMY52QRCFM1H0T2DF",
-          billedName: "Tessa Caldwell",
-        },
+        targets: [
+          {
+            id: "apr_01M9C1Z59EBZDD4VAJFMYT7JR4",
+            castawayId: "cst_01M9C1Z43EMY52QRCFM1H0T2DF",
+            billedName: "Tessa Caldwell",
+          },
+        ],
         nullified: false,
       });
     }),
@@ -500,11 +518,17 @@ describe("GET /api/v1/tribal-councils/{id}", () => {
         const countingVotes = council.votes.filter((vote) => !vote.nullified);
 
         expect(nullifiedVotes).toHaveLength(3);
-        expect(nullifiedVotes.every((vote) => vote.target.billedName === "Priya Nair")).toBe(true);
+        expect(
+          nullifiedVotes.every(
+            (vote) => vote.targets.map((t) => t.billedName).join() === "Priya Nair",
+          ),
+        ).toBe(true);
         expect(countingVotes).toHaveLength(2);
-        expect(countingVotes.every((vote) => vote.target.billedName === "Kieran O'Malley")).toBe(
-          true,
-        );
+        expect(
+          countingVotes.every(
+            (vote) => vote.targets.map((t) => t.billedName).join() === "Kieran O'Malley",
+          ),
+        ).toBe(true);
         expect(council.exits[0]?.appearance.billedName).toBe("Kieran O'Malley");
       }),
   );
@@ -552,6 +576,68 @@ describe("GET /api/v1/tribal-councils/{id}", () => {
       expect(response.headers.get("content-type")).toBe("application/json");
       expect(yield* json(response)).toEqual(S2_TC9_FIRE_MAKING_DETAIL);
     }),
+  );
+
+  it.effect(
+    "Double Duo council (S3 TC #2) serves both targets on a single Vote on both detail and season list routes",
+    () =>
+      Effect.gen(function* () {
+        const detailResponse = yield* get(
+          web,
+          "/api/v1/tribal-councils/tc_01M9C1ZAR15YTCGMTE3ZP47WTK",
+        );
+
+        expect(detailResponse.status).toBe(200);
+
+        const council = yield* decodeTribalCouncilDetail(yield* json(detailResponse));
+
+        expect(council.votes).toHaveLength(5);
+
+        const freyaVote = council.votes.find(
+          (vote) => vote.id === "vot_01M9C1ZDVYSYNWJT7N32PQNYSD",
+        );
+
+        expect(freyaVote).toEqual({
+          id: "vot_01M9C1ZDVYSYNWJT7N32PQNYSD",
+          round: 1,
+          voter: {
+            id: "apr_01M9C1Z677DMP6GK00RSC9JJGE",
+            castawayId: "cst_01M9C1Z4X103062M0KNTQR1TCT",
+            billedName: "Freya Lindholm",
+          },
+          targets: [
+            {
+              id: "apr_01M9C1Z6C29J59BJEJY42B40B8",
+              castawayId: "cst_01M9C1Z58F1AZX938GFMS4JJCF",
+              billedName: "Zoe Beaumont",
+            },
+            {
+              id: "apr_01M9C1Z6A6CHJ6KK5ZJBH86F70",
+              castawayId: "cst_01M9C1Z543H26H5T3S4SBS9SVN",
+              billedName: "Talia O'Connor",
+            },
+          ],
+          nullified: false,
+        });
+
+        const zoeVote = council.votes.find((vote) => vote.id === "vot_01M9C1ZE3S6MKYD2QJH4YFAS8Q");
+
+        expect(zoeVote?.targets.map((target) => target.billedName)).toEqual([
+          "Freya Lindholm",
+          "Mateo Silva",
+        ]);
+
+        const listResponse = yield* get(
+          web,
+          `/api/v1/seasons/${SEASON_3_ID}/tribal-councils?episode=2`,
+        );
+
+        expect(listResponse.status).toBe(200);
+
+        const listBody = yield* decodeTribalCouncilList(yield* json(listResponse));
+
+        expect(listBody.data).toEqual([council]);
+      }),
   );
 
   it.effect("Season 3 council with unknown Day (S3 TC #3) returns day: null", () =>
