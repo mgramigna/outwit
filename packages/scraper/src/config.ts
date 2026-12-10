@@ -1,4 +1,3 @@
-import { PositiveInt } from "@outwit/domain";
 import { Config, Context, Duration, Effect, Layer, Option, Path } from "effect";
 
 export const SCRAPER_VERSION = "0.1.0";
@@ -7,14 +6,34 @@ export const DEFAULT_WIKI_BASE_URL = "https://survivor.fandom.com";
 
 export const DEFAULT_USER_AGENT = `outwit-scraper/${SCRAPER_VERSION} (+https://github.com/mgramigna/outwit)`;
 
-export interface ScraperConfigData {
-  readonly wikiBaseUrl: string;
+// How the scraper treats the wiki (ADR 0005, #42). Fixed in code, never read from Config, so no
+// environment can loosen the pacing, identity, maxlag or retry budget.
+export interface WikiPolicyData {
   readonly userAgent: string;
   readonly maxlag: number;
   readonly requestInterval: Duration.Duration;
   readonly maxAttempts: number;
   readonly retryBaseDelay: Duration.Duration;
   readonly retryMaxDelay: Duration.Duration;
+}
+
+export const WIKI_POLICY: WikiPolicyData = {
+  userAgent: DEFAULT_USER_AGENT,
+  maxlag: 5,
+  requestInterval: Duration.seconds(1),
+  maxAttempts: 3,
+  retryBaseDelay: Duration.seconds(1),
+  retryMaxDelay: Duration.seconds(30),
+};
+
+export class WikiPolicy extends Context.Service<WikiPolicy, WikiPolicyData>()(
+  "@outwit/scraper/WikiPolicy",
+) {}
+
+export const WikiPolicyLive = Layer.succeed(WikiPolicy, WIKI_POLICY);
+
+export interface ScraperConfigData {
+  readonly wikiBaseUrl: string;
   readonly sourcesDir: string;
   readonly cacheDir: string;
 }
@@ -36,30 +55,6 @@ export const ScraperConfigLive = Layer.effect(
       Config.withDefault(DEFAULT_WIKI_BASE_URL),
     );
 
-    const userAgent = yield* Config.NonEmptyString("OUTWIT_WIKI_USER_AGENT").pipe(
-      Config.withDefault(DEFAULT_USER_AGENT),
-    );
-
-    const maxlag = yield* Config.schema(PositiveInt, "OUTWIT_WIKI_MAXLAG").pipe(
-      Config.withDefault(5),
-    );
-
-    const requestInterval = yield* Config.Duration("OUTWIT_WIKI_REQUEST_INTERVAL").pipe(
-      Config.withDefault(Duration.seconds(1)),
-    );
-
-    const maxAttempts = yield* Config.schema(PositiveInt, "OUTWIT_WIKI_MAX_ATTEMPTS").pipe(
-      Config.withDefault(3),
-    );
-
-    const retryBaseDelay = yield* Config.Duration("OUTWIT_WIKI_RETRY_BASE_DELAY").pipe(
-      Config.withDefault(Duration.seconds(1)),
-    );
-
-    const retryMaxDelay = yield* Config.Duration("OUTWIT_WIKI_RETRY_MAX_DELAY").pipe(
-      Config.withDefault(Duration.seconds(30)),
-    );
-
     const repoRoot = yield* Config.NonEmptyString("OUTWIT_REPO_ROOT").pipe(
       Config.withDefault(defaultRepoRoot),
     );
@@ -77,12 +72,6 @@ export const ScraperConfigLive = Layer.effect(
 
     return ScraperConfig.of({
       wikiBaseUrl,
-      userAgent,
-      maxlag,
-      requestInterval,
-      maxAttempts,
-      retryBaseDelay,
-      retryMaxDelay,
       sourcesDir,
       cacheDir,
     });

@@ -1,10 +1,10 @@
 import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Exit, Fiber, FileSystem } from "effect";
+import { Duration, Effect, Exit, Fiber, FileSystem } from "effect";
 import { TestClock } from "effect/testing";
 import {
-  DEFAULT_USER_AGENT,
   runScraperCli,
+  WIKI_POLICY,
   WikiChallengeError,
   WikiClient,
   WikiTransientError,
@@ -18,6 +18,7 @@ import {
   runWithTestClock,
   textWebResponse,
   transportError,
+  truncatedWebResponse,
 } from "./support/fake-wiki.ts";
 
 describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
@@ -71,7 +72,9 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
         for (const req of requests) {
           expect(req.url.pathname).toBe("/api.php");
           expect(req.url.searchParams.get("maxlag")).toBe("5");
-          expect(req.userAgent).toBe(DEFAULT_USER_AGENT);
+          expect(req.userAgent).toMatch(
+            /^outwit-scraper\/\S+ \(\+https:\/\/github\.com\/mgramigna\/outwit\)$/,
+          );
         }
       }).pipe(Effect.provide(NodeServices.layer)),
     ),
@@ -156,6 +159,15 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
         }),
     },
     {
+      name: "HTML 503 without cf-mitigated",
+      kind: "non_json",
+      respond: (req: Parameters<typeof textWebResponse>[0]) =>
+        textWebResponse(req, "<html>Service Unavailable</html>", {
+          status: 503,
+          headers: { "content-type": "text/html" },
+        }),
+    },
+    {
       name: "non-JSON body where JSON was expected",
       kind: "non_json",
       respond: (req: Parameters<typeof textWebResponse>[0]) =>
@@ -232,7 +244,9 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
             attempts += 1;
 
             if (attempts <= 2) {
-              return Effect.succeed(textWebResponse(req, "Service Unavailable", { status: 503 }));
+              return Effect.succeed(
+                jsonWebResponse(req, { error: "Service Unavailable" }, { status: 503 }),
+              );
             }
 
             return Effect.succeed(handleMediaWikiApi(state, req, url));
@@ -258,7 +272,9 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
       Effect.gen(function* () {
         const env = yield* makeCliTestEnv({
           responder: (req) =>
-            Effect.succeed(textWebResponse(req, "Internal Server Error", { status: 500 })),
+            Effect.succeed(
+              jsonWebResponse(req, { error: "Internal Server Error" }, { status: 500 }),
+            ),
         });
 
         const exit = yield* runWithTestClock(
@@ -373,12 +389,9 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
     Effect.scoped(
       Effect.gen(function* () {
         const env = yield* makeCliTestEnv({
-          responder: (req) => Effect.succeed(textWebResponse(req, "Bad Gateway", { status: 502 })),
-          configOverrides: {
-            OUTWIT_WIKI_RETRY_BASE_DELAY: "20 seconds",
-            OUTWIT_WIKI_RETRY_MAX_DELAY: "30 seconds",
-            OUTWIT_WIKI_MAX_ATTEMPTS: "3",
-          },
+          responder: (req) =>
+            Effect.succeed(jsonWebResponse(req, { error: "Bad Gateway" }, { status: 502 })),
+          policy: { ...WIKI_POLICY, retryBaseDelay: Duration.seconds(20) },
         });
 
         const exit = yield* runWithTestClock(
@@ -415,10 +428,11 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
 
             if (attempts === 1) {
               return Effect.succeed(
-                textWebResponse(req, "Service Unavailable", {
-                  status: 503,
-                  headers: { "retry-after": retryAtHeader },
-                }),
+                jsonWebResponse(
+                  req,
+                  { error: "Service Unavailable" },
+                  { status: 503, headers: { "retry-after": retryAtHeader } },
+                ),
               );
             }
 
@@ -435,6 +449,33 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
         const requests = yield* env.http.requests;
 
         expect(requests.map((req) => req.timestampMs - startMs)).toEqual([0, 12_000]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+
+  it.effect("retries a body lost mid-transfer as a network error", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages });
+        let attempts = 0;
+
+        const env = yield* makeCliTestEnv({
+          responder: (req, url) => {
+            attempts += 1;
+
+            return Effect.succeed(
+              attempts === 1 ? truncatedWebResponse(req) : handleMediaWikiApi(state, req, url),
+            );
+          },
+        });
+
+        const exit = yield* runWithTestClock(
+          runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+        );
+
+        expect(Exit.isSuccess(exit)).toBe(true);
+        expect((yield* env.http.requests).map((req) => req.timestampMs)).toEqual([0, 1000]);
       }).pipe(Effect.provide(NodeServices.layer)),
     ),
   );

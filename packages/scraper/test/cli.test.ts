@@ -2,13 +2,7 @@ import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Path, Schema } from "effect";
 import { TestConsole } from "effect/testing";
-import {
-  DEFAULT_USER_AGENT,
-  PageProperties,
-  runScraperCli,
-  SeasonManifest,
-  sha1Hex,
-} from "../src/index.ts";
+import { PageProperties, runScraperCli, SeasonManifest, sha1Hex } from "../src/index.ts";
 import {
   handleMediaWikiApi,
   makeCliTestEnv,
@@ -77,7 +71,9 @@ describe("scraper CLI", () => {
         expect(requests[0]?.url.pathname).toBe("/api.php");
         expect(requests[0]?.url.searchParams.get("maxlag")).toBe("5");
         expect(requests[0]?.url.searchParams.get("redirects")).toBe("1");
-        expect(requests[0]?.userAgent).toBe(DEFAULT_USER_AGENT);
+        expect(requests[0]?.userAgent).toMatch(
+          /^outwit-scraper\/\S+ \(\+https:\/\/github\.com\/mgramigna\/outwit\)$/,
+        );
 
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -234,7 +230,9 @@ describe("scraper CLI", () => {
           for (const req of afterFirstFetch) {
             expect(req.url.pathname).toBe("/api.php");
             expect(req.url.searchParams.get("maxlag")).toBe("5");
-            expect(req.userAgent).toBe(DEFAULT_USER_AGENT);
+            expect(req.userAgent).toMatch(
+              /^outwit-scraper\/\S+ \(\+https:\/\/github\.com\/mgramigna\/outwit\)$/,
+            );
           }
 
           // Verify cached artifacts per revision ID.

@@ -5,6 +5,7 @@ import {
   Effect,
   Layer,
   Option,
+  Ref,
   Result,
   Schedule,
   Schema,
@@ -17,7 +18,7 @@ import {
   HttpClientRequest,
   type HttpClientResponse,
 } from "effect/http";
-import { ScraperConfig } from "../config.ts";
+import { ScraperConfig, WikiPolicy } from "../config.ts";
 import {
   WikiApiError,
   WikiChallengeError,
@@ -114,50 +115,43 @@ const extractRetryAfterMs = (headers: Headers.Headers, nowMs: number): number | 
   return Math.max(0, Math.ceil(Duration.toMillis(delay)));
 };
 
-const makePacingSchedule = (minInterval: Duration.Duration): Schedule.Schedule<number, void> => {
-  const intervalMs = Duration.toMillis(minInterval);
-
-  return Schedule.fromStepWithMetadata(
-    Effect.sync(() => {
-      let nextAllowedAt: number | undefined = undefined;
-
-      return (meta: Schedule.InputMetadata<void>) =>
-        Effect.sync(() => {
-          if (nextAllowedAt === undefined) {
-            nextAllowedAt = meta.now + intervalMs;
-
-            return [meta.attempt - 1, Duration.zero] as const;
-          }
-
-          const remaining = Math.max(0, nextAllowedAt - meta.now);
-
-          nextAllowedAt = meta.now + remaining + intervalMs;
-
-          return [meta.attempt - 1, Duration.millis(remaining)] as const;
-        });
-    }),
-  );
-};
-
 export const WikiClientLive = Layer.effect(
   WikiClient,
   Effect.gen(function* () {
     const config = yield* ScraperConfig;
+    const policy = yield* WikiPolicy;
     const httpClient = yield* HttpClient.HttpClient;
 
     // A single semaphore serialises every outgoing request and prevents other calls from
     // interleaving while one request is waiting on a Retry-After or backoff window.
     const serialSemaphore = yield* Semaphore.make(1);
 
-    const paceRequest = yield* Schedule.toStepWithSleep(makePacingSchedule(config.requestInterval));
+    // Spacing runs from when the previous request actually started, not from when it was scheduled,
+    // so a late wake (a suspended process, a slow event loop) can't let two requests through together.
+    const lastRequestStartedAt = yield* Ref.make<number | undefined>(undefined);
+    const intervalMs = Duration.toMillis(policy.requestInterval);
 
-    const retrySchedule = Schedule.exponential(config.retryBaseDelay, 2).pipe(
+    const paceRequest = Effect.gen(function* () {
+      const last = yield* Ref.get(lastRequestStartedAt);
+
+      if (last !== undefined) {
+        const waitMs = last + intervalMs - (yield* Clock.currentTimeMillis);
+
+        if (waitMs > 0) {
+          yield* Effect.sleep(Duration.millis(waitMs));
+        }
+      }
+
+      yield* Ref.set(lastRequestStartedAt, yield* Clock.currentTimeMillis);
+    });
+
+    const retrySchedule = Schedule.exponential(policy.retryBaseDelay, 2).pipe(
       Schedule.setInputType<WikiClientError>(),
       Schedule.while(
-        ({ attempt, input }) => input instanceof WikiTransientError && attempt < config.maxAttempts,
+        ({ attempt, input }) => input instanceof WikiTransientError && attempt < policy.maxAttempts,
       ),
       Schedule.modifyDelay(({ duration, input }) => {
-        const capped = Duration.min(duration, config.retryMaxDelay);
+        const capped = Duration.min(duration, policy.retryMaxDelay);
 
         if (input instanceof WikiTransientError && input.retryAfterMs !== undefined) {
           return Effect.succeed(Duration.max(capped, Duration.millis(input.retryAfterMs)));
@@ -172,13 +166,13 @@ export const WikiClientLive = Layer.effect(
         ...params,
         format: "json",
         formatversion: "2",
-        maxlag: String(config.maxlag),
+        maxlag: String(policy.maxlag),
       });
 
       const url = `${config.wikiBaseUrl}/${endpoint}?${searchParams.toString()}`;
 
       const request = HttpClientRequest.get(url).pipe(
-        HttpClientRequest.setHeader("user-agent", config.userAgent),
+        HttpClientRequest.setHeader("user-agent", policy.userAgent),
         HttpClientRequest.acceptJson,
       );
 
@@ -237,6 +231,35 @@ export const WikiClientLive = Layer.effect(
         });
       }
 
+      // A 5xx is still classified by its body first: an HTML or other non-JSON error page counts as a
+      // challenge and aborts, and only a JSON 5xx is retried.
+      if ((response.status < 200 || response.status >= 300) && response.status < 500) {
+        return yield* new WikiHttpError({
+          status: response.status,
+          url,
+          detail: `HTTP ${response.status}`,
+        });
+      }
+
+      // A connection lost while reading the body is a network failure, so it is retried.
+      const bodyText = yield* response.text.pipe(
+        Effect.mapError(
+          (error) => new WikiTransientError({ kind: "network", url, detail: error.message }),
+        ),
+      );
+
+      const parsedJson = yield* Schema.decodeEffect(JsonFromString)(bodyText).pipe(
+        Effect.mapError(
+          () =>
+            new WikiChallengeError({
+              kind: "non_json",
+              status: response.status,
+              url,
+              detail: "Expected JSON body from MediaWiki API",
+            }),
+        ),
+      );
+
       if (response.status >= 500 && response.status <= 599) {
         const nowMs = yield* Clock.currentTimeMillis;
         const retryAfterMs = extractRetryAfterMs(response.headers, nowMs);
@@ -256,30 +279,6 @@ export const WikiClientLive = Layer.effect(
               detail: `HTTP ${response.status}`,
             });
       }
-
-      if (response.status < 200 || response.status >= 300) {
-        return yield* new WikiHttpError({
-          status: response.status,
-          url,
-          detail: `HTTP ${response.status}`,
-        });
-      }
-
-      const bodyText = yield* response.text.pipe(
-        Effect.mapError((error) => mapHttpClientError(url, error)),
-      );
-
-      const parsedJson = yield* Schema.decodeEffect(JsonFromString)(bodyText).pipe(
-        Effect.mapError(
-          () =>
-            new WikiChallengeError({
-              kind: "non_json",
-              status: response.status,
-              url,
-              detail: "Expected JSON body from MediaWiki API",
-            }),
-        ),
-      );
 
       const apiError = Schema.decodeUnknownOption(WikiApiErrorEnvelope)(parsedJson);
 
@@ -322,7 +321,7 @@ export const WikiClientLive = Layer.effect(
       const { request, url } = buildRequest(endpoint, params);
 
       const attempt = Effect.gen(function* () {
-        yield* paceRequest(undefined).pipe(Effect.orDie);
+        yield* paceRequest;
 
         const response = yield* httpClient
           .execute(request)

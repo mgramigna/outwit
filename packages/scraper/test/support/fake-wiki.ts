@@ -21,7 +21,14 @@ import {
   HttpClientResponse,
 } from "effect/http";
 import { TestClock, TestConsole } from "effect/testing";
-import { ScraperLive, sha1Hex } from "../../src/index.ts";
+import {
+  ScraperConfigLive,
+  ScraperServicesLive,
+  sha1Hex,
+  WIKI_POLICY,
+  WikiPolicy,
+  type WikiPolicyData,
+} from "../../src/index.ts";
 
 export interface RecordedRequest {
   readonly url: URL;
@@ -89,6 +96,23 @@ export const textWebResponse = (
       status: init?.status ?? 200,
       headers: init?.headers ?? {},
     }),
+  );
+
+// A 200 whose body stream fails partway through, as when the connection drops mid-transfer.
+export const truncatedWebResponse = (
+  request: HttpClientRequest.HttpClientRequest,
+): HttpClientResponse.HttpClientResponse =>
+  HttpClientResponse.fromWeb(
+    request,
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"query":'));
+          controller.error(new Error("socket closed"));
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json; charset=utf-8" } },
+    ),
   );
 
 export const transportError = (
@@ -417,19 +441,18 @@ export const makeFakeHttpClient = Effect.fn("Test.makeFakeHttpClient")(function*
 
 export const makeCliTestEnv = Effect.fn("Test.makeCliTestEnv")(function* (options: {
   readonly responder: FakeHttpResponder;
-  readonly configOverrides?: Readonly<Record<string, string>> | undefined;
+  readonly policy?: WikiPolicyData | undefined;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "outwit-scraper-test-" });
   const http = yield* makeFakeHttpClient(options.responder);
 
-  const configProvider = ConfigProvider.fromUnknown({
-    OUTWIT_REPO_ROOT: tempDir,
-    ...options.configOverrides,
-  });
+  const configProvider = ConfigProvider.fromUnknown({ OUTWIT_REPO_ROOT: tempDir });
 
-  const scraperLayer = ScraperLive.pipe(
+  const scraperLayer = ScraperServicesLive.pipe(
+    Layer.provide(ScraperConfigLive),
+    Layer.provide(Layer.succeed(WikiPolicy, options.policy ?? WIKI_POLICY)),
     Layer.provide(http.layer),
     Layer.provide(NodeServices.layer),
     Layer.provide(ConfigProvider.layer(configProvider)),
