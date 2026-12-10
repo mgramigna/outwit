@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.shared.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "include": ["src/**/*.ts", "src/**/*.json", "test/**/*.ts", "test/**/*.json", "*.config.ts"],
+  "references": [{ "path": "../domain" }]
+}

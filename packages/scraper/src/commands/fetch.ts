@@ -1,0 +1,153 @@
+import { Console, Effect } from "effect";
+import { Command } from "effect/cli";
+import { RevisionCache } from "../cache.ts";
+import {
+  type CacheError,
+  type ManifestError,
+  Sha1MismatchError,
+  type WikiClientError,
+} from "../errors.ts";
+import { Manifests } from "../manifest.ts";
+import { WIKI_BATCH_LIMIT, WikiClient } from "../wiki/client.ts";
+
+interface PinnedRevisionTarget {
+  readonly revId: number;
+  readonly sha1: string;
+  readonly needsProperties: boolean;
+}
+
+export interface FetchSummary {
+  readonly totalRevisions: number;
+  readonly wikitextsFetched: number;
+  readonly parsesFetched: number;
+  readonly alreadyCached: number;
+}
+
+const chunkArray = <A>(items: ReadonlyArray<A>, size: number): ReadonlyArray<ReadonlyArray<A>> => {
+  const chunks: Array<ReadonlyArray<A>> = [];
+
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+
+  return chunks;
+};
+
+export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (): Effect.fn.Return<
+  FetchSummary,
+  ManifestError | CacheError | Sha1MismatchError | WikiClientError,
+  Manifests | RevisionCache | WikiClient
+> {
+  const manifests = yield* Manifests;
+  const cache = yield* RevisionCache;
+  const wikiClient = yield* WikiClient;
+
+  const seasons = yield* manifests.listSeasons();
+
+  const targetsByRevId = new Map<number, PinnedRevisionTarget>();
+
+  for (const manifest of seasons) {
+    for (const page of manifest.pages) {
+      const needsProperties = page.role === "season";
+      const existing = targetsByRevId.get(page.revId);
+
+      if (existing !== undefined) {
+        if (existing.sha1 !== page.sha1) {
+          return yield* new Sha1MismatchError({
+            revId: page.revId,
+            expectedSha1: existing.sha1,
+            actualSha1: page.sha1,
+            source: "manifest",
+          });
+        }
+
+        if (needsProperties && !existing.needsProperties) {
+          targetsByRevId.set(page.revId, {
+            revId: existing.revId,
+            sha1: existing.sha1,
+            needsProperties: true,
+          });
+        }
+      } else {
+        targetsByRevId.set(page.revId, {
+          revId: page.revId,
+          sha1: page.sha1,
+          needsProperties,
+        });
+      }
+    }
+  }
+
+  const targets = Array.from(targetsByRevId.values());
+  const missingWikitext: Array<PinnedRevisionTarget> = [];
+  const missingParse: Array<PinnedRevisionTarget> = [];
+  let alreadyCached = 0;
+
+  for (const target of targets) {
+    const status = yield* cache.status(target.revId);
+
+    if (status.hasWikitext) {
+      yield* cache.verifyCachedWikitext(target.revId, target.sha1);
+    } else {
+      missingWikitext.push(target);
+    }
+
+    const needsParse = !status.hasParsoidHtml || (target.needsProperties && !status.hasProperties);
+
+    if (needsParse) {
+      missingParse.push(target);
+    }
+
+    if (status.hasWikitext && !needsParse) {
+      alreadyCached += 1;
+    }
+  }
+
+  // Fetch wikitext in batches of up to 50 and cache each batch atomically once verified.
+  for (const batch of chunkArray(missingWikitext, WIKI_BATCH_LIMIT)) {
+    const fetched = yield* wikiClient.fetchWikitexts(batch.map((target) => target.revId));
+
+    for (const target of batch) {
+      const revision = fetched.get(target.revId);
+
+      if (revision === undefined) {
+        return yield* Effect.die(`WikiClient omitted revision ${target.revId}`);
+      }
+
+      yield* cache.writeWikitext(target.revId, revision.wikitext, target.sha1);
+    }
+  }
+
+  for (const target of missingParse) {
+    const parsed = yield* wikiClient.fetchParsoidHtml(target.revId, {
+      includeProperties: target.needsProperties,
+    });
+
+    yield* cache.writeParsoidHtml(target.revId, parsed.parsoidHtml);
+
+    if (target.needsProperties && parsed.properties !== undefined) {
+      yield* cache.writeProperties(target.revId, parsed.properties);
+    }
+  }
+
+  const summary: FetchSummary = {
+    totalRevisions: targets.length,
+    wikitextsFetched: missingWikitext.length,
+    parsesFetched: missingParse.length,
+    alreadyCached,
+  };
+
+  yield* Console.log(
+    `Fetched ${summary.wikitextsFetched} wikitext(s) and ${summary.parsesFetched} Parsoid parse(s) across ${summary.totalRevisions} pinned revision(s) (${summary.alreadyCached} already cached).`,
+  );
+
+  return summary;
+});
+
+export const fetchCommand = Command.make("fetch", {}, () =>
+  fetchRevisions().pipe(Effect.asVoid),
+).pipe(
+  Command.withDescription(
+    "Fill the local revision cache for every revision pinned in data/sources/seasons/",
+  ),
+);

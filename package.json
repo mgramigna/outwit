@@ -34,6 +34,7 @@
     "generate": "bun packages/api/scripts/generate.ts",
     "generate:check": "bun packages/api/scripts/generate.ts --check",
     "mint-id": "bun packages/domain/scripts/mint-id.ts",
+    "scraper": "bun packages/scraper/src/bin.ts",
     "dev": "bun alchemy dev",
     "plan": "bun alchemy plan --stage prod",
     "deploy": "bun alchemy deploy --stage prod",

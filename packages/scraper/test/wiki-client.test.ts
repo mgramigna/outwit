@@ -1,0 +1,476 @@
+import { NodeServices } from "@effect/platform-node";
+import { describe, expect, it } from "@effect/vitest";
+import { Effect, Exit, Fiber, FileSystem } from "effect";
+import { TestClock } from "effect/testing";
+import {
+  DEFAULT_USER_AGENT,
+  runScraperCli,
+  WikiChallengeError,
+  WikiClient,
+  WikiTransientError,
+} from "../src/index.ts";
+import {
+  handleMediaWikiApi,
+  jsonWebResponse,
+  makeCliTestEnv,
+  makeFakeWikiState,
+  makeSeasonPages,
+  runWithTestClock,
+  textWebResponse,
+  transportError,
+} from "./support/fake-wiki.ts";
+
+describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
+  it.effect("sends requests serially at most once per second under TestClock", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages });
+
+        const env = yield* makeCliTestEnv({
+          responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+        });
+
+        // Fire three concurrent resolvePages calls; WikiClient must serialize and space them by >= 1s.
+        const fiber = yield* Effect.forkChild(
+          Effect.gen(function* () {
+            const client = yield* WikiClient;
+
+            return yield* Effect.all(
+              [
+                client.resolvePages([pages[0]!.title]),
+                client.resolvePages([pages[1]!.title]),
+                client.resolvePages([pages[2]!.title]),
+              ],
+              { concurrency: "unbounded" },
+            );
+          }).pipe(Effect.provide(env.layer)),
+        );
+
+        // Request 1 fires immediately at t = 0; request 2 must not fire before t = 1000ms.
+        yield* TestClock.adjust("999 millis");
+        expect(yield* env.http.requests).toHaveLength(1);
+
+        yield* TestClock.adjust("1 millis");
+        expect(yield* env.http.requests).toHaveLength(2);
+
+        yield* TestClock.adjust("999 millis");
+        expect(yield* env.http.requests).toHaveLength(2);
+
+        yield* TestClock.adjust("1 millis");
+
+        const result = yield* Fiber.join(fiber);
+
+        expect(result).toHaveLength(3);
+        expect(yield* env.http.maxConcurrent).toBe(1);
+
+        const requests = yield* env.http.requests;
+
+        expect(requests.map((req) => req.timestampMs)).toEqual([0, 1000, 2000]);
+
+        for (const req of requests) {
+          expect(req.url.pathname).toBe("/api.php");
+          expect(req.url.searchParams.get("maxlag")).toBe("5");
+          expect(req.userAgent).toBe(DEFAULT_USER_AGENT);
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+
+  it.effect("batches revision metadata queries up to 50 titles per request", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const pages = Array.from({ length: 105 }, (_, i) => ({
+          title: `Page ${i + 1}`,
+          pageId: i + 1,
+          revId: 1000 + i + 1,
+          revTimestamp: "2026-11-15T12:00:00Z",
+          wikitext: `Content ${i + 1}`,
+          parsoidHtml: `<p>${i + 1}</p>`,
+        }));
+
+        const state = makeFakeWikiState({ pages });
+
+        const env = yield* makeCliTestEnv({
+          responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+        });
+
+        const exit = yield* runWithTestClock(
+          Effect.gen(function* () {
+            const client = yield* WikiClient;
+
+            return yield* client.resolvePages(pages.map((page) => page.title));
+          }).pipe(Effect.provide(env.layer)),
+        );
+
+        expect(Exit.isSuccess(exit)).toBe(true);
+
+        if (Exit.isSuccess(exit)) {
+          expect(exit.value).toHaveLength(105);
+        }
+
+        const requests = yield* env.http.requests;
+
+        const batchSizes = requests.map(
+          (req) => (req.url.searchParams.get("titles") ?? "").split("|").length,
+        );
+
+        expect(batchSizes).toEqual([50, 50, 5]);
+        expect(requests.map((req) => req.timestampMs)).toEqual([0, 1000, 2000]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+
+  for (const scenario of [
+    {
+      name: "HTTP 403",
+      kind: "status_403",
+      respond: (req: Parameters<typeof textWebResponse>[0]) =>
+        textWebResponse(req, "Forbidden", { status: 403 }),
+    },
+    {
+      name: "HTTP 429",
+      kind: "status_429",
+      respond: (req: Parameters<typeof textWebResponse>[0]) =>
+        textWebResponse(req, "Too Many Requests", {
+          status: 429,
+          headers: { "retry-after": "5" },
+        }),
+    },
+    {
+      name: "cf-mitigated header on 200",
+      kind: "cf_mitigated",
+      respond: (req: Parameters<typeof textWebResponse>[0]) =>
+        textWebResponse(req, "<html>Challenge</html>", {
+          status: 200,
+          headers: { "cf-mitigated": "challenge" },
+        }),
+    },
+    {
+      name: "cf-mitigated header on 503",
+      kind: "cf_mitigated",
+      respond: (req: Parameters<typeof textWebResponse>[0]) =>
+        textWebResponse(req, "<html>Challenge</html>", {
+          status: 503,
+          headers: { "cf-mitigated": "challenge" },
+        }),
+    },
+    {
+      name: "non-JSON body where JSON was expected",
+      kind: "non_json",
+      respond: (req: Parameters<typeof textWebResponse>[0]) =>
+        textWebResponse(req, "<!DOCTYPE html><html><body>Just a moment...</body></html>", {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        }),
+    },
+  ] as const) {
+    it.effect(`aborts with zero retries and caches nothing on ${scenario.name}`, () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
+          const state = makeFakeWikiState({ pages });
+          let injectChallenge = false;
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) =>
+              Effect.succeed(
+                injectChallenge ? scenario.respond(req) : handleMediaWikiApi(state, req, url),
+              ),
+          });
+
+          const addExit = yield* runWithTestClock(
+            runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(addExit)).toBe(true);
+
+          const requestsBeforeFetch = (yield* env.http.requests).length;
+
+          injectChallenge = true;
+
+          const fetchExit = yield* runWithTestClock(
+            runScraperCli(["fetch"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isFailure(fetchExit)).toBe(true);
+
+          if (Exit.isFailure(fetchExit)) {
+            const error = fetchExit.cause.reasons[0];
+
+            expect(error?._tag).toBe("Fail");
+
+            if (error?._tag === "Fail") {
+              expect(error.error).toBeInstanceOf(WikiChallengeError);
+
+              if (error.error instanceof WikiChallengeError) {
+                expect(error.error.kind).toBe(scenario.kind);
+              }
+            }
+          }
+
+          // Exactly one attempt was made during fetch — zero retries.
+          expect((yield* env.http.requests).length - requestsBeforeFetch).toBe(1);
+
+          const fs = yield* FileSystem.FileSystem;
+
+          expect(yield* fs.exists(env.cacheDir)).toBe(false);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+    );
+  }
+
+  it.effect("retries 5xx up to 3 attempts with exponential backoff and succeeds on the 3rd", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages });
+        let attempts = 0;
+
+        const env = yield* makeCliTestEnv({
+          responder: (req, url) => {
+            attempts += 1;
+
+            if (attempts <= 2) {
+              return Effect.succeed(textWebResponse(req, "Service Unavailable", { status: 503 }));
+            }
+
+            return Effect.succeed(handleMediaWikiApi(state, req, url));
+          },
+        });
+
+        const exit = yield* runWithTestClock(
+          runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+        );
+
+        expect(Exit.isSuccess(exit)).toBe(true);
+
+        const requests = yield* env.http.requests;
+
+        // Attempt 1 at t=0, backoff 1s -> attempt 2 at t=1000, backoff 2s -> attempt 3 at t=3000.
+        expect(requests.map((req) => req.timestampMs)).toEqual([0, 1000, 3000]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+
+  it.effect("aborts after 3 failed 5xx attempts without writing anything", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const env = yield* makeCliTestEnv({
+          responder: (req) =>
+            Effect.succeed(textWebResponse(req, "Internal Server Error", { status: 500 })),
+        });
+
+        const exit = yield* runWithTestClock(
+          runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+        );
+
+        expect(Exit.isFailure(exit)).toBe(true);
+
+        if (Exit.isFailure(exit)) {
+          const reason = exit.cause.reasons[0];
+
+          if (reason?._tag === "Fail") {
+            expect(reason.error).toBeInstanceOf(WikiTransientError);
+
+            if (reason.error instanceof WikiTransientError) {
+              expect(reason.error.kind).toBe("http_5xx");
+              expect(reason.error.status).toBe(500);
+            }
+          }
+        }
+
+        const requests = yield* env.http.requests;
+
+        expect(requests).toHaveLength(3);
+        expect(requests.map((req) => req.timestampMs)).toEqual([0, 1000, 3000]);
+
+        const fs = yield* FileSystem.FileSystem;
+
+        expect(yield* fs.exists(env.sourcesDir)).toBe(false);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+
+  it.effect("retries network transport errors up to 3 attempts then aborts", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const env = yield* makeCliTestEnv({
+          responder: (req) => Effect.fail(transportError(req, "ECONNRESET")),
+        });
+
+        const exit = yield* runWithTestClock(
+          runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+        );
+
+        expect(Exit.isFailure(exit)).toBe(true);
+
+        if (Exit.isFailure(exit)) {
+          const reason = exit.cause.reasons[0];
+
+          if (reason?._tag === "Fail") {
+            expect(reason.error).toBeInstanceOf(WikiTransientError);
+
+            if (reason.error instanceof WikiTransientError) {
+              expect(reason.error.kind).toBe("network");
+            }
+          }
+        }
+
+        const requests = yield* env.http.requests;
+
+        expect(requests).toHaveLength(3);
+        expect(requests.map((req) => req.timestampMs)).toEqual([0, 1000, 3000]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+
+  it.effect("retries MediaWiki maxlag errors and honours Retry-After header", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages });
+        let attempts = 0;
+
+        const env = yield* makeCliTestEnv({
+          responder: (req, url) => {
+            attempts += 1;
+
+            if (attempts === 1) {
+              return Effect.succeed(
+                jsonWebResponse(
+                  req,
+                  {
+                    error: {
+                      code: "maxlag",
+                      info: "Waiting for db: 7 seconds lagged.",
+                    },
+                  },
+                  { status: 200, headers: { "retry-after": "5" } },
+                ),
+              );
+            }
+
+            return Effect.succeed(handleMediaWikiApi(state, req, url));
+          },
+        });
+
+        const exit = yield* runWithTestClock(
+          runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+        );
+
+        expect(Exit.isSuccess(exit)).toBe(true);
+
+        const requests = yield* env.http.requests;
+
+        // Backoff would be 1s, but Retry-After: 5 takes precedence -> 2nd attempt at t = 5000ms.
+        expect(requests.map((req) => req.timestampMs)).toEqual([0, 5000]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+
+  it.effect("caps exponential backoff at 30 seconds", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const env = yield* makeCliTestEnv({
+          responder: (req) => Effect.succeed(textWebResponse(req, "Bad Gateway", { status: 502 })),
+          configOverrides: {
+            OUTWIT_WIKI_RETRY_BASE_DELAY: "20 seconds",
+            OUTWIT_WIKI_RETRY_MAX_DELAY: "30 seconds",
+            OUTWIT_WIKI_MAX_ATTEMPTS: "3",
+          },
+        });
+
+        const exit = yield* runWithTestClock(
+          runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+        );
+
+        expect(Exit.isFailure(exit)).toBe(true);
+
+        const requests = yield* env.http.requests;
+
+        // Attempt 1 at t=0, delay 20s -> attempt 2 at t=20000, raw 40s capped at 30s -> attempt 3 at t=50000.
+        expect(requests.map((req) => req.timestampMs)).toEqual([0, 20000, 50000]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+
+  it.effect("honours Retry-After HTTP-date header on 503 responses", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages });
+        let attempts = 0;
+
+        // Start TestClock at 2026-12-10T00:00:00Z and send Retry-After 12 seconds later.
+        const startMs = Date.UTC(2026, 11, 10, 0, 0, 0);
+
+        yield* TestClock.setTime(startMs);
+
+        const retryAtHeader = new Date(startMs + 12_000).toUTCString();
+
+        const env = yield* makeCliTestEnv({
+          responder: (req, url) => {
+            attempts += 1;
+
+            if (attempts === 1) {
+              return Effect.succeed(
+                textWebResponse(req, "Service Unavailable", {
+                  status: 503,
+                  headers: { "retry-after": retryAtHeader },
+                }),
+              );
+            }
+
+            return Effect.succeed(handleMediaWikiApi(state, req, url));
+          },
+        });
+
+        const exit = yield* runWithTestClock(
+          runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+        );
+
+        expect(Exit.isSuccess(exit)).toBe(true);
+
+        const requests = yield* env.http.requests;
+
+        expect(requests.map((req) => req.timestampMs - startMs)).toEqual([0, 12_000]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+
+  it.effect("does not retry non-5xx 4xx errors or non-maxlag MediaWiki API errors", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const env404 = yield* makeCliTestEnv({
+          responder: (req) => Effect.succeed(textWebResponse(req, "Not Found", { status: 404 })),
+        });
+
+        const exit404 = yield* runWithTestClock(
+          runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env404.layer)),
+        );
+
+        expect(Exit.isFailure(exit404)).toBe(true);
+        expect(yield* env404.http.requests).toHaveLength(1);
+
+        const envApiError = yield* makeCliTestEnv({
+          responder: (req) =>
+            Effect.succeed(
+              jsonWebResponse(req, {
+                error: { code: "badtitle", info: "Bad title" },
+              }),
+            ),
+        });
+
+        const exitApiError = yield* runWithTestClock(
+          runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(
+            Effect.provide(envApiError.layer),
+          ),
+        );
+
+        expect(Exit.isFailure(exitApiError)).toBe(true);
+        expect(yield* envApiError.http.requests).toHaveLength(1);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+});
