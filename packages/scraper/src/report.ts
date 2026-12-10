@@ -21,6 +21,15 @@ export const PublishedSeasonSummary = Schema.Struct({
 
 export interface PublishedSeasonSummary extends Schema.Schema.Type<typeof PublishedSeasonSummary> {}
 
+export const KeptSeasonSummary = Schema.Struct({
+  status: Schema.tag("kept"),
+  season: PositiveInt,
+  title: Schema.NullOr(Schema.NonEmptyString),
+  issues: Schema.NonEmptyArray(SeasonIssue),
+});
+
+export interface KeptSeasonSummary extends Schema.Schema.Type<typeof KeptSeasonSummary> {}
+
 export const BlockedSeasonSummary = Schema.Struct({
   status: Schema.tag("blocked"),
   season: PositiveInt,
@@ -40,6 +49,7 @@ export interface LeftOutSeasonSummary extends Schema.Schema.Type<typeof LeftOutS
 
 export const BuildSeasonSummary = Schema.Union([
   PublishedSeasonSummary,
+  KeptSeasonSummary,
   BlockedSeasonSummary,
   LeftOutSeasonSummary,
 ]).pipe(Schema.toTaggedUnion("status"));
@@ -49,6 +59,7 @@ export type BuildSeasonSummary = typeof BuildSeasonSummary.Type;
 export const BuildReport = Schema.Struct({
   seasons: Schema.Array(BuildSeasonSummary),
   publishedCount: NonNegativeInt,
+  keptCount: NonNegativeInt,
   blockedCount: NonNegativeInt,
   leftOutCount: NonNegativeInt,
   castawayCount: NonNegativeInt,
@@ -83,6 +94,7 @@ const summaryDetails = (entry: BuildSeasonSummary): string => {
       return `${namePrefix}${entry.appearances} appearances, ${entry.episodes} episodes, ${entry.tribalCouncils} councils, ${entry.exits} exits, ${entry.juryVotes} jury votes${noticeSuffix}`;
     }
 
+    case "kept":
     case "blocked": {
       const first = formatSeasonIssue(entry.issues[0]);
 
@@ -123,7 +135,7 @@ export const formatSummaryTable = (report: BuildReport): string => {
 
   lines.push("");
   lines.push(
-    `Summary: ${report.publishedCount} published, ${report.blockedCount} blocked, ${report.leftOutCount} left out (${report.castawayCount} castaway(s) written).`,
+    `Summary: ${report.publishedCount} published, ${report.keptCount} kept, ${report.blockedCount} blocked, ${report.leftOutCount} left out (${report.castawayCount} castaway(s) written).`,
   );
   lines.push(`Report written to ${report.reportPath}`);
 
@@ -133,11 +145,51 @@ export const formatSummaryTable = (report: BuildReport): string => {
 const escapeMarkdownCell = (value: string): string =>
   value.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
+const appendIssueSeasonsSection = (
+  lines: Array<string>,
+  heading: string,
+  entries: ReadonlyArray<KeptSeasonSummary | BlockedSeasonSummary>,
+): void => {
+  if (entries.length === 0) {
+    return;
+  }
+
+  lines.push(heading, "");
+
+  for (const entry of entries) {
+    const subheading =
+      entry.title === null
+        ? `### Season ${entry.season}`
+        : `### Season ${entry.season}: ${entry.title}`;
+
+    lines.push(subheading, "");
+
+    for (const issue of entry.issues) {
+      if (issue.kind === "finding") {
+        lines.push(
+          `- **[check:${issue.check}]** (\`${formatAcknowledgementSubject(issue.subject)}\`) ${issue.fact}`,
+        );
+        lines.push(
+          `  - **Ours:** \`${JSON.stringify(issue.ours)}\` (${formatFindingSource(issue.oursSource)})`,
+        );
+        lines.push(
+          `  - **Other:** \`${JSON.stringify(issue.other)}\` (${formatFindingSource(issue.otherSource)})`,
+        );
+      } else {
+        lines.push(`- ${formatSeasonIssue(issue)}`);
+      }
+    }
+
+    lines.push("");
+  }
+};
+
 export const formatMarkdownReport = (report: BuildReport): string => {
   const lines: Array<string> = [
     "# Scraper Build Report",
     "",
     `- **Published:** ${report.publishedCount}`,
+    `- **Kept:** ${report.keptCount}`,
     `- **Blocked:** ${report.blockedCount}`,
     `- **Left out:** ${report.leftOutCount}`,
     `- **Castaways written:** ${report.castawayCount}`,
@@ -188,38 +240,13 @@ export const formatMarkdownReport = (report: BuildReport): string => {
     }
   }
 
+  const kept = report.seasons.filter((entry) => entry.status === "kept");
+
+  appendIssueSeasonsSection(lines, "## Kept Seasons", kept);
+
   const blocked = report.seasons.filter((entry) => entry.status === "blocked");
 
-  if (blocked.length > 0) {
-    lines.push("## Blocked Seasons", "");
-
-    for (const entry of blocked) {
-      const heading =
-        entry.title === null
-          ? `### Season ${entry.season}`
-          : `### Season ${entry.season}: ${entry.title}`;
-
-      lines.push(heading, "");
-
-      for (const issue of entry.issues) {
-        if (issue.kind === "finding") {
-          lines.push(
-            `- **[check:${issue.check}]** (\`${formatAcknowledgementSubject(issue.subject)}\`) ${issue.fact}`,
-          );
-          lines.push(
-            `  - **Ours:** \`${JSON.stringify(issue.ours)}\` (${formatFindingSource(issue.oursSource)})`,
-          );
-          lines.push(
-            `  - **Other:** \`${JSON.stringify(issue.other)}\` (${formatFindingSource(issue.otherSource)})`,
-          );
-        } else {
-          lines.push(`- ${formatSeasonIssue(issue)}`);
-        }
-      }
-
-      lines.push("");
-    }
-  }
+  appendIssueSeasonsSection(lines, "## Blocked Seasons", blocked);
 
   const leftOut = report.seasons.filter((entry) => entry.status === "left_out");
 

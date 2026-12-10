@@ -6,6 +6,7 @@ import { addSeasonCommand } from "./commands/add-season.ts";
 import { buildCommand } from "./commands/build.ts";
 import { fetchCommand } from "./commands/fetch.ts";
 import { inspectCommand } from "./commands/inspect.ts";
+import { updateCommand } from "./commands/update.ts";
 import { SCRAPER_VERSION, ScraperConfigLive, WikiPolicyLive } from "./config.ts";
 import { HtmlParserLive } from "./html/parser.ts";
 import { LedgerLive } from "./ledger.ts";
@@ -15,7 +16,13 @@ import { WikiClientLive } from "./wiki/client.ts";
 
 export const scraperCommand = Command.make("scraper").pipe(
   Command.withDescription("Survivor wiki scraper CLI for Outwit"),
-  Command.withSubcommands([addSeasonCommand, fetchCommand, buildCommand, inspectCommand]),
+  Command.withSubcommands([
+    addSeasonCommand,
+    fetchCommand,
+    updateCommand,
+    buildCommand,
+    inspectCommand,
+  ]),
 );
 
 // Needs ScraperConfig and WikiPolicy, so tests can supply a policy whose limits (such as the 30 s

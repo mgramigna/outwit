@@ -22,6 +22,8 @@ export * from "./commands/fetch.ts";
 
 export * from "./commands/inspect.ts";
 
+export * from "./commands/update.ts";
+
 export * from "./config.ts";
 
 export * from "./errors.ts";
