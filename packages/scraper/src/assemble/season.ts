@@ -106,7 +106,8 @@ const classifyCastPhaseLabel = (label: string): PhaseColumnRole => {
     return "unsupported";
   }
 
-  if (/^original\b/i.test(trimmed)) {
+  // Pre-tribe selection (Season 10's "Tribe Selection") belongs to Phase 1, not a separate Phase (#49, #74).
+  if (/^(?:original|tribe\s+selection)\b/i.test(trimmed)) {
     return "original";
   }
 
@@ -137,7 +138,8 @@ const classifyVotePhaseLabel = (label: string, isFirstGroup: boolean): PhaseColu
     return "merged";
   }
 
-  if (/^original\b/i.test(trimmed)) {
+  // Pre-tribe selection (Season 10's "Tribe Selection") belongs to Phase 1, not a separate Phase (#49, #74).
+  if (/^(?:original|tribe\s+selection)\b/i.test(trimmed)) {
     return "original";
   }
 
@@ -1050,7 +1052,10 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     let role: "original" | "swap" | "merged" | "mutiny";
 
     if (rawLabel !== "") {
-      const classified = classifyVotePhaseLabel(rawLabel, phaseGroups.length === 0);
+      const isFirstPhaseGroup =
+        phaseGroups.length === 0 || (phaseGroups.length === 1 && lastGroup?.label === rawLabel);
+
+      const classified = classifyVotePhaseLabel(rawLabel, isFirstPhaseGroup);
 
       if (classified === "unsupported") {
         issues.push(
@@ -1083,7 +1088,8 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
     if (
       lastGroup !== undefined &&
-      ((role === "merged" && lastGroup.role === "merged") ||
+      ((role === "original" && lastGroup.role === "original") ||
+        (role === "merged" && lastGroup.role === "merged") ||
         (lastGroup.role === role && lastGroup.label === effectiveLabel))
     ) {
       phaseGroups[phaseGroups.length - 1] = {
@@ -2223,12 +2229,14 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
     const isDeadlockResolutionTally = DEADLOCK_RESOLUTION_TALLY_RE.test(terminalTally);
 
-    // Structural Exit-kind rules (#51, #71), used only when Cast Finish is ambiguous "Eliminated":
-    // 1. Deadlocked Revote followed by Eliminated/Tiebreaker -> rock_draw, or fire_making at F4.
+    // Structural Exit-kind rules (#51, #71, #74), used only when Cast Finish is ambiguous "Eliminated":
+    // 1. Deadlocked Revote in Seasons 4+ followed by Eliminated/Tiebreaker -> rock_draw, or
+    //    fire_making at F4 (Rock Draw did not exist in Seasons 1-3, e.g. S3 Carl's trivia tiebreaker).
     // 2. Zero-ballot final-four council in Seasons 35-50 -> fire_making.
     let structuralExitKind: ExitKind | null = null;
 
     if (
+      tables.season >= 4 &&
       markerRounds.length > 0 &&
       terminalBallots === 0 &&
       isDeadlockResolutionTally &&
@@ -2291,9 +2299,12 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       }
 
       const exitedVoter = resolvedVoterByAppearanceId.get(exitedAppearanceId);
-      let voteTableExitKind: ExitKind | null = null;
+      // Explicit vote-table tallies (e.g. "Past votes", "Default") are more specific than generic
+      // voter-cell statuses like "Voted Out" (S2 Mitchell/Jeff, S3 Lindsey print status "Voted Out"
+      // alongside tally "Past votes").
+      let voteTableExitKind: ExitKind | null = mapVoteTableTallyToExitKind(column.tally);
 
-      if (exitedVoter !== undefined) {
+      if (voteTableExitKind === null && exitedVoter !== undefined) {
         for (const terminalCol of terminalRound.columns) {
           const slot = exitedVoter.cells[terminalCol.colIndex] ?? [];
 
@@ -2312,10 +2323,6 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
             break;
           }
         }
-      }
-
-      if (voteTableExitKind === null) {
-        voteTableExitKind = mapVoteTableTallyToExitKind(column.tally);
       }
 
       // A ballot-backed Voted Out column is vote-table evidence of a voted_out Exit (unless an
@@ -2357,6 +2364,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
           exit.kind === "fire_making" ||
           exit.kind === "rock_draw" ||
           exit.kind === "past_votes" ||
+          exit.kind === "tiebreaker_challenge" ||
           exit.kind === "default",
       );
 

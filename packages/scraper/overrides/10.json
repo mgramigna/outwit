@@ -1,0 +1,28 @@
+{
+  "overrides": [
+    {
+      "kind": "exitKind",
+      "wikiPageId": 2004,
+      "episode": 1,
+      "exitKind": "unpicked",
+      "revision": 863217,
+      "reason": "Jonathan Libby's Finish is a bare \"Eliminated / Day 2\" (Survivor: Palau @ rev 863217, cast row 2) with no Original Tribe (cast cell \"out\"). Template:S10votetable @ rev 863215 col 2 (ep 1) sits under the \"Tribe Selection\" header with tally \"No vote\" and no ballots: he was left unpicked when the tribes were chosen on Day 2."
+    },
+    {
+      "kind": "exitKind",
+      "wikiPageId": 2005,
+      "episode": 1,
+      "exitKind": "unpicked",
+      "revision": 863217,
+      "reason": "Wanda Shirk's Finish is a bare \"Eliminated / Day 2\" (Survivor: Palau @ rev 863217, cast row 3) with no Original Tribe (cast cell \"out\"). Template:S10votetable @ rev 863215 col 3 (ep 1) sits under the \"Tribe Selection\" header with tally \"No vote\" and no ballots: she was left unpicked when the tribes were chosen on Day 2."
+    },
+    {
+      "kind": "exitKind",
+      "wikiPageId": 1311,
+      "episode": 8,
+      "exitKind": "fire_making",
+      "revision": 863217,
+      "reason": "Bobby Jon Drinkard's Finish is a bare \"Eliminated / Day 21\" (Survivor: Palau @ rev 863217, cast row 12). Template:S10votetable @ rev 863215 col 14 (ep 8) shows Ulong's council with tally \"No vote\" and no ballots: with only two members left, Ulong settled the council with a fire-making challenge that Bobby Jon lost. This is not a final-four council, so no structural rule names the kind."
+    }
+  ]
+}
