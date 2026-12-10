@@ -68,6 +68,16 @@ function compareTimelineEvents(a: TimelineEvent, b: TimelineEvent): number {
   return a.index - b.index;
 }
 
+// An Exit at a Tribal Council happens on that council's Day, so a council-linked Exit with no Day of
+// its own still has a known Day for chronology.
+function knownExitDay(exit: Exit, index: SeasonIndex): number | null {
+  if (exit.day !== null || exit.tribalCouncilId === null) {
+    return exit.day;
+  }
+
+  return index.councilById.get(exit.tribalCouncilId)?.day ?? null;
+}
+
 function nextGameState(state: GameState, event: TimelineEvent): GameState {
   if (event.type === "exit") {
     return state === "in_game" ? "after_game_exit" : "out";
@@ -1471,6 +1481,7 @@ function validateExitsAndReturns(
 ): void {
   const { path, season } = entry;
   const timeline: Array<TimelineEvent> = [];
+  const councilAppearanceKeys = new Set<string>();
 
   for (let i = 0; i < season.exits.length; i++) {
     const exit = season.exits[i];
@@ -1490,6 +1501,29 @@ function validateExitsAndReturns(
           message: `Exit "${exit.id}" is in Episode "${exit.episodeId}" but linked Tribal Council ${council.number} ("${council.id}") is in Episode "${council.episodeId}"`,
         });
       }
+
+      if (
+        council !== undefined &&
+        council.day !== null &&
+        exit.day !== null &&
+        council.day !== exit.day
+      ) {
+        violations.push({
+          path: formatViolationPath(path, `exits[${i}].day`),
+          message: `Exit "${exit.id}" is on Day ${exit.day} but linked Tribal Council ${council.number} ("${council.id}") is on Day ${council.day}`,
+        });
+      }
+
+      const councilAppearanceKey = `${exit.tribalCouncilId}/${exit.appearanceId}`;
+
+      if (councilAppearanceKeys.has(councilAppearanceKey)) {
+        violations.push({
+          path: formatViolationPath(path, `exits[${i}].tribalCouncilId`),
+          message: `Appearance "${exit.appearanceId}" already has an Exit at Tribal Council "${exit.tribalCouncilId}"; one council can't send the same Appearance out twice`,
+        });
+      }
+
+      councilAppearanceKeys.add(councilAppearanceKey);
     }
   }
 
@@ -1532,7 +1566,7 @@ function validateExitsAndReturns(
   let latestKnownDay: { readonly day: number; readonly order: number } | undefined;
 
   for (const item of timelineByOrder) {
-    const itemDay = item.type === "exit" ? item.exit.day : item.entry.day;
+    const itemDay = item.type === "exit" ? knownExitDay(item.exit, index) : item.entry.day;
     const itemOrder = timelineEventOrder(item);
 
     if (itemDay === null) {
@@ -1701,6 +1735,7 @@ function validateFinalTribalCouncil(
         field: `exits[${i}]`,
         label: `Exit "${exit.id}"`,
         ...exit,
+        day: knownExitDay(exit, index),
       })),
       ...season.returns.map((entry, i) => ({
         field: `returns[${i}]`,

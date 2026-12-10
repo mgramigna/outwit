@@ -1788,6 +1788,88 @@ describe("validateDataset", () => {
       );
     });
 
+    it("takes a council-linked Exit's Day from its Tribal Council when the Exit has none", () => {
+      // Owen returns on Day 6 (order 2) and votes at Priya's Day 5 council (order 3); the Exit has no Day.
+      const voteBeforeReturn = createBaseDatasetFixture();
+      const season = voteBeforeReturn.season2;
+
+      at(season.exits, 1).order = 3;
+      at(season.exits, 1).day = null;
+      season.returns.push({
+        id: makeId("ret", 216),
+        appearanceId: at(season.appearances, 2).id,
+        order: 2,
+        kind: "duel",
+        episodeId: at(season.episodes, 1).id,
+        day: 6,
+      });
+
+      expect(expectViolations(voteBeforeReturn.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › exits[1].day",
+          message: expect.stringContaining("Day 5, before Day 6"),
+        }),
+      );
+
+      const afterFtc = createBaseDatasetFixture();
+      const devonExit = at(afterFtc.season1.exits, 2);
+      const devonCouncil = at(afterFtc.season1.tribalCouncils, 1);
+
+      devonExit.day = null;
+      devonCouncil.day = 13;
+
+      expect(expectViolations(afterFtc.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › exits[2].day",
+          message: expect.stringContaining("after the Final Tribal Council on Day 12"),
+        }),
+      );
+
+      const conflicting = createBaseDatasetFixture();
+
+      at(conflicting.season1.exits, 2).day = 11;
+
+      expect(expectViolations(conflicting.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › exits[2].day",
+          message: expect.stringContaining("linked Tribal Council 2"),
+        }),
+      );
+    });
+
+    it("rejects one Tribal Council sending the same Appearance out twice", () => {
+      const fixture = createBaseDatasetFixture();
+      const season = fixture.season2;
+      const owenId = at(season.appearances, 2).id;
+      const ep2Id = at(season.episodes, 1).id;
+
+      at(season.exits, 1).order = 4;
+      season.returns.push({
+        id: makeId("ret", 217),
+        appearanceId: owenId,
+        order: 2,
+        kind: "duel",
+        episodeId: ep2Id,
+        day: 4,
+      });
+      season.exits.push({
+        id: makeId("ext", 217),
+        appearanceId: owenId,
+        order: 3,
+        kind: "voted_out",
+        episodeId: ep2Id,
+        day: 4,
+        tribalCouncilId: at(season.tribalCouncils, 0).id,
+      });
+
+      expect(expectViolations(fixture.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › exits[2].tribalCouncilId",
+          message: expect.stringContaining("can't send the same Appearance out twice"),
+        }),
+      );
+    });
+
     it("rejects linked Exit orders that contradict Tribal Council numbering, even with unknown Days", () => {
       const fixture = createBaseDatasetFixture();
 
