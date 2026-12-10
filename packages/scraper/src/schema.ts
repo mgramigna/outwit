@@ -1,6 +1,10 @@
 import { PositiveInt } from "@outwit/domain";
 import { Schema } from "effect";
 
+export const TRIBECOLOR_TITLE = "Template:Tribecolor";
+
+export const CASTAWAY_INFOBOX_TEMPLATE = "Template:Contestant";
+
 export const Sha1Hex = Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/));
 
 export type Sha1Hex = typeof Sha1Hex.Type;
@@ -26,6 +30,23 @@ export const SeasonManifest = Schema.Struct({
 });
 
 export interface SeasonManifest extends Schema.Schema.Type<typeof SeasonManifest> {}
+
+export const SharedManifestPage = Schema.Struct({
+  pageId: PositiveInt,
+  title: Schema.NonEmptyString,
+  revId: PositiveInt,
+  sha1: Sha1Hex,
+  revTimestamp: Schema.NonEmptyString,
+});
+
+export interface SharedManifestPage extends Schema.Schema.Type<typeof SharedManifestPage> {}
+
+export const SharedManifest = Schema.Struct({
+  castaways: Schema.Array(SharedManifestPage),
+  templates: Schema.Array(SharedManifestPage),
+});
+
+export interface SharedManifest extends Schema.Schema.Type<typeof SharedManifest> {}
 
 export const PageProperties = Schema.JsonObject;
 

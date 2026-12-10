@@ -20,6 +20,8 @@ export * from "./extract/finish.ts";
 
 export * from "./extract/grid.ts";
 
+export * from "./extract/infobox.ts";
+
 export * from "./extract/schema.ts";
 
 export * from "./extract/season.ts";

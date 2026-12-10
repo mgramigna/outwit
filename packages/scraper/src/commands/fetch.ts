@@ -1,4 +1,4 @@
-import { Console, Effect } from "effect";
+import { Console, Effect, Option } from "effect";
 import { Command } from "effect/cli";
 import { RevisionCache } from "../cache.ts";
 import {
@@ -33,6 +33,36 @@ const chunkArray = <A>(items: ReadonlyArray<A>, size: number): ReadonlyArray<Rea
   return chunks;
 };
 
+const registerTarget = Effect.fn("Scraper.registerFetchTarget")(function* (
+  targetsByRevId: Map<number, PinnedRevisionTarget>,
+  target: PinnedRevisionTarget,
+): Effect.fn.Return<void, Sha1MismatchError> {
+  const existing = targetsByRevId.get(target.revId);
+
+  if (existing !== undefined) {
+    if (existing.sha1 !== target.sha1) {
+      return yield* new Sha1MismatchError({
+        revId: target.revId,
+        expectedSha1: existing.sha1,
+        actualSha1: target.sha1,
+        source: "manifest",
+      });
+    }
+
+    if (target.needsProperties && !existing.needsProperties) {
+      targetsByRevId.set(target.revId, {
+        revId: existing.revId,
+        sha1: existing.sha1,
+        needsProperties: true,
+      });
+    }
+
+    return;
+  }
+
+  targetsByRevId.set(target.revId, target);
+});
+
 export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (): Effect.fn.Return<
   FetchSummary,
   ManifestError | CacheError | Sha1MismatchError | WikiClientError,
@@ -43,38 +73,35 @@ export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (): 
   const wikiClient = yield* WikiClient;
 
   const seasons = yield* manifests.listSeasons();
+  const shared = yield* manifests.readShared();
 
   const targetsByRevId = new Map<number, PinnedRevisionTarget>();
 
   for (const manifest of seasons) {
     for (const page of manifest.pages) {
-      const needsProperties = page.role === "season";
-      const existing = targetsByRevId.get(page.revId);
+      yield* registerTarget(targetsByRevId, {
+        revId: page.revId,
+        sha1: page.sha1,
+        needsProperties: page.role === "season",
+      });
+    }
+  }
 
-      if (existing !== undefined) {
-        if (existing.sha1 !== page.sha1) {
-          return yield* new Sha1MismatchError({
-            revId: page.revId,
-            expectedSha1: existing.sha1,
-            actualSha1: page.sha1,
-            source: "manifest",
-          });
-        }
+  if (Option.isSome(shared)) {
+    for (const castaway of shared.value.castaways) {
+      yield* registerTarget(targetsByRevId, {
+        revId: castaway.revId,
+        sha1: castaway.sha1,
+        needsProperties: true,
+      });
+    }
 
-        if (needsProperties && !existing.needsProperties) {
-          targetsByRevId.set(page.revId, {
-            revId: existing.revId,
-            sha1: existing.sha1,
-            needsProperties: true,
-          });
-        }
-      } else {
-        targetsByRevId.set(page.revId, {
-          revId: page.revId,
-          sha1: page.sha1,
-          needsProperties,
-        });
-      }
+    for (const template of shared.value.templates) {
+      yield* registerTarget(targetsByRevId, {
+        revId: template.revId,
+        sha1: template.sha1,
+        needsProperties: false,
+      });
     }
   }
 
@@ -148,6 +175,6 @@ export const fetchCommand = Command.make("fetch", {}, () =>
   fetchRevisions().pipe(Effect.asVoid),
 ).pipe(
   Command.withDescription(
-    "Fill the local revision cache for every revision pinned in data/sources/seasons/",
+    "Fill the local revision cache for every revision pinned in data/sources/",
   ),
 );

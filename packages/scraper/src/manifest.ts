@@ -1,8 +1,8 @@
-import { Context, Effect, FileSystem, Layer, Path, Schema } from "effect";
+import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect";
 import { ScraperConfig } from "./config.ts";
 import { ManifestError } from "./errors.ts";
 import { writeFileAtomic } from "./fs-utils.ts";
-import { SeasonManifest } from "./schema.ts";
+import { SeasonManifest, SharedManifest, type SharedManifestPage } from "./schema.ts";
 
 export interface ManifestsInterface {
   readonly seasonPath: (season: number) => string;
@@ -10,6 +10,10 @@ export interface ManifestsInterface {
   readonly readSeason: (season: number) => Effect.Effect<SeasonManifest, ManifestError>;
   readonly listSeasons: () => Effect.Effect<ReadonlyArray<SeasonManifest>, ManifestError>;
   readonly writeSeason: (manifest: SeasonManifest) => Effect.Effect<string, ManifestError>;
+  readonly sharedPath: () => string;
+  readonly sharedExists: () => Effect.Effect<boolean, ManifestError>;
+  readonly readShared: () => Effect.Effect<Option.Option<SharedManifest>, ManifestError>;
+  readonly writeShared: (manifest: SharedManifest) => Effect.Effect<string, ManifestError>;
 }
 
 export class Manifests extends Context.Service<Manifests, ManifestsInterface>()(
@@ -20,6 +24,36 @@ const SeasonManifestFromJson = Schema.fromJsonString(SeasonManifest);
 
 const SeasonManifestToPrettyJson = Schema.fromJsonString(SeasonManifest, { space: 2 });
 
+const SharedManifestFromJson = Schema.fromJsonString(SharedManifest);
+
+const SharedManifestToPrettyJson = Schema.fromJsonString(SharedManifest, { space: 2 });
+
+const validateUniquePageIds = Effect.fn("Manifests.validateUniquePageIds")(function* (
+  entries: ReadonlyArray<SharedManifestPage>,
+  section: "castaways" | "templates",
+  filePath: string,
+): Effect.fn.Return<void, ManifestError> {
+  const seen = new Set<number>();
+
+  for (const entry of entries) {
+    if (seen.has(entry.pageId)) {
+      return yield* new ManifestError({
+        path: filePath,
+        operation: "validate",
+        detail: `Duplicate pageId ${entry.pageId} in shared manifest "${section}"`,
+      });
+    }
+
+    seen.add(entry.pageId);
+  }
+});
+
+const canonicalizeSharedManifest = (manifest: SharedManifest): SharedManifest =>
+  SharedManifest.make({
+    castaways: manifest.castaways.toSorted((a, b) => a.pageId - b.pageId),
+    templates: manifest.templates.toSorted((a, b) => a.pageId - b.pageId),
+  });
+
 export const ManifestsLive = Layer.effect(
   Manifests,
   Effect.gen(function* () {
@@ -28,8 +62,11 @@ export const ManifestsLive = Layer.effect(
     const path = yield* Path.Path;
 
     const seasonsDir = path.join(config.sourcesDir, "seasons");
+    const sharedFilePath = path.join(config.sourcesDir, "shared.json");
 
     const seasonPath = (season: number): string => path.join(seasonsDir, `${season}.json`);
+
+    const sharedPath = (): string => sharedFilePath;
 
     const seasonExists = Effect.fn("Manifests.seasonExists")(function* (
       season: number,
@@ -41,6 +78,23 @@ export const ManifestsLive = Layer.effect(
           (cause) =>
             new ManifestError({
               path: target,
+              operation: "exists",
+              detail: cause.message,
+              cause,
+            }),
+        ),
+      );
+    });
+
+    const sharedExists = Effect.fn("Manifests.sharedExists")(function* (): Effect.fn.Return<
+      boolean,
+      ManifestError
+    > {
+      return yield* fs.exists(sharedFilePath).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ManifestError({
+              path: sharedFilePath,
               operation: "exists",
               detail: cause.message,
               cause,
@@ -181,12 +235,91 @@ export const ManifestsLive = Layer.effect(
       return target;
     });
 
+    const readShared = Effect.fn("Manifests.readShared")(function* (): Effect.fn.Return<
+      Option.Option<SharedManifest>,
+      ManifestError
+    > {
+      const exists = yield* sharedExists();
+
+      if (!exists) {
+        return Option.none();
+      }
+
+      const content = yield* fs.readFileString(sharedFilePath).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ManifestError({
+              path: sharedFilePath,
+              operation: "read",
+              detail: cause.message,
+              cause,
+            }),
+        ),
+      );
+
+      const decoded = yield* Schema.decodeEffect(SharedManifestFromJson)(content).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ManifestError({
+              path: sharedFilePath,
+              operation: "decode",
+              detail: cause.message,
+              cause,
+            }),
+        ),
+      );
+
+      yield* validateUniquePageIds(decoded.castaways, "castaways", sharedFilePath);
+      yield* validateUniquePageIds(decoded.templates, "templates", sharedFilePath);
+
+      return Option.some(decoded);
+    });
+
+    const writeShared = Effect.fn("Manifests.writeShared")(function* (
+      manifest: SharedManifest,
+    ): Effect.fn.Return<string, ManifestError> {
+      yield* validateUniquePageIds(manifest.castaways, "castaways", sharedFilePath);
+      yield* validateUniquePageIds(manifest.templates, "templates", sharedFilePath);
+
+      const canonical = canonicalizeSharedManifest(manifest);
+
+      const json = yield* Schema.encodeEffect(SharedManifestToPrettyJson)(canonical).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ManifestError({
+              path: sharedFilePath,
+              operation: "encode",
+              detail: cause.message,
+              cause,
+            }),
+        ),
+      );
+
+      yield* writeFileAtomic(fs, path, sharedFilePath, `${json}\n`).pipe(
+        Effect.mapError(
+          (cause) =>
+            new ManifestError({
+              path: sharedFilePath,
+              operation: "write",
+              detail: cause.message,
+              cause,
+            }),
+        ),
+      );
+
+      return sharedFilePath;
+    });
+
     return Manifests.of({
       seasonPath,
       seasonExists,
       readSeason,
       listSeasons,
       writeSeason,
+      sharedPath,
+      sharedExists,
+      readShared,
+      writeShared,
     });
   }),
 );

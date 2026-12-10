@@ -22,9 +22,11 @@ import {
 } from "effect/http";
 import { TestClock, TestConsole } from "effect/testing";
 import {
+  CASTAWAY_INFOBOX_TEMPLATE,
   ScraperConfigLive,
   ScraperServicesLive,
   sha1Hex,
+  TRIBECOLOR_TITLE,
   WIKI_POLICY,
   WikiPolicy,
   type WikiPolicyData,
@@ -41,12 +43,14 @@ export interface RecordedRequest {
 export interface FakePageSpec {
   readonly title: string;
   readonly pageId: number;
+  readonly ns?: number | undefined;
   readonly revId: number;
   readonly revTimestamp: string;
   readonly wikitext: string;
   readonly parsoidHtml: string;
   readonly sha1Override?: string | undefined;
   readonly properties?: Readonly<Record<string, Schema.Json>> | undefined;
+  readonly templates?: ReadonlyArray<string> | undefined;
 }
 
 export interface FakeWikiState {
@@ -139,26 +143,143 @@ export const makeFakeWikiState = (options: {
   invalidTitles: new Set(options.invalidTitles ?? []),
 });
 
+export const makeCastTableHtml = (castLinks: ReadonlyArray<string>): string => {
+  const rows = castLinks
+    .map((link, index) => {
+      const href = `./${encodeURIComponent(link.replace(/ /g, "_"))}`;
+      const isWinner = index === castLinks.length - 1;
+
+      const finish = isWinner
+        ? "Sole Survivor"
+        : `${index + 1}st Voted Out<br />Day ${index * 3 + 3}`;
+
+      return `      <tr>
+        <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox2"},"params":{"1":{"wt":"kestrel"}}}}]}'>
+          <span typeof="mw:File"><a href="${href}" title="${link}"><img alt="${link}" /></a></span>
+        </td>
+        <td>
+          <b><a rel="mw:WikiLink" href="${href}" title="${link}">${link}</a></b><br />
+          <small>${25 + index}, Portland, Oregon<br />Engineer</small>
+        </td>
+        <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"kestrel"},"2":{"wt":"Kestrel"}}}}]}'>Kestrel</td>
+        <td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Vespera"}}}}]}'>Vespera</td>
+        <td>${finish}</td>
+        <td>${isWinner ? 0 : 2}</td>
+      </tr>`;
+    })
+    .join("\n");
+
+  return `<section data-mw-section-id="2">
+  <h2 id="Castaways">Castaways</h2>
+  <table class="wikitable sortable">
+    <tbody>
+      <tr>
+        <th colspan="2" rowspan="2">Contestant</th>
+        <th colspan="2">Tribe Affiliation</th>
+        <th rowspan="2">Finish</th>
+        <th rowspan="2">Votes Against</th>
+      </tr>
+      <tr>
+        <th>Original</th>
+        <th>Merged</th>
+      </tr>
+${rows}
+    </tbody>
+  </table>
+</section>`;
+};
+
+export const makeCastawayPage = (options: {
+  readonly title: string;
+  readonly pageId: number;
+  readonly revId: number;
+  readonly revTimestamp?: string | undefined;
+  readonly birthDateHtml?: string | undefined;
+  readonly ns?: number | undefined;
+  readonly templates?: ReadonlyArray<string> | undefined;
+  readonly properties?: Readonly<Record<string, Schema.Json>> | undefined;
+}): FakePageSpec => {
+  const infoboxData =
+    options.birthDateHtml === undefined
+      ? []
+      : [
+          {
+            type: "group",
+            data: {
+              value: [
+                {
+                  type: "data",
+                  data: {
+                    label: "Born",
+                    source: "birthdate",
+                    value: options.birthDateHtml,
+                  },
+                },
+              ],
+            },
+          },
+        ];
+
+  return {
+    title: options.title,
+    pageId: options.pageId,
+    ns: options.ns ?? 0,
+    revId: options.revId,
+    revTimestamp: options.revTimestamp ?? "2026-11-15T11:30:00Z",
+    wikitext: `{{Contestant|name=${options.title}}}`,
+    parsoidHtml: `<section><p>${options.title}</p></section>`,
+    templates: options.templates ?? [CASTAWAY_INFOBOX_TEMPLATE],
+    properties: options.properties ?? {
+      infoboxes: JSON.stringify([
+        {
+          type: "infobox",
+          data: infoboxData,
+        },
+      ]),
+    },
+  };
+};
+
+export const makeTribecolorPage = (options?: {
+  readonly pageId?: number | undefined;
+  readonly revId?: number | undefined;
+  readonly revTimestamp?: string | undefined;
+  readonly wikitext?: string | undefined;
+}): FakePageSpec => ({
+  title: TRIBECOLOR_TITLE,
+  pageId: options?.pageId ?? 900,
+  ns: 10,
+  revId: options?.revId ?? 9000,
+  revTimestamp: options?.revTimestamp ?? "2026-11-15T11:00:00Z",
+  wikitext:
+    options?.wikitext ??
+    "{{#switch:{{{1|}}}|kestrel=background:#c04020|osprey=background:#2060a0|vespera=background:#503080}}",
+  parsoidHtml: "<p>Template:Tribecolor</p>",
+});
+
 export const makeSeasonPages = (
   season: number,
   options?: {
     readonly title?: string | undefined;
     readonly pageIdBase?: number | undefined;
     readonly revIdBase?: number | undefined;
+    readonly castLinks?: ReadonlyArray<string> | undefined;
   },
 ): ReadonlyArray<FakePageSpec> => {
   const title = options?.title ?? `Survivor ${season}`;
   const pageIdBase = options?.pageIdBase ?? season * 1000;
   const revIdBase = options?.revIdBase ?? season * 10000;
+  const castLinks = options?.castLinks ?? [`Castaway ${season}A`, `Castaway ${season}B`];
 
   return [
     {
       title,
       pageId: pageIdBase + 1,
+      ns: 0,
       revId: revIdBase + 1,
       revTimestamp: "2026-11-15T12:00:00Z",
       wikitext: `== Castaways ==\nSeason ${season} cast`,
-      parsoidHtml: `<section><h2>Castaways</h2><p>Season ${season}</p></section>`,
+      parsoidHtml: makeCastTableHtml(castLinks),
       properties: {
         infoboxes: JSON.stringify([
           {
@@ -171,6 +292,7 @@ export const makeSeasonPages = (
     {
       title: `Template:S${season}epguide`,
       pageId: pageIdBase + 2,
+      ns: 10,
       revId: revIdBase + 2,
       revTimestamp: "2026-11-15T12:05:00Z",
       wikitext: `{| class="wikitable"\n|-\n! Episode ${season}\n|}`,
@@ -179,12 +301,84 @@ export const makeSeasonPages = (
     {
       title: `Template:S${season}votetable`,
       pageId: pageIdBase + 3,
+      ns: 10,
       revId: revIdBase + 3,
       revTimestamp: "2026-11-15T12:10:00Z",
       wikitext: `{| class="wikitable"\n|-\n! Votes ${season}\n|}`,
       parsoidHtml: `<table><tr><th>Votes ${season}</th></tr></table>`,
     },
   ];
+};
+
+export interface SeasonWithSharedPages {
+  readonly seasonPages: ReadonlyArray<FakePageSpec>;
+  readonly castawayPages: ReadonlyArray<FakePageSpec>;
+  readonly tribecolorPage: FakePageSpec;
+  readonly allPages: ReadonlyArray<FakePageSpec>;
+}
+
+export const makeSeasonWithSharedPages = (
+  season: number,
+  options?: {
+    readonly title?: string | undefined;
+    readonly pageIdBase?: number | undefined;
+    readonly revIdBase?: number | undefined;
+    readonly castLinks?: ReadonlyArray<string> | undefined;
+    readonly castaways?: ReadonlyArray<FakePageSpec> | undefined;
+    readonly tribecolor?: FakePageSpec | undefined;
+  },
+): SeasonWithSharedPages => {
+  const pageIdBase = options?.pageIdBase ?? season * 1000;
+  const revIdBase = options?.revIdBase ?? season * 10000;
+
+  const castawayPages = options?.castaways ?? [
+    makeCastawayPage({
+      title: `Castaway ${season}A`,
+      pageId: pageIdBase + 101,
+      revId: revIdBase + 101,
+      birthDateHtml:
+        'June 14, 1984 <span style="display:none"> (<span class="bday">1984-06-14</span>) </span><span class="noprint ForceAgeToShow"> (age 42)</span>',
+    }),
+    makeCastawayPage({
+      title: `Castaway ${season}B`,
+      pageId: pageIdBase + 102,
+      revId: revIdBase + 102,
+    }),
+  ];
+
+  const castLinks = options?.castLinks ?? castawayPages.map((page) => page.title);
+
+  const seasonPages = makeSeasonPages(season, {
+    title: options?.title,
+    pageIdBase,
+    revIdBase,
+    castLinks,
+  });
+
+  const tribecolorPage = options?.tribecolor ?? makeTribecolorPage();
+
+  return {
+    seasonPages,
+    castawayPages,
+    tribecolorPage,
+    allPages: [...seasonPages, ...castawayPages, tribecolorPage],
+  };
+};
+
+const defaultNamespaceForTitle = (title: string): number => {
+  if (title.startsWith("Template:")) {
+    return 10;
+  }
+
+  if (title.startsWith("Category:")) {
+    return 14;
+  }
+
+  if (title.startsWith("File:")) {
+    return 6;
+  }
+
+  return 0;
 };
 
 const followRedirectChain = (title: string, redirects: ReadonlyMap<string, string>): string => {
@@ -262,18 +456,51 @@ export const handleMediaWikiApi = (
           continue;
         }
 
-        pagesByResolvedTitle.set(page.title, {
-          pageid: page.pageId,
-          title: page.title,
-          lastrevid: page.revId,
-          revisions: [
-            {
-              revid: page.revId,
-              timestamp: page.revTimestamp,
-              sha1: page.sha1Override ?? sha1Hex(page.wikitext),
-            },
-          ],
-        });
+        const requestedProps = (url.searchParams.get("prop") ?? "").split("|");
+        const includeTemplates = requestedProps.includes("templates");
+        const tlTitlesParam = url.searchParams.get("tltitles");
+        const tlFilter = tlTitlesParam === null ? null : new Set(tlTitlesParam.split("|"));
+
+        const matchedTemplates = includeTemplates
+          ? (page.templates ?? []).filter(
+              (templateTitle) => tlFilter === null || tlFilter.has(templateTitle),
+            )
+          : [];
+
+        const pageEntry =
+          matchedTemplates.length > 0
+            ? {
+                pageid: page.pageId,
+                ns: page.ns ?? defaultNamespaceForTitle(page.title),
+                title: page.title,
+                lastrevid: page.revId,
+                revisions: [
+                  {
+                    revid: page.revId,
+                    timestamp: page.revTimestamp,
+                    sha1: page.sha1Override ?? sha1Hex(page.wikitext),
+                  },
+                ],
+                templates: matchedTemplates.map((templateTitle) => ({
+                  ns: 10,
+                  title: templateTitle,
+                })),
+              }
+            : {
+                pageid: page.pageId,
+                ns: page.ns ?? defaultNamespaceForTitle(page.title),
+                title: page.title,
+                lastrevid: page.revId,
+                revisions: [
+                  {
+                    revid: page.revId,
+                    timestamp: page.revTimestamp,
+                    sha1: page.sha1Override ?? sha1Hex(page.wikitext),
+                  },
+                ],
+              };
+
+        pagesByResolvedTitle.set(page.title, pageEntry);
       }
 
       const query =
