@@ -40,6 +40,7 @@ import type {
   SeasonInfobox,
   VoteCell,
   VoteColumn,
+  VoteTargets,
 } from "../extract/schema.ts";
 import { isZeroBallotTally } from "../extract/votetable.ts";
 import { emptyIdLedger, type IdLedger } from "../ledger.ts";
@@ -1532,26 +1533,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         continue;
       }
 
-      const validSlotCells: Array<VoteCell> = [];
-
-      for (const cell of slot) {
-        if (cell.kind === "vote" && cell.target.includes("&")) {
-          issues.push(
-            makeIssue(
-              votetableSource,
-              "unsupported_mechanic",
-              cellLabel,
-              `Double Duo ballot "${cell.target}" is not supported yet`,
-            ),
-          );
-
-          continue;
-        }
-
-        validSlotCells.push(cell);
-      }
-
-      cleanedSlots.push(validSlotCells);
+      cleanedSlots.push(slot);
     }
 
     resolvedVoters.push({
@@ -2099,8 +2081,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
   interface CollectedVoteEntry {
     readonly voterAppearanceId: AppearanceId;
-    readonly targetName: string;
-    readonly targetPage: string | null;
+    readonly targets: VoteTargets;
     readonly nullified: boolean;
     readonly groupKey: string;
     readonly cellLabel: string;
@@ -2171,8 +2152,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
               voteEntries.push({
                 voterAppearanceId: voter.appearanceId,
-                targetName: cell.target,
-                targetPage: cell.page,
+                targets: cell.targets,
                 nullified: cell.nullified,
                 groupKey: cell.groupKey,
                 cellLabel,
@@ -2465,13 +2445,33 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
           );
         }
 
-        const targetId = resolveCellName(
-          voteEntry.targetName,
-          voteEntry.targetPage,
-          voteEntry.cellLabel,
-        );
+        const resolvedTargetIds: Array<AppearanceId> = [];
+        let targetResolutionFailed = false;
 
-        if (targetId === null) {
+        for (const target of voteEntry.targets) {
+          const targetId = resolveCellName(target.name, target.page, voteEntry.cellLabel);
+
+          if (targetId === null) {
+            targetResolutionFailed = true;
+          } else {
+            resolvedTargetIds.push(targetId);
+          }
+        }
+
+        if (targetResolutionFailed || resolvedTargetIds.length === 0) {
+          continue;
+        }
+
+        if (new Set(resolvedTargetIds).size !== resolvedTargetIds.length) {
+          issues.push(
+            makeIssue(
+              votetableSource,
+              "inconsistent_data",
+              voteEntry.cellLabel,
+              `Pair ballot targets the same castaway twice (${voteEntry.targets.map((target) => target.name).join(" & ")})`,
+            ),
+          );
+
           continue;
         }
 
@@ -2480,7 +2480,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
             id: yield* mintId(random, "vot", VoteId),
             round: voteRoundNumber,
             voterId: voteEntry.voterAppearanceId,
-            targetIds: [targetId],
+            targetIds: resolvedTargetIds,
             nullified: voteEntry.nullified,
           }),
         );
@@ -2633,25 +2633,46 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       }
 
       // A Juror's ballot spans all Finalist columns via colspan; collapse to one JuryVote after
-      // verifying every spanned cell agrees on the same target and link, and is never nullified.
+      // verifying every spanned cell names the same single Finalist and is never nullified.
       const distinctTargets = new Set<string>();
       const distinctPages = new Set<string | null>();
       let firstVoteCell: Extract<VoteCell, { readonly kind: "vote" }> | null = null;
       let hasNullifiedJuryVote = false;
+      let hasPairJuryVote = false;
 
       for (const { cell } of voteCells) {
         if (cell.kind === "vote") {
+          if (cell.targets.length !== 1) {
+            hasPairJuryVote = true;
+            continue;
+          }
+
+          const target = cell.targets[0]!;
+
           if (firstVoteCell === null) {
             firstVoteCell = cell;
           }
 
-          distinctTargets.add(cell.target.replace(/\s+/g, " ").trim());
-          distinctPages.add(cell.page === null ? null : normalizeWikiTitle(cell.page));
+          distinctTargets.add(target.name.replace(/\s+/g, " ").trim());
+          distinctPages.add(target.page === null ? null : normalizeWikiTitle(target.page));
 
           if (cell.nullified) {
             hasNullifiedJuryVote = true;
           }
         }
+      }
+
+      if (hasPairJuryVote) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            voteCells[0]!.cellLabel,
+            `Jury Vote for "${voter.name}" cannot target a pair`,
+          ),
+        );
+
+        continue;
       }
 
       if (hasNullifiedJuryVote) {
@@ -2684,9 +2705,11 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         continue;
       }
 
+      const firstTarget = firstVoteCell.targets[0]!;
+
       const finalistId = resolveCellName(
-        firstVoteCell.target,
-        firstVoteCell.page,
+        firstTarget.name,
+        firstTarget.page,
         voteCells[0]!.cellLabel,
       );
 

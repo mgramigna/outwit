@@ -420,8 +420,7 @@ const makePlainSeasonInput = (overrides?: {
           cells: [
             [
               VoteCell.cases.vote.make({
-                target: "Caleb",
-                page: null,
+                targets: [{ name: "Caleb", page: null }],
                 nullified: false,
                 groupKey: "kestrel",
               }),
@@ -429,16 +428,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Tessa",
-                page: null,
+                targets: [{ name: "Tessa", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -456,16 +453,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Tessa",
-                page: null,
+                targets: [{ name: "Tessa", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -483,8 +478,7 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -492,16 +486,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.no_vote.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -515,8 +507,7 @@ const makePlainSeasonInput = (overrides?: {
           cells: [
             [
               VoteCell.cases.vote.make({
-                target: "Caleb",
-                page: null,
+                targets: [{ name: "Caleb", page: null }],
                 nullified: false,
                 groupKey: "kestrel",
               }),
@@ -524,8 +515,7 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: true,
                 groupKey: "vespera",
               }),
@@ -533,16 +523,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.out.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -569,8 +557,7 @@ const makePlainSeasonInput = (overrides?: {
           cells: [
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "kestrel",
               }),
@@ -725,8 +712,7 @@ describe("Overrides file Schema decoding", () => {
             expected: { kind: "absent" },
             value: {
               kind: "vote",
-              target: "Caleb",
-              page: null,
+              targets: [{ name: "Caleb", page: null }],
               nullified: false,
               groupKey: "kestrel",
             },
@@ -977,8 +963,7 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
                 idx >= 4
                   ? [
                       VoteCell.cases.vote.make({
-                        target: "Devon",
-                        page: null,
+                        targets: [{ name: "Devon", page: null }],
                         nullified: false,
                         groupKey: "vespera",
                       }),
@@ -1086,8 +1071,7 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
                 voterWikiPageId: 106,
                 expected: VoteCell.cases.absent.make({}),
                 value: VoteCell.cases.vote.make({
-                  target: "Caleb",
-                  page: null,
+                  targets: [{ name: "Caleb", page: null }],
                   nullified: false,
                   groupKey: "kestrel",
                 }),
@@ -1099,14 +1083,12 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
               patch: VoteTableCorrectionPatch.cases.juryCell.make({
                 voterWikiPageId: 104,
                 expected: VoteCell.cases.vote.make({
-                  target: "Devon",
-                  page: null,
+                  targets: [{ name: "Devon", page: null }],
                   nullified: false,
                   groupKey: "vespera",
                 }),
                 value: VoteCell.cases.vote.make({
-                  target: "Maya",
-                  page: null,
+                  targets: [{ name: "Maya", page: null }],
                   nullified: false,
                   groupKey: "vespera",
                 }),
@@ -1468,14 +1450,12 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
                     ordinal: 1,
                     voterWikiPageId: 106,
                     expected: VoteCell.cases.vote.make({
-                      target: "Caleb",
-                      page: null,
+                      targets: [{ name: "Caleb", page: null }],
                       nullified: false,
                       groupKey: "kestrel",
                     }),
                     value: VoteCell.cases.vote.make({
-                      target: "Owen",
-                      page: null,
+                      targets: [{ name: "Owen", page: null }],
                       nullified: false,
                       groupKey: "kestrel",
                     }),
@@ -1490,8 +1470,7 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
                     voterWikiPageId: 106,
                     ballotOrdinal: 1,
                     expected: VoteCell.cases.vote.make({
-                      target: "Caleb",
-                      page: null,
+                      targets: [{ name: "Caleb", page: null }],
                       nullified: false,
                       groupKey: "kestrel",
                     }),
@@ -1648,8 +1627,7 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
                     voterWikiPageId: 106,
                     expected: VoteCell.cases.absent.make({}),
                     value: VoteCell.cases.vote.make({
-                      target: "Caleb",
-                      page: null,
+                      targets: [{ name: "Caleb", page: null }],
                       nullified: false,
                       groupKey: "kestrel",
                     }),
@@ -1683,8 +1661,7 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
                     voterWikiPageId: 106,
                     expected: VoteCell.cases.absent.make({}),
                     value: VoteCell.cases.vote.make({
-                      target: "Caleb",
-                      page: null,
+                      targets: [{ name: "Caleb", page: null }],
                       nullified: false,
                       groupKey: "kestrel",
                     }),
@@ -2194,8 +2171,11 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
             name: renamedVoter,
             cells: voter.cells.map((slot) =>
               slot.map((cell) =>
-                cell.kind === "vote" && cell.target === "Maya"
-                  ? VoteCell.cases.vote.make({ ...cell, target: "Laura M." })
+                cell.kind === "vote" && cell.targets[0]?.name === "Maya"
+                  ? VoteCell.cases.vote.make({
+                      ...cell,
+                      targets: [{ name: "Laura M.", page: null }],
+                    })
                   : cell,
               ),
             ),
@@ -2303,8 +2283,11 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
             name: renamedVoter,
             cells: voter.cells.map((slot) =>
               slot.map((cell) =>
-                cell.kind === "vote" && cell.target === "Maya"
-                  ? VoteCell.cases.vote.make({ ...cell, target: "Laura" })
+                cell.kind === "vote" && cell.targets[0]?.name === "Maya"
+                  ? VoteCell.cases.vote.make({
+                      ...cell,
+                      targets: [{ name: "Laura", page: null }],
+                    })
                   : cell,
               ),
             ),
@@ -2418,8 +2401,7 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
                   idx === 0
                     ? [
                         VoteCell.cases.vote.make({
-                          target: "Nobody",
-                          page: null,
+                          targets: [{ name: "Nobody", page: null }],
                           nullified: false,
                           groupKey: "kestrel",
                         }),
@@ -2486,8 +2468,11 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
               }
 
               return slot.map((cell) =>
-                cell.kind === "vote" && cell.target === "Owen"
-                  ? VoteCell.cases.vote.make({ ...cell, target: "Doc" })
+                cell.kind === "vote" && cell.targets[0]?.name === "Owen"
+                  ? VoteCell.cases.vote.make({
+                      ...cell,
+                      targets: [{ name: "Doc", page: null }],
+                    })
                   : cell,
               );
             }),
@@ -2514,8 +2499,7 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
                     voterWikiPageId: 103,
                     expected: VoteCell.cases.absent.make({}),
                     value: VoteCell.cases.vote.make({
-                      target: "Caleb",
-                      page: null,
+                      targets: [{ name: "Caleb", page: null }],
                       nullified: false,
                       groupKey: "kestrel",
                     }),
@@ -2722,8 +2706,7 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
                 idx === 0
                   ? [
                       VoteCell.cases.vote.make({
-                        target: "Caleb",
-                        page: "Owen Brooks",
+                        targets: [{ name: "Caleb", page: "Owen Brooks" }],
                         nullified: false,
                         groupKey: "kestrel",
                       }),
@@ -2742,8 +2725,7 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
                 idx >= 4
                   ? [
                       VoteCell.cases.vote.make({
-                        target: "Devon",
-                        page: "Maya Lin",
+                        targets: [{ name: "Devon", page: "Maya Lin" }],
                         nullified: false,
                         groupKey: "vespera",
                       }),
@@ -2838,8 +2820,11 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
             name,
             cells: voter.cells.map((slot) =>
               slot.map((cell) =>
-                cell.kind === "vote" && cell.target === "Maya"
-                  ? VoteCell.cases.vote.make({ ...cell, target: "Amber S." })
+                cell.kind === "vote" && cell.targets[0]?.name === "Maya"
+                  ? VoteCell.cases.vote.make({
+                      ...cell,
+                      targets: [{ name: "Amber S.", page: null }],
+                    })
                   : cell,
               ),
             ),

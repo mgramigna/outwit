@@ -423,8 +423,7 @@ const makePlainSeasonInput = (overrides?: {
           cells: [
             [
               VoteCell.cases.vote.make({
-                target: "Caleb",
-                page: null,
+                targets: [{ name: "Caleb", page: null }],
                 nullified: false,
                 groupKey: "kestrel",
               }),
@@ -432,16 +431,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Tessa",
-                page: null,
+                targets: [{ name: "Tessa", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -459,16 +456,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Tessa",
-                page: null,
+                targets: [{ name: "Tessa", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -486,8 +481,7 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -495,16 +489,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.no_vote.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -518,8 +510,7 @@ const makePlainSeasonInput = (overrides?: {
           cells: [
             [
               VoteCell.cases.vote.make({
-                target: "Caleb",
-                page: null,
+                targets: [{ name: "Caleb", page: null }],
                 nullified: false,
                 groupKey: "kestrel",
               }),
@@ -527,8 +518,7 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: true,
                 groupKey: "vespera",
               }),
@@ -536,16 +526,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.out.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -572,8 +560,7 @@ const makePlainSeasonInput = (overrides?: {
           cells: [
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "kestrel",
               }),
@@ -1010,8 +997,7 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
                 idx === 0
                   ? [
                       VoteCell.cases.vote.make({
-                        target: "Mystery",
-                        page: null,
+                        targets: [{ name: "Mystery", page: null }],
                         nullified: false,
                         groupKey: "kestrel",
                       }),
@@ -1087,124 +1073,82 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
     }),
   );
 
-  it.effect(
-    "blocks loudly on still-unsupported mechanics (Outcasts, Double Duo, ambiguous Eliminated)",
-    () =>
-      Effect.gen(function* () {
-        const base = makePlainSeasonInput();
+  it.effect("blocks loudly on still-unsupported mechanics (Outcasts, ambiguous Eliminated)", () =>
+    Effect.gen(function* () {
+      const base = makePlainSeasonInput();
 
-        // 1. Outcasts phase in vote table (Season 7, #76).
-        const outcastsColumns = base.tables.voteTable.columns.map((col, idx) =>
-          idx === 1 ? VoteColumn.make({ ...col, phaseLabel: "Outcasts Twist" }) : col,
-        );
+      // 1. Outcasts phase in vote table (Season 7, #76).
+      const outcastsColumns = base.tables.voteTable.columns.map((col, idx) =>
+        idx === 1 ? VoteColumn.make({ ...col, phaseLabel: "Outcasts Twist" }) : col,
+      );
 
-        const outcastsResult = yield* runSeasonPipeline(
-          makePlainSeasonInput({
-            voteTable: VoteTable.make({
-              columns: outcastsColumns,
-              voters: base.tables.voteTable.voters,
-            }),
+      const outcastsResult = yield* runSeasonPipeline(
+        makePlainSeasonInput({
+          voteTable: VoteTable.make({
+            columns: outcastsColumns,
+            voters: base.tables.voteTable.voters,
           }),
-        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+        }),
+      ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
-        expect(outcastsResult.status).toBe("blocked");
+      expect(outcastsResult.status).toBe("blocked");
 
-        if (outcastsResult.status === "blocked") {
-          expect(
-            outcastsResult.issues.some(
-              (issue) => issue.kind === "source" && issue.errorKind === "unsupported_mechanic",
-            ),
-          ).toBe(true);
-        }
+      if (outcastsResult.status === "blocked") {
+        expect(
+          outcastsResult.issues.some(
+            (issue) => issue.kind === "source" && issue.errorKind === "unsupported_mechanic",
+          ),
+        ).toBe(true);
+      }
 
-        // 2. Double Duo ballot (#73).
-        const doubleDuoVoters = base.tables.voteTable.voters.map((voter) =>
-          voter.name === "Maya"
-            ? VoterRow.make({
-                ...voter,
-                cells: voter.cells.map((slot, idx) =>
-                  idx === 0
-                    ? [
-                        VoteCell.cases.vote.make({
-                          target: "Caleb & Owen",
-                          page: null,
-                          nullified: false,
-                          groupKey: "kestrel",
-                        }),
-                      ]
-                    : slot,
-                ),
-              })
-            : voter,
-        );
+      // 2. Ambiguous "Eliminated" Finish cell with no structural rule or exitKind override.
+      const ambiguousCast = base.tables.cast.map((row) =>
+        row.page === "Nadia Reid"
+          ? CastRow.make({
+              ...row,
+              finish: [
+                FinishBlock.make({
+                  events: [FinishEvent.cases.eliminated.make({ ordinal: 1 })],
+                  juryOrdinal: null,
+                  day: 6,
+                  raw: "1st Eliminated / Day 6",
+                }),
+              ],
+            })
+          : row,
+      );
 
-        const doubleDuoResult = yield* runSeasonPipeline(
-          makePlainSeasonInput({
-            voteTable: VoteTable.make({
-              columns: base.tables.voteTable.columns,
-              voters: doubleDuoVoters,
-            }),
+      const ambiguousVoters = base.tables.voteTable.voters.map((voter) =>
+        voter.name === "Nadia"
+          ? VoterRow.make({
+              ...voter,
+              cells: voter.cells.map((slot, idx) =>
+                idx === 1 ? [VoteCell.cases.status.make({ status: "Eliminated" })] : slot,
+              ),
+            })
+          : voter,
+      );
+
+      const ambiguousResult = yield* runSeasonPipeline(
+        makePlainSeasonInput({
+          cast: ambiguousCast,
+          voteTable: VoteTable.make({
+            columns: base.tables.voteTable.columns,
+            voters: ambiguousVoters,
           }),
-        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+        }),
+      ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
-        expect(doubleDuoResult.status).toBe("blocked");
+      expect(ambiguousResult.status).toBe("blocked");
 
-        if (doubleDuoResult.status === "blocked") {
-          expect(
-            doubleDuoResult.issues.some(
-              (issue) => issue.kind === "source" && issue.errorKind === "unsupported_mechanic",
-            ),
-          ).toBe(true);
-        }
-
-        // 3. Ambiguous "Eliminated" Finish cell with no structural rule or exitKind override.
-        const ambiguousCast = base.tables.cast.map((row) =>
-          row.page === "Nadia Reid"
-            ? CastRow.make({
-                ...row,
-                finish: [
-                  FinishBlock.make({
-                    events: [FinishEvent.cases.eliminated.make({ ordinal: 1 })],
-                    juryOrdinal: null,
-                    day: 6,
-                    raw: "1st Eliminated / Day 6",
-                  }),
-                ],
-              })
-            : row,
-        );
-
-        const ambiguousVoters = base.tables.voteTable.voters.map((voter) =>
-          voter.name === "Nadia"
-            ? VoterRow.make({
-                ...voter,
-                cells: voter.cells.map((slot, idx) =>
-                  idx === 1 ? [VoteCell.cases.status.make({ status: "Eliminated" })] : slot,
-                ),
-              })
-            : voter,
-        );
-
-        const ambiguousResult = yield* runSeasonPipeline(
-          makePlainSeasonInput({
-            cast: ambiguousCast,
-            voteTable: VoteTable.make({
-              columns: base.tables.voteTable.columns,
-              voters: ambiguousVoters,
-            }),
-          }),
-        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
-
-        expect(ambiguousResult.status).toBe("blocked");
-
-        if (ambiguousResult.status === "blocked") {
-          expect(
-            ambiguousResult.issues.some(
-              (issue) => issue.kind === "source" && issue.errorKind === "ambiguous_exit_kind",
-            ),
-          ).toBe(true);
-        }
-      }),
+      if (ambiguousResult.status === "blocked") {
+        expect(
+          ambiguousResult.issues.some(
+            (issue) => issue.kind === "source" && issue.errorKind === "ambiguous_exit_kind",
+          ),
+        ).toBe(true);
+      }
+    }),
   );
 
   it.effect("surfaces domain validation violations with exact paths on the blocked path", () =>
@@ -1220,8 +1164,7 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
                 idx >= 4
                   ? [
                       VoteCell.cases.vote.make({
-                        target: "Devon",
-                        page: null,
+                        targets: [{ name: "Devon", page: null }],
                         nullified: false,
                         groupKey: "vespera",
                       }),
@@ -1258,7 +1201,21 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
 
 describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)", () => {
   const vote = (target: string, groupKey: string, nullified = false): VoteCell =>
-    VoteCell.cases.vote.make({ target, page: null, nullified, groupKey });
+    VoteCell.cases.vote.make({
+      targets: [{ name: target, page: null }],
+      nullified,
+      groupKey,
+    });
+
+  const pairVote = (first: string, second: string, groupKey: string, nullified = false): VoteCell =>
+    VoteCell.cases.vote.make({
+      targets: [
+        { name: first, page: null },
+        { name: second, page: null },
+      ],
+      nullified,
+      groupKey,
+    });
 
   const absent = (): VoteCell => VoteCell.cases.absent.make({});
   const out = (): VoteCell => VoteCell.cases.out.make({});
@@ -3406,6 +3363,671 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
           expect(
             voteRefersToRecap.issues.some(
               (issue) => issue.kind === "validation" && issue.message.includes("recap Episode 3"),
+            ),
+          ).toBe(true);
+        }
+      }),
+  );
+
+  it.effect(
+    "assembles a Double Duo council into single pair-target Votes counted once with two distinct-order Exits (#73)",
+    () =>
+      Effect.gen(function* () {
+        const cast = [
+          CastRow.make({
+            row: 2,
+            page: "Caleb Stone",
+            name: "Caleb Stone",
+            age: 42,
+            hometown: "Portland, Oregon",
+            occupation: "Carpenter",
+            isReturnee: false,
+            tribes: [
+              tribeCell("Original", "kestrel", "Kestrel"),
+              tribeCell("Merged", null, null, "out"),
+            ],
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.voted_out.make({ ordinal: 1 })],
+                juryOrdinal: null,
+                day: 3,
+                raw: "1st Voted Out / Day 3",
+              }),
+            ],
+            returnStatus: null,
+            votesAgainst: 2,
+          }),
+          CastRow.make({
+            row: 3,
+            page: "Nadia Reid",
+            name: "Nadia Reid",
+            age: 29,
+            hometown: "Austin, Texas",
+            occupation: "Nurse",
+            isReturnee: false,
+            tribes: [
+              tribeCell("Original", "osprey", "Osprey"),
+              tribeCell("Merged", null, null, "out"),
+            ],
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.evacuated.make({})],
+                juryOrdinal: null,
+                day: 6,
+                raw: "Evacuated / Day 6",
+              }),
+            ],
+            returnStatus: null,
+            votesAgainst: 0,
+          }),
+          CastRow.make({
+            row: 4,
+            page: "Owen Brooks",
+            name: "Owen Brooks",
+            age: 35,
+            hometown: "Denver, Colorado",
+            occupation: "Teacher",
+            isReturnee: false,
+            tribes: [
+              tribeCell("Original", "kestrel", "Kestrel"),
+              tribeCell("Merged", "vespera", "Vespera"),
+            ],
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.voted_out.make({ ordinal: 2 })],
+                juryOrdinal: 1,
+                day: 12,
+                raw: "2nd Voted Out / 1st Jury Member / Day 12",
+              }),
+            ],
+            returnStatus: null,
+            votesAgainst: 3,
+          }),
+          CastRow.make({
+            row: 5,
+            page: "Tessa Cole",
+            name: "Tessa Cole",
+            age: 26,
+            hometown: "Seattle, Washington",
+            occupation: "Analyst",
+            isReturnee: false,
+            tribes: [
+              tribeCell("Original", "osprey", "Osprey"),
+              tribeCell("Merged", "vespera", "Vespera"),
+            ],
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.voted_out.make({ ordinal: 3 })],
+                juryOrdinal: 2,
+                day: 12,
+                raw: "3rd Voted Out / 2nd Jury Member / Day 12",
+              }),
+            ],
+            returnStatus: null,
+            votesAgainst: 3,
+          }),
+          CastRow.make({
+            row: 6,
+            page: "Sora Hale",
+            name: "Sora Hale",
+            age: 28,
+            hometown: "Miami, Florida",
+            occupation: "Pilot",
+            isReturnee: false,
+            tribes: [
+              tribeCell("Original", "osprey", "Osprey"),
+              tribeCell("Merged", "vespera", "Vespera"),
+            ],
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.voted_out.make({ ordinal: 4 })],
+                juryOrdinal: 3,
+                day: 14,
+                raw: "4th Voted Out / 3rd Jury Member / Day 14",
+              }),
+            ],
+            returnStatus: null,
+            votesAgainst: 3,
+          }),
+          CastRow.make({
+            row: 7,
+            page: "Devon Park",
+            name: "Devon Park",
+            age: 31,
+            hometown: "Chicago, Illinois",
+            occupation: null,
+            isReturnee: true,
+            tribes: [
+              tribeCell("Original", "osprey", "Osprey"),
+              tribeCell("Merged", "vespera", "Vespera"),
+            ],
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.runner_up.make({ place: 2 })],
+                juryOrdinal: null,
+                day: 16,
+                raw: "Runner-Up / Day 16",
+              }),
+            ],
+            returnStatus: null,
+            votesAgainst: 0,
+          }),
+          CastRow.make({
+            row: 8,
+            page: "Maya Lin",
+            name: "Maya Lin",
+            age: 34,
+            hometown: "Boston, Massachusetts",
+            occupation: "Architect",
+            isReturnee: false,
+            tribes: [
+              tribeCell("Original", "kestrel", "Kestrel"),
+              tribeCell("Merged", "vespera", "Vespera"),
+            ],
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.sole_survivor.make({})],
+                juryOrdinal: null,
+                day: 16,
+                raw: "Sole Survivor / Day 16",
+              }),
+            ],
+            returnStatus: null,
+            votesAgainst: 3,
+          }),
+        ];
+
+        const episodes = [
+          EpisodeRow.make({
+            number: 1,
+            title: "First Tide",
+            airDate: "May 1, 2025",
+            kind: "regular",
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Caleb"],
+                pages: [null],
+                rounds: ["2-1"],
+                tribeKey: "kestrel",
+                finish: cast[0]!.finish,
+              }),
+            ],
+            sideDepartures: [],
+          }),
+          EpisodeRow.make({
+            number: 2,
+            title: "Broken Compass",
+            airDate: "May 8, 2025",
+            kind: "regular",
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Nadia"],
+                pages: [null],
+                rounds: ["No vote"],
+                tribeKey: "osprey",
+                finish: cast[1]!.finish,
+              }),
+            ],
+            sideDepartures: [],
+          }),
+          EpisodeRow.make({
+            number: 3,
+            title: "Double Duo",
+            airDate: "May 15, 2025",
+            kind: "regular",
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Owen", "Tessa"],
+                pages: [null, null],
+                rounds: ["3-1-0"],
+                tribeKey: "vespera",
+                finish: [
+                  FinishBlock.make({
+                    events: [
+                      FinishEvent.cases.voted_out.make({ ordinal: 2 }),
+                      FinishEvent.cases.voted_out.make({ ordinal: 3 }),
+                    ],
+                    juryOrdinal: 1,
+                    day: 12,
+                    raw: "2nd & 3rd Voted Out / Day 12",
+                  }),
+                ],
+              }),
+            ],
+            sideDepartures: [],
+          }),
+          EpisodeRow.make({
+            number: 4,
+            title: "Crestfall",
+            airDate: "May 22, 2025",
+            kind: "regular",
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Sora"],
+                pages: [null],
+                rounds: ["2-1"],
+                tribeKey: "vespera",
+                finish: cast[4]!.finish,
+              }),
+            ],
+            sideDepartures: [],
+          }),
+        ];
+
+        const voteTable = VoteTable.make({
+          columns: [
+            VoteColumn.make({
+              col: 2,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({
+                text: "Caleb",
+                page: "Caleb Stone",
+                key: "kestrel",
+                marker: false,
+              }),
+              tally: "2-1",
+              tallyId: "3:2",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 3,
+              phaseLabel: "Original Tribes",
+              episode: 2,
+              votedOut: VotedOutCell.make({
+                text: "Nadia",
+                page: "Nadia Reid",
+                key: "osprey",
+                marker: false,
+              }),
+              tally: "No vote",
+              tallyId: "3:3",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 4,
+              phaseLabel: "Merged Tribe",
+              episode: 3,
+              votedOut: VotedOutCell.make({
+                text: "Owen",
+                page: "Owen Brooks",
+                key: "vespera",
+                marker: false,
+              }),
+              tally: "3-1-0",
+              tallyId: "3:4",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 5,
+              phaseLabel: "Merged Tribe",
+              episode: 3,
+              votedOut: VotedOutCell.make({
+                text: "Tessa",
+                page: "Tessa Cole",
+                key: "vespera",
+                marker: false,
+              }),
+              tally: "3-1-0",
+              tallyId: "3:4",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 6,
+              phaseLabel: "Merged Tribe",
+              episode: 4,
+              votedOut: VotedOutCell.make({
+                text: "Sora",
+                page: "Sora Hale",
+                key: "vespera",
+                marker: false,
+              }),
+              tally: "2-1",
+              tallyId: "3:6",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 7,
+              phaseLabel: "Merged Tribe",
+              episode: 4,
+              votedOut: VotedOutCell.make({
+                text: "Devon",
+                page: "Devon Park",
+                key: "vespera",
+                marker: false,
+              }),
+              tally: "3-0",
+              tallyId: "3:7",
+              isJury: true,
+            }),
+            VoteColumn.make({
+              col: 8,
+              phaseLabel: "Merged Tribe",
+              episode: 4,
+              votedOut: VotedOutCell.make({
+                text: "Maya",
+                page: "Maya Lin",
+                key: "vespera",
+                marker: false,
+              }),
+              tally: "3-0",
+              tallyId: "3:7",
+              isJury: true,
+            }),
+          ],
+          voters: [
+            VoterRow.make({
+              name: "Maya",
+              page: null,
+              rows: [4],
+              cells: [
+                [vote("Caleb", "kestrel")],
+                [absent()],
+                [pairVote("Owen", "Tessa", "vespera")],
+                [],
+                [vote("Sora", "vespera")],
+                [juryFinalist()],
+                [juryFinalist()],
+              ],
+            }),
+            VoterRow.make({
+              name: "Devon",
+              page: null,
+              rows: [5],
+              cells: [
+                [absent()],
+                [absent()],
+                [pairVote("Owen", "Tessa", "vespera")],
+                [],
+                [vote("Sora", "vespera")],
+                [juryFinalist()],
+                [juryFinalist()],
+              ],
+            }),
+            VoterRow.make({
+              name: "Sora",
+              page: null,
+              rows: [6],
+              cells: [
+                [absent()],
+                [absent()],
+                [pairVote("Owen", "Tessa", "vespera")],
+                [],
+                [vote("Maya", "vespera")],
+                [vote("Maya", "vespera")],
+                [vote("Maya", "vespera")],
+              ],
+            }),
+            VoterRow.make({
+              name: "Tessa",
+              page: null,
+              rows: [7],
+              cells: [
+                [absent()],
+                [absent()],
+                [pairVote("Maya", "Sora", "vespera")],
+                [],
+                [out()],
+                [vote("Maya", "vespera")],
+                [vote("Maya", "vespera")],
+              ],
+            }),
+            VoterRow.make({
+              name: "Owen",
+              page: null,
+              rows: [8],
+              cells: [
+                [vote("Caleb", "kestrel")],
+                [absent()],
+                [pairVote("Maya", "Devon", "vespera", true)],
+                [],
+                [out()],
+                [vote("Maya", "vespera")],
+                [vote("Maya", "vespera")],
+              ],
+            }),
+            VoterRow.make({
+              name: "Nadia",
+              page: null,
+              rows: [9],
+              cells: [
+                [absent()],
+                [status("Evacuated")],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+              ],
+            }),
+            VoterRow.make({
+              name: "Caleb",
+              page: null,
+              rows: [10],
+              cells: [
+                [vote("Maya", "kestrel")],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+              ],
+            }),
+          ],
+        });
+
+        const base = makePlainSeasonInput();
+        const pageIdByTitle = new Map(base.pageIdByTitle);
+
+        pageIdByTitle.set("Sora Hale", 1007);
+
+        const castawaysByPageId = new Map(base.castawaysByPageId);
+
+        castawaysByPageId.set(
+          1007,
+          CastawayFact.make({
+            wikiPageId: 1007,
+            name: "Sora Hale",
+            birthDate: date("1997-04-04"),
+            revId: 9007,
+          }),
+        );
+
+        const result = yield* runSeasonPipeline({
+          ...base,
+          tables: SeasonExtractedTables.make({
+            season: base.tables.season,
+            pages: base.tables.pages,
+            cast,
+            episodes,
+            voteTable,
+          }),
+          seasonInfobox: withInfobox(base.seasonInfobox, {
+            survivors: 7,
+            episodes: 4,
+            dayCount: 16,
+          }),
+          pageIdByTitle,
+          castawaysByPageId,
+        }).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(result.status).toBe("published");
+
+        if (result.status !== "published") {
+          return;
+        }
+
+        const { season, derivedSeason } = result;
+        const appByName = new Map(season.appearances.map((a) => [a.billedName, a.id] as const));
+        const ep3Id = season.episodes.find((ep) => ep.number === 3)!.id;
+
+        const ep3Councils = season.tribalCouncils.filter((tc) => tc.episodeId === ep3Id);
+
+        expect(ep3Councils).toHaveLength(1);
+
+        const duoCouncil = ep3Councils[0]!;
+
+        // 5 ballots total (counted once per ballot, never doubled).
+        expect(duoCouncil.votes).toHaveLength(5);
+        expect(
+          duoCouncil.votes.map((v) => ({
+            voterId: v.voterId,
+            targetIds: v.targetIds,
+            nullified: v.nullified,
+          })),
+        ).toEqual([
+          {
+            voterId: appByName.get("Maya"),
+            targetIds: [appByName.get("Owen"), appByName.get("Tessa")],
+            nullified: false,
+          },
+          {
+            voterId: appByName.get("Devon"),
+            targetIds: [appByName.get("Owen"), appByName.get("Tessa")],
+            nullified: false,
+          },
+          {
+            voterId: appByName.get("Sora"),
+            targetIds: [appByName.get("Owen"), appByName.get("Tessa")],
+            nullified: false,
+          },
+          {
+            voterId: appByName.get("Tessa"),
+            targetIds: [appByName.get("Maya"), appByName.get("Sora")],
+            nullified: false,
+          },
+          {
+            voterId: appByName.get("Owen"),
+            targetIds: [appByName.get("Maya"), appByName.get("Devon")],
+            nullified: true,
+          },
+        ]);
+
+        // Both Exits point to the same council and keep distinct chronological orders.
+        const ep3Exits = season.exits.filter((exit) => exit.tribalCouncilId === duoCouncil.id);
+
+        expect(ep3Exits.map((exit) => [exit.appearanceId, exit.kind, exit.order])).toEqual([
+          [appByName.get("Owen"), "voted_out", 3],
+          [appByName.get("Tessa"), "voted_out", 4],
+        ]);
+
+        const derivedByName = new Map(
+          derivedSeason.appearances.map((a) => [a.billedName, a] as const),
+        );
+
+        expect(derivedByName.get("Owen")?.bootOrder).toBe(3);
+        expect(derivedByName.get("Tessa")?.bootOrder).toBe(4);
+      }),
+  );
+
+  it.effect(
+    "blocks loudly on invalid pair ballots in Season pipeline (duplicate partner, unresolved partner, or jury pair)",
+    () =>
+      Effect.gen(function* () {
+        const base = makePlainSeasonInput();
+
+        // 1. Pair ballot naming the same Castaway twice.
+        const dupVoters = base.tables.voteTable.voters.map((voter) =>
+          voter.name === "Maya"
+            ? VoterRow.make({
+                ...voter,
+                cells: voter.cells.map((slot, idx) =>
+                  idx === 0 ? [pairVote("Caleb", "Caleb", "kestrel")] : slot,
+                ),
+              })
+            : voter,
+        );
+
+        const dupResult = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            voteTable: VoteTable.make({
+              columns: base.tables.voteTable.columns,
+              voters: dupVoters,
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(dupResult.status).toBe("blocked");
+
+        if (dupResult.status === "blocked") {
+          expect(
+            dupResult.issues.some(
+              (issue) =>
+                issue.kind === "source" &&
+                issue.stage === "assemble" &&
+                issue.errorKind === "inconsistent_data" &&
+                issue.detail.includes("same castaway twice"),
+            ),
+          ).toBe(true);
+        }
+
+        // 2. Pair ballot with an unresolved second partner.
+        const unresolvedVoters = base.tables.voteTable.voters.map((voter) =>
+          voter.name === "Maya"
+            ? VoterRow.make({
+                ...voter,
+                cells: voter.cells.map((slot, idx) =>
+                  idx === 0 ? [pairVote("Caleb", "Mystery", "kestrel")] : slot,
+                ),
+              })
+            : voter,
+        );
+
+        const unresolvedResult = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            voteTable: VoteTable.make({
+              columns: base.tables.voteTable.columns,
+              voters: unresolvedVoters,
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(unresolvedResult.status).toBe("blocked");
+
+        if (unresolvedResult.status === "blocked") {
+          expect(
+            unresolvedResult.issues.some(
+              (issue) =>
+                issue.kind === "source" &&
+                issue.stage === "assemble" &&
+                issue.errorKind === "unresolved_name" &&
+                issue.detail.includes("Mystery"),
+            ),
+          ).toBe(true);
+        }
+
+        // 3. Pair ballot in a Jury Vote column.
+        const juryPairVoters = base.tables.voteTable.voters.map((voter) =>
+          voter.name === "Tessa"
+            ? VoterRow.make({
+                ...voter,
+                cells: voter.cells.map((slot, idx) =>
+                  idx >= 4 ? [pairVote("Maya", "Devon", "vespera")] : slot,
+                ),
+              })
+            : voter,
+        );
+
+        const juryPairResult = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            voteTable: VoteTable.make({
+              columns: base.tables.voteTable.columns,
+              voters: juryPairVoters,
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(juryPairResult.status).toBe("blocked");
+
+        if (juryPairResult.status === "blocked") {
+          expect(
+            juryPairResult.issues.some(
+              (issue) =>
+                issue.kind === "source" &&
+                issue.stage === "assemble" &&
+                issue.errorKind === "inconsistent_data" &&
+                issue.detail.includes("Jury Vote"),
             ),
           ).toBe(true);
         }

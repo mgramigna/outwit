@@ -22,8 +22,10 @@ import {
   type CheckFinding,
   checkSeason,
   CorrectionOverride,
+  countNonNullifiedVotesAgainst,
   EpisodeDeparture,
   EpisodeRow,
+  expandVotesPerTarget,
   FinishBlock,
   FinishEvent,
   PageSource,
@@ -81,7 +83,21 @@ const withInfobox = (
 const date = (iso: string): CalendarDate => CalendarDate.make(iso);
 
 const vote = (target: string, groupKey: string, nullified = false): VoteCell =>
-  VoteCell.cases.vote.make({ target, page: null, nullified, groupKey });
+  VoteCell.cases.vote.make({
+    targets: [{ name: target, page: null }],
+    nullified,
+    groupKey,
+  });
+
+const pairVote = (first: string, second: string, groupKey: string, nullified = false): VoteCell =>
+  VoteCell.cases.vote.make({
+    targets: [
+      { name: first, page: null },
+      { name: second, page: null },
+    ],
+    nullified,
+    groupKey,
+  });
 
 const absent = (): VoteCell => VoteCell.cases.absent.make({});
 const out = (): VoteCell => VoteCell.cases.out.make({});
@@ -958,6 +974,307 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
         expect(maya?.ours).toBe(0);
         expect(maya?.other).toBe(1);
         expect(maya?.oursSource.cell).toBe("no non-nullified ballots in vote table");
+      }),
+  );
+
+  it.effect(
+    "Check 3 (votes_against_vs_votes): applies the Double Duo pair-ballot convention without Acknowledgements and cites pair ballot cells for both partners on mismatch (#73)",
+    () =>
+      Effect.gen(function* () {
+        const base = makePlainSeasonInput();
+
+        // Replace Ep 3 + Ep 4 with a single Ep 3 Double Duo council voting out Owen & Tessa:
+        // Maya & Devon cast non-nullified pair ballots for Owen & Tessa (+1 VA to Owen and Tessa each);
+        // Owen casts a nullified pair ballot for Maya & Devon (0 VA to Maya and Devon);
+        // Tessa plays Shot in the Dark (no_vote).
+        const makeDoubleDuoInput = (votesAgainstOverrides?: Readonly<Record<string, number>>) => {
+          const cast = base.tables.cast.map((row) => {
+            if (row.page === "Caleb Stone") {
+              return CastRow.make({
+                ...row,
+                votesAgainst: votesAgainstOverrides?.["Caleb Stone"] ?? 2,
+              });
+            }
+
+            if (row.page === "Owen Brooks") {
+              return CastRow.make({
+                ...row,
+                // 1 solo (Caleb Ep 1) + 2 non-nullified pair ballots (Maya & Devon Ep 3) = 3
+                votesAgainst: votesAgainstOverrides?.["Owen Brooks"] ?? 3,
+              });
+            }
+
+            if (row.page === "Tessa Cole") {
+              return CastRow.make({
+                ...row,
+                finish: [
+                  FinishBlock.make({
+                    events: [FinishEvent.cases.voted_out.make({ ordinal: 3 })],
+                    juryOrdinal: 2,
+                    day: 12,
+                    raw: "3rd Voted Out / 2nd Jury Member / Day 12",
+                  }),
+                ],
+                // 2 non-nullified pair ballots (Maya & Devon Ep 3) = 2
+                votesAgainst: votesAgainstOverrides?.["Tessa Cole"] ?? 2,
+              });
+            }
+
+            if (row.page === "Devon Park") {
+              return CastRow.make({
+                ...row,
+                // Owen's Ep 3 pair ballot against Maya & Devon is nullified -> 0 VA
+                votesAgainst: votesAgainstOverrides?.["Devon Park"] ?? 0,
+              });
+            }
+
+            if (row.page === "Maya Lin") {
+              return CastRow.make({
+                ...row,
+                // Owen's Ep 3 pair ballot against Maya & Devon is nullified -> 0 VA
+                votesAgainst: votesAgainstOverrides?.["Maya Lin"] ?? 0,
+              });
+            }
+
+            return row;
+          });
+
+          const episodes = [
+            base.tables.episodes[0]!,
+            base.tables.episodes[1]!,
+            EpisodeRow.make({
+              number: 3,
+              title: "Double Duo",
+              airDate: "May 22, 2025",
+              kind: "regular",
+              departures: [
+                EpisodeDeparture.make({
+                  names: ["Owen", "Tessa"],
+                  pages: [null, null],
+                  rounds: ["2-0"],
+                  tribeKey: "vespera",
+                  finish: [
+                    FinishBlock.make({
+                      events: [
+                        FinishEvent.cases.voted_out.make({ ordinal: 2 }),
+                        FinishEvent.cases.voted_out.make({ ordinal: 3 }),
+                      ],
+                      juryOrdinal: 1,
+                      day: 12,
+                      raw: "2nd & 3rd Voted Out / 1st & 2nd Jury Members / Day 12",
+                    }),
+                  ],
+                }),
+              ],
+              sideDepartures: [],
+            }),
+          ];
+
+          const voteTable = VoteTable.make({
+            columns: [
+              base.tables.voteTable.columns[0]!,
+              base.tables.voteTable.columns[1]!,
+              VoteColumn.make({
+                col: 4,
+                phaseLabel: "Merged Tribe",
+                episode: 3,
+                votedOut: VotedOutCell.make({
+                  text: "Owen",
+                  page: "Owen Brooks",
+                  key: "vespera",
+                  marker: false,
+                }),
+                tally: "2-0",
+                tallyId: "3:4",
+                isJury: false,
+              }),
+              VoteColumn.make({
+                col: 5,
+                phaseLabel: "Merged Tribe",
+                episode: 3,
+                votedOut: VotedOutCell.make({
+                  text: "Tessa",
+                  page: "Tessa Cole",
+                  key: "vespera",
+                  marker: false,
+                }),
+                tally: "2-0",
+                tallyId: "3:4",
+                isJury: false,
+              }),
+              VoteColumn.make({
+                ...base.tables.voteTable.columns[4]!,
+                episode: 3,
+              }),
+              VoteColumn.make({
+                ...base.tables.voteTable.columns[5]!,
+                episode: 3,
+              }),
+            ],
+            voters: [
+              VoterRow.make({
+                name: "Maya",
+                page: null,
+                rows: [4],
+                cells: [
+                  [vote("Caleb", "kestrel")],
+                  [absent()],
+                  [pairVote("Owen", "Tessa", "vespera")],
+                  [],
+                  [juryFinalist()],
+                  [juryFinalist()],
+                ],
+              }),
+              VoterRow.make({
+                name: "Devon",
+                page: null,
+                rows: [5],
+                cells: [
+                  [absent()],
+                  [absent()],
+                  [pairVote("Owen", "Tessa", "vespera")],
+                  [],
+                  [juryFinalist()],
+                  [juryFinalist()],
+                ],
+              }),
+              VoterRow.make({
+                name: "Tessa",
+                page: null,
+                rows: [6],
+                cells: [
+                  [absent()],
+                  [absent()],
+                  [noVote()],
+                  [noVote()],
+                  [vote("Maya", "vespera")],
+                  [vote("Maya", "vespera")],
+                ],
+              }),
+              VoterRow.make({
+                name: "Owen",
+                page: null,
+                rows: [7],
+                cells: [
+                  [vote("Caleb", "kestrel")],
+                  [absent()],
+                  [pairVote("Maya", "Devon", "vespera", true)],
+                  [],
+                  [vote("Maya", "vespera")],
+                  [vote("Maya", "vespera")],
+                ],
+              }),
+              VoterRow.make({
+                name: "Nadia",
+                page: null,
+                rows: [8],
+                cells: [
+                  [absent()],
+                  [VoteCell.cases.status.make({ status: "Evacuated" })],
+                  [out()],
+                  [out()],
+                  [out()],
+                  [out()],
+                ],
+              }),
+              VoterRow.make({
+                name: "Caleb",
+                page: null,
+                rows: [9],
+                cells: [[vote("Owen", "kestrel")], [out()], [out()], [out()], [out()], [out()]],
+              }),
+            ],
+          });
+
+          return makePlainSeasonInput({
+            cast,
+            episodes,
+            voteTable,
+            seasonInfobox: withInfobox(base.seasonInfobox, { episodes: 3 }),
+          });
+        };
+
+        // 1. Correct Double Duo Season publishes with zero findings and zero Acknowledgements.
+        const cleanResult = yield* runSeasonPipeline(makeDoubleDuoInput()).pipe(
+          Effect.provide(SecureRandom.layerWebCrypto),
+        );
+
+        expect(cleanResult.status).toBe("published");
+
+        if (cleanResult.status === "published") {
+          const ep3Council = cleanResult.derivedSeason.tribalCouncils[1]!;
+
+          // Reusable convention helpers: 3 ballots in the council expand to 6 scalar per-target
+          // entries (2 per pair ballot), and non-nullified Votes Against credits each partner +1.
+          expect(ep3Council.votes).toHaveLength(3);
+          expect(expandVotesPerTarget(ep3Council.votes)).toHaveLength(6);
+
+          const appByName = new Map(
+            cleanResult.derivedSeason.appearances.map((a) => [a.billedName, a.id] as const),
+          );
+
+          const votesAgainst = countNonNullifiedVotesAgainst(
+            cleanResult.derivedSeason.tribalCouncils,
+          );
+
+          expect(votesAgainst.get(appByName.get("Owen")!)).toBe(3);
+          expect(votesAgainst.get(appByName.get("Tessa")!)).toBe(2);
+          expect(votesAgainst.get(appByName.get("Maya")!)).toBeUndefined();
+          expect(votesAgainst.get(appByName.get("Devon")!)).toBeUndefined();
+        }
+
+        // 2. Disagreement on either pair partner emits a votes_against_vs_votes finding citing
+        //    the Double Duo ballot cells for both partners.
+        const mismatchResult = yield* runSeasonPipeline(
+          makeDoubleDuoInput({
+            "Owen Brooks": 1,
+            "Tessa Cole": 0,
+            "Devon Park": 1,
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(mismatchResult.status).toBe("blocked");
+
+        const findings = findingsOf(mismatchResult);
+
+        expect(findings).toHaveLength(3);
+
+        const owen = findings.find(
+          (f) =>
+            f.check === "votes_against_vs_votes" &&
+            f.subject.kind === "castaway" &&
+            f.subject.wikiPageId === 103,
+        );
+
+        expect(owen?.ours).toBe(3);
+        expect(owen?.other).toBe(1);
+        expect(owen?.oursSource.cell).toBe(
+          "row 9 (Caleb) col 2 (ep 1); row 4 (Maya) col 4 (ep 3); row 5 (Devon) col 4 (ep 3)",
+        );
+
+        const tessa = findings.find(
+          (f) =>
+            f.check === "votes_against_vs_votes" &&
+            f.subject.kind === "castaway" &&
+            f.subject.wikiPageId === 104,
+        );
+
+        expect(tessa?.ours).toBe(2);
+        expect(tessa?.other).toBe(0);
+        expect(tessa?.oursSource.cell).toBe(
+          "row 4 (Maya) col 4 (ep 3); row 5 (Devon) col 4 (ep 3)",
+        );
+
+        const devon = findings.find(
+          (f) =>
+            f.check === "votes_against_vs_votes" &&
+            f.subject.kind === "castaway" &&
+            f.subject.wikiPageId === 105,
+        );
+
+        expect(devon?.ours).toBe(0);
+        expect(devon?.other).toBe(1);
+        expect(devon?.oursSource.cell).toBe("no non-nullified ballots in vote table");
       }),
   );
 

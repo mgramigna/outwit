@@ -448,8 +448,7 @@ const makePlainSeasonInput = (overrides?: {
           cells: [
             [
               VoteCell.cases.vote.make({
-                target: "Caleb",
-                page: null,
+                targets: [{ name: "Caleb", page: null }],
                 nullified: false,
                 groupKey: "kestrel",
               }),
@@ -457,16 +456,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Tessa",
-                page: null,
+                targets: [{ name: "Tessa", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -484,16 +481,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Tessa",
-                page: null,
+                targets: [{ name: "Tessa", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -511,8 +506,7 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -520,16 +514,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.no_vote.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -543,8 +535,7 @@ const makePlainSeasonInput = (overrides?: {
           cells: [
             [
               VoteCell.cases.vote.make({
-                target: "Caleb",
-                page: null,
+                targets: [{ name: "Caleb", page: null }],
                 nullified: false,
                 groupKey: "kestrel",
               }),
@@ -552,8 +543,7 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.absent.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: true,
                 groupKey: "vespera",
               }),
@@ -561,16 +551,14 @@ const makePlainSeasonInput = (overrides?: {
             [VoteCell.cases.out.make({})],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
             ],
             [
               VoteCell.cases.vote.make({
-                target: "Maya",
-                page: null,
+                targets: [{ name: "Maya", page: null }],
                 nullified: false,
                 groupKey: "vespera",
               }),
@@ -597,8 +585,7 @@ const makePlainSeasonInput = (overrides?: {
           cells: [
             [
               VoteCell.cases.vote.make({
-                target: "Owen",
-                page: null,
+                targets: [{ name: "Owen", page: null }],
                 nullified: false,
                 groupKey: "kestrel",
               }),
@@ -1452,8 +1439,7 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
             if (voter.name === "Devon" || voter.name === "Tessa") {
               return [
                 VoteCell.cases.vote.make({
-                  target: "Nadia",
-                  page: null,
+                  targets: [{ name: "Nadia", page: null }],
                   nullified: false,
                   groupKey: "osprey",
                 }),
@@ -1463,8 +1449,7 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
             if (voter.name === "Nadia") {
               return [
                 VoteCell.cases.vote.make({
-                  target: "Devon",
-                  page: null,
+                  targets: [{ name: "Devon", page: null }],
                   nullified: false,
                   groupKey: "osprey",
                 }),
@@ -1599,8 +1584,7 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
             if (idx === 2 && voter.name === "Owen") {
               return [
                 VoteCell.cases.vote.make({
-                  target: "Devon",
-                  page: null,
+                  targets: [{ name: "Devon", page: null }],
                   nullified: false,
                   groupKey: "vespera",
                 }),
@@ -1610,8 +1594,7 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
             if (idx === 3 && voter.name === "Tessa") {
               return [
                 VoteCell.cases.vote.make({
-                  target: "Devon",
-                  page: null,
+                  targets: [{ name: "Devon", page: null }],
                   nullified: false,
                   groupKey: "vespera",
                 }),
@@ -1624,8 +1607,7 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
             ) {
               return [
                 VoteCell.cases.vote.make({
-                  target: "Devon",
-                  page: null,
+                  targets: [{ name: "Devon", page: null }],
                   nullified: false,
                   groupKey: "vespera",
                 }),
@@ -2325,7 +2307,11 @@ describe("ADR 0007 ID stability for Revotes and multi-Exit councils at the Seaso
     () =>
       Effect.gen(function* () {
         const vote = (target: string, groupKey: string): VoteCell =>
-          VoteCell.cases.vote.make({ target, page: null, nullified: false, groupKey });
+          VoteCell.cases.vote.make({
+            targets: [{ name: target, page: null }],
+            nullified: false,
+            groupKey,
+          });
 
         const absent = (): VoteCell => VoteCell.cases.absent.make({});
         const out = (): VoteCell => VoteCell.cases.out.make({});
@@ -2558,7 +2544,11 @@ describe("ADR 0007 ID stability for Revotes and multi-Exit councils at the Seaso
     () =>
       Effect.gen(function* () {
         const vote = (target: string, groupKey: string): VoteCell =>
-          VoteCell.cases.vote.make({ target, page: null, nullified: false, groupKey });
+          VoteCell.cases.vote.make({
+            targets: [{ name: target, page: null }],
+            nullified: false,
+            groupKey,
+          });
 
         const absent = (): VoteCell => VoteCell.cases.absent.make({});
         const out = (): VoteCell => VoteCell.cases.out.make({});
