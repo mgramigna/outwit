@@ -9,7 +9,7 @@ import type {
   TribalCouncilId,
   TribeId,
 } from "../ids.ts";
-import type { Exit, Return, TribalCouncil } from "../tribal-council.ts";
+import type { Exit, ExitKind, Return, TribalCouncil } from "../tribal-council.ts";
 import type { Phase, Tribe, TribeMembership } from "../tribes.ts";
 import type { DatasetViolation } from "../validate.ts";
 import {
@@ -41,6 +41,10 @@ type TimelineEvent =
   | { readonly type: "return"; readonly index: number; readonly entry: Return };
 
 type GameState = "in_game" | "after_game_exit" | "out";
+
+// Losing a duel or a return challenge only ever leaves RI/EoE; quitting can leave either (ADR 0006).
+const SIDE_ONLY_EXIT_KINDS: ReadonlySet<ExitKind> = new Set(["duel", "return_challenge"]);
+const SIDE_EXIT_KINDS: ReadonlySet<ExitKind> = new Set([...SIDE_ONLY_EXIT_KINDS, "quit"]);
 
 function timelineEventOrder(event: TimelineEvent): number {
   return event.type === "exit" ? event.exit.order : event.entry.order;
@@ -936,15 +940,20 @@ function validateTribeMemberships(
         return false;
       }
 
-      return (index.exitsByAppearanceId.get(appearanceId) ?? []).some((exit) => {
-        const exitEpisode = index.episodeById.get(exit.episodeId);
+      // Only the Exit from the game counts: a later Exit from RI/EoE says nothing about the Tribe it played on.
+      const gameExit = timeline[0];
 
-        return (
-          exit.tribalCouncilId === null &&
-          exitEpisode !== undefined &&
-          findPhaseForEpisode(index, exitEpisode.number)?.id === firstPhaseItem.phase.id
-        );
-      });
+      if (gameExit?.type !== "exit") {
+        return false;
+      }
+
+      const exitEpisode = index.episodeById.get(gameExit.exit.episodeId);
+
+      return (
+        gameExit.exit.tribalCouncilId === null &&
+        exitEpisode !== undefined &&
+        findPhaseForEpisode(index, exitEpisode.number)?.id === firstPhaseItem.phase.id
+      );
     };
 
     for (let i = 0; i < season.appearances.length; i++) {
@@ -1136,6 +1145,64 @@ function tribesAtEpisode(
   }
 
   return tribes;
+}
+
+// A membership starting in the Episode of a Return counts as starting after it (ADR 0006). When the
+// council's place relative to that Return is known by order, only the memberships on its side count,
+// so the Tribe a returnee left can't vote them out again after they switch.
+function tribesAtCouncil(
+  appearanceId: AppearanceId,
+  memberships: ReadonlyArray<TribeMembership>,
+  phase: Phase,
+  council: TribalCouncil,
+  councilEpisode: Episode,
+  index: SeasonIndex,
+): ReadonlySet<TribeId> {
+  const firstCouncilExitOrder = index.firstExitOrderByCouncilId.get(council.id);
+
+  const returnsInEpisode = (index.timelineByAppearanceId.get(appearanceId) ?? []).filter(
+    (event) => event.type === "return" && event.entry.episodeId === council.episodeId,
+  );
+
+  if (firstCouncilExitOrder === undefined || returnsInEpisode.length === 0) {
+    return tribesAtEpisode(memberships, phase, councilEpisode.number, index);
+  }
+
+  const phaseStart = index.episodeById.get(phase.startEpisodeId);
+
+  const startsInCouncilEpisode = (membership: TribeMembership): boolean => {
+    const start =
+      membership.startEpisodeId === null
+        ? phaseStart
+        : index.episodeById.get(membership.startEpisodeId);
+
+    return start?.number === councilEpisode.number;
+  };
+
+  const isAfterReturn = returnsInEpisode.some(
+    (event) => timelineEventOrder(event) < firstCouncilExitOrder,
+  );
+
+  if (!isAfterReturn) {
+    return tribesAtEpisode(
+      memberships.filter((membership) => !startsInCouncilEpisode(membership)),
+      phase,
+      councilEpisode.number,
+      index,
+    );
+  }
+
+  const afterReturn = new Set<TribeId>();
+
+  for (const membership of memberships) {
+    if (membership.phaseId === phase.id && startsInCouncilEpisode(membership)) {
+      afterReturn.add(membership.tribeId);
+    }
+  }
+
+  return afterReturn.size > 0
+    ? afterReturn
+    : tribesAtEpisode(memberships, phase, councilEpisode.number, index);
 }
 
 function findPhaseForEpisode(index: SeasonIndex, episodeNumber: number): Phase | undefined {
@@ -1347,10 +1414,12 @@ function validateTribalCouncilsAndVotes(
           const targetTribeIds =
             targetId === undefined || activePhase === undefined
               ? undefined
-              : tribesAtEpisode(
+              : tribesAtCouncil(
+                  targetId,
                   membershipsByAppearanceId.get(targetId) ?? [],
                   activePhase,
-                  councilEpisode.number,
+                  council,
+                  councilEpisode,
                   index,
                 );
 
@@ -1502,12 +1571,46 @@ function validateExitsAndReturns(
   // A Tribal Council's Exit must be an Exit from the game (ADR 0006).
   for (const [appearanceId, events] of index.timelineByAppearanceId) {
     let state: GameState = "in_game";
+    let latestKnownDay: { readonly day: number; readonly order: number } | undefined;
 
     for (const event of events) {
+      const eventDay = event.type === "exit" ? event.exit.day : event.entry.day;
+      const eventOrder = timelineEventOrder(event);
+
+      const eventField =
+        event.type === "exit" ? `exits[${event.index}]` : `returns[${event.index}]`;
+
+      // Unknown Days and equal Days (S27 Laura B. out and back on Day 1) are fine; a known Day going
+      // backwards contradicts the shared chronological order.
+      if (eventDay !== null) {
+        if (latestKnownDay !== undefined && eventDay < latestKnownDay.day) {
+          violations.push({
+            path: formatViolationPath(path, `${eventField}.day`),
+            message: `Order ${eventOrder} for Appearance "${appearanceId}" is on Day ${eventDay}, before Day ${latestKnownDay.day} of its earlier order ${latestKnownDay.order}`,
+          });
+        }
+
+        latestKnownDay = { day: eventDay, order: eventOrder };
+      }
+
       if (event.type === "exit") {
         if (state === "in_game") {
+          if (SIDE_ONLY_EXIT_KINDS.has(event.exit.kind)) {
+            violations.push({
+              path: formatViolationPath(path, `exits[${event.index}].kind`),
+              message: `Exit "${event.exit.id}" (order ${event.exit.order}) for Appearance "${appearanceId}" is an Exit from the game and cannot be "${event.exit.kind}", which only leaves Redemption Island / Edge of Extinction`,
+            });
+          }
+
           state = "after_game_exit";
           continue;
+        }
+
+        if (!SIDE_EXIT_KINDS.has(event.exit.kind)) {
+          violations.push({
+            path: formatViolationPath(path, `exits[${event.index}].kind`),
+            message: `Exit "${event.exit.id}" (order ${event.exit.order}) for Appearance "${appearanceId}" leaves Redemption Island / Edge of Extinction and must be one of ${[...SIDE_EXIT_KINDS].map((kind) => `"${kind}"`).join(", ")}, not "${event.exit.kind}"`,
+          });
         }
 
         if (event.exit.tribalCouncilId !== null) {
@@ -1556,6 +1659,50 @@ function validateFinalTribalCouncil(
 
   if (ftc === null) {
     return;
+  }
+
+  // The Final Tribal Council closes the Season, so "in the game at the end" is only meaningful if no
+  // Exit or Return comes after it: by Episode, or by a known Day within its Episode.
+  const ftcEpisode = index.episodeById.get(ftc.episodeId);
+
+  if (ftcEpisode !== undefined) {
+    const events = [
+      ...season.exits.map((exit, i) => ({
+        field: `exits[${i}]`,
+        label: `Exit "${exit.id}"`,
+        ...exit,
+      })),
+      ...season.returns.map((entry, i) => ({
+        field: `returns[${i}]`,
+        label: `Return "${entry.id}"`,
+        ...entry,
+      })),
+    ];
+
+    for (const event of events) {
+      const eventEpisode = index.episodeById.get(event.episodeId);
+
+      if (eventEpisode === undefined) {
+        continue;
+      }
+
+      if (eventEpisode.number > ftcEpisode.number) {
+        violations.push({
+          path: formatViolationPath(path, `${event.field}.episodeId`),
+          message: `${event.label} is in Episode ${eventEpisode.number}, after the Final Tribal Council in Episode ${ftcEpisode.number}`,
+        });
+      } else if (
+        eventEpisode.number === ftcEpisode.number &&
+        event.day !== null &&
+        ftc.day !== null &&
+        event.day > ftc.day
+      ) {
+        violations.push({
+          path: formatViolationPath(path, `${event.field}.day`),
+          message: `${event.label} is on Day ${event.day}, after the Final Tribal Council on Day ${ftc.day}`,
+        });
+      }
+    }
   }
 
   // Finalists are the Appearances still in the game at the Final Tribal Council (no Exit, or none

@@ -1344,9 +1344,17 @@ describe("validateDataset", () => {
 
         at(fixture.season1.exits, 1).kind = kind;
 
-        const result = validateDataset(fixture.toFiles());
-
-        expect(Result.isSuccess(result)).toBe(true);
+        // Every kind decodes; the two that only leave RI/EoE are then rejected as an Exit from the game.
+        if (kind === "duel" || kind === "return_challenge") {
+          expect(expectViolations(fixture.toFiles())).toEqual([
+            expect.objectContaining({
+              path: "seasons/1.json › exits[1].kind",
+              message: expect.stringContaining("is an Exit from the game"),
+            }),
+          ]);
+        } else {
+          expect(Result.isSuccess(validateDataset(fixture.toFiles()))).toBe(true);
+        }
       }
 
       for (const badKind of ["other", "evacuated"]) {
@@ -1627,6 +1635,206 @@ describe("validateDataset", () => {
         expect.objectContaining({
           path: "seasons/2.json › exits[1].tribalCouncilId",
           message: expect.stringContaining("not an Exit from the game"),
+        }),
+      );
+    });
+
+    it("rejects an Exit kind that contradicts its place in the sequence and accepts quitting from either side", () => {
+      const councilDuel = createBaseDatasetFixture();
+
+      at(councilDuel.season2.exits, 0).kind = "duel";
+
+      expect(expectViolations(councilDuel.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › exits[0].kind",
+          message: expect.stringContaining("is an Exit from the game"),
+        }),
+      );
+
+      const secondVoteOut = createBaseDatasetFixture();
+      const zaraId = at(secondVoteOut.season1.appearances, 5).id;
+      const ep4Id = at(secondVoteOut.season1.episodes, 3).id;
+
+      secondVoteOut.season1.exits.push({
+        id: makeId("ext", 210),
+        appearanceId: zaraId,
+        order: 4,
+        kind: "voted_out",
+        episodeId: ep4Id,
+        day: 11,
+        tribalCouncilId: null,
+      });
+
+      expect(expectViolations(secondVoteOut.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › exits[3].kind",
+          message: expect.stringContaining("leaves Redemption Island / Edge of Extinction"),
+        }),
+      );
+
+      const quitFromSide = createBaseDatasetFixture();
+
+      quitFromSide.season1.exits.push({
+        id: makeId("ext", 211),
+        appearanceId: at(quitFromSide.season1.appearances, 5).id,
+        order: 4,
+        kind: "quit",
+        episodeId: at(quitFromSide.season1.episodes, 3).id,
+        day: 11,
+        tribalCouncilId: null,
+      });
+
+      expect(Result.isSuccess(validateDataset(quitFromSide.toFiles()))).toBe(true);
+    });
+
+    it("rejects an Exit or Return after the Final Tribal Council, by Episode or by a known Day", () => {
+      const laterEpisode = createBaseDatasetFixture();
+      const ftc = requireFtc(laterEpisode.season1.finalTribalCouncil);
+
+      ftc.episodeId = at(laterEpisode.season1.episodes, 2).id;
+      laterEpisode.season1.returns.push({
+        id: makeId("ret", 210),
+        appearanceId: at(laterEpisode.season1.appearances, 5).id,
+        order: 4,
+        kind: "duel",
+        episodeId: at(laterEpisode.season1.episodes, 3).id,
+        day: null,
+      });
+
+      expect(expectViolations(laterEpisode.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › returns[0].episodeId",
+          message: expect.stringContaining("after the Final Tribal Council in Episode 3"),
+        }),
+      );
+
+      const laterDay = createBaseDatasetFixture();
+
+      laterDay.season1.returns.push({
+        id: makeId("ret", 211),
+        appearanceId: at(laterDay.season1.appearances, 5).id,
+        order: 4,
+        kind: "duel",
+        episodeId: at(laterDay.season1.episodes, 3).id,
+        day: 13,
+      });
+
+      expect(expectViolations(laterDay.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › returns[0].day",
+          message: expect.stringContaining("after the Final Tribal Council on Day 12"),
+        }),
+      );
+    });
+
+    it("rejects a known Day that runs backwards within an Appearance's Exits and Returns", () => {
+      const fixture = createBaseDatasetFixture();
+      const owenId = at(fixture.season2.appearances, 2).id;
+
+      fixture.season2.returns.push({
+        id: makeId("ret", 212),
+        appearanceId: owenId,
+        order: 3,
+        kind: "duel",
+        episodeId: at(fixture.season2.episodes, 1).id,
+        day: 2,
+      });
+
+      expect(expectViolations(fixture.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › returns[0].day",
+          message: expect.stringContaining("before Day 4"),
+        }),
+      );
+    });
+
+    it("does not let a later Exit from RI/EoE excuse a missing Phase 1 Tribe Membership", () => {
+      const fixture = createBaseDatasetFixture();
+      const owenId = at(fixture.season2.appearances, 2).id;
+
+      fixture.season2.tribeMemberships = fixture.season2.tribeMemberships.filter(
+        (membership) => membership.appearanceId !== owenId,
+      );
+      fixture.season2.exits.push({
+        id: makeId("ext", 212),
+        appearanceId: owenId,
+        order: 3,
+        kind: "duel",
+        episodeId: at(fixture.season2.episodes, 1).id,
+        day: 5,
+        tribalCouncilId: null,
+      });
+
+      expect(expectViolations(fixture.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › appearances[2].id",
+          message: expect.stringContaining("has no Tribe Membership in Phase 1"),
+        }),
+      );
+    });
+
+    it("judges a returnee's Tribe at a council by the Return's order within its Episode", () => {
+      // Owen is voted out by North (order 1), returns to South in the same Episode (order 2), and is
+      // voted out again (order 3) by the council given in `tribeId`.
+      const buildSwitchedReturnee = (tribeIndex: number) => {
+        const fixture = createBaseDatasetFixture();
+        const season = fixture.season2;
+        const [aliceId, nadiaId, owenId] = [0, 1, 2].map((i) => at(season.appearances, i).id);
+        const ep2Id = at(season.episodes, 1).id;
+        const tribeId = at(season.tribes, tribeIndex).id;
+        const voterId = tribeIndex === 0 ? aliceId : nadiaId;
+        const secondCouncil = at(season.tribalCouncils, 1);
+
+        if (aliceId === undefined || nadiaId === undefined || owenId === undefined) {
+          throw new Error("Expected Season 2 appearances");
+        }
+
+        season.tribeMemberships.push({
+          id: makeId("mbr", 210),
+          appearanceId: owenId,
+          phaseId: at(season.phases, 0).id,
+          tribeId: at(season.tribes, 1).id,
+          startEpisodeId: ep2Id,
+        });
+        season.returns.push({
+          id: makeId("ret", 213),
+          appearanceId: owenId,
+          order: 2,
+          kind: "duel",
+          episodeId: ep2Id,
+          day: 4,
+        });
+        secondCouncil.tribeIds = [tribeId];
+        secondCouncil.votes = [
+          {
+            id: makeId("vot", 210),
+            round: 1,
+            voterId: voterId ?? null,
+            targetIds: [owenId],
+            nullified: false,
+          },
+        ];
+        season.exits = [
+          at(season.exits, 0),
+          {
+            id: makeId("ext", 213),
+            appearanceId: owenId,
+            order: 3,
+            kind: "voted_out",
+            episodeId: ep2Id,
+            day: 5,
+            tribalCouncilId: secondCouncil.id,
+          },
+        ];
+
+        return fixture;
+      };
+
+      expect(Result.isSuccess(validateDataset(buildSwitchedReturnee(1).toFiles()))).toBe(true);
+      expect(expectViolations(buildSwitchedReturnee(0).toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › tribalCouncils[1].votes[0].targetIds[0]",
+          message: expect.stringContaining("did not attend Tribal Council 2"),
         }),
       );
     });
