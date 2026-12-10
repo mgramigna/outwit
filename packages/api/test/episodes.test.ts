@@ -405,6 +405,62 @@ describe("GET /api/v1/episodes/{id}", () => {
     }),
   );
 
+  it.effect(
+    "Season 3 premiere (S3 Ep 1) embeds its unpicked Exit with tribalCouncil null before the voted_out Exit",
+    () =>
+      Effect.gen(function* () {
+        const response = yield* get(web, "/api/v1/episodes/epi_01M9C1Z72HBH78K0PNA6ABMA0V");
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get("content-type")).toBe("application/json");
+        expect(yield* json(response)).toEqual({
+          id: "epi_01M9C1Z72HBH78K0PNA6ABMA0V",
+          season: SEASON_3_SUMMARY,
+          number: 1,
+          kind: "regular",
+          title: "Driftwood",
+          airDate: "2026-09-16",
+          tribalCouncils: [{ id: "tc_01M9C1ZAVKNJSATJPY0VKA64JW", number: 1 }],
+          exits: [
+            {
+              id: "ext_01M9EQA5DK4SSFAXV0WTY0DFZG",
+              appearance: {
+                id: "apr_01M9EQA57Q17N5YCS7EH9F73Q1",
+                castawayId: "cst_01M9EQA515X5N9ZFAE34P7GNV2",
+                billedName: "Milo Grant",
+              },
+              kind: "unpicked",
+              order: 1,
+              day: 2,
+              episode: {
+                id: "epi_01M9C1Z72HBH78K0PNA6ABMA0V",
+                number: 1,
+                title: "Driftwood",
+              },
+              tribalCouncil: null,
+            },
+            {
+              id: "ext_01M9C1ZEXABW0Y9EN2F684Y4PY",
+              appearance: {
+                id: "apr_01M9C1Z60NAWYB5WCWVSRV2W4P",
+                castawayId: "cst_01M9C1Z4VBRQ216VA8E6NYF7BE",
+                billedName: "Cole Whitaker",
+              },
+              kind: "voted_out",
+              order: 2,
+              day: 3,
+              episode: {
+                id: "epi_01M9C1Z72HBH78K0PNA6ABMA0V",
+                number: 1,
+                title: "Driftwood",
+              },
+              tribalCouncil: { id: "tc_01M9C1ZAVKNJSATJPY0VKA64JW", number: 1 },
+            },
+          ],
+        });
+      }),
+  );
+
   it.effect("airing Season 3 Episode returns null airDate and title", () =>
     Effect.gen(function* () {
       const response = yield* get(web, `/api/v1/episodes/${S3_EP5_AIRING_DETAIL.id}`);

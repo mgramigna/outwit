@@ -53,7 +53,7 @@ const sqlStatements = (sql: string): ReadonlyArray<string> => {
   return statements.filter((statement) => statement !== "");
 };
 
-const executeSqlFile = async (db: D1, sql: string) => {
+export const executeSqlFile = async (db: D1, sql: string) => {
   for (const statement of sqlStatements(sql)) {
     await db.prepare(statement).run();
   }

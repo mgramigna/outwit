@@ -25,6 +25,7 @@ export const TribalCouncil = Schema.Struct({
 
 export interface TribalCouncil extends Schema.Schema.Type<typeof TribalCouncil> {}
 
+// Closed set of departure kinds (#51, #47, #59); an unmodelled departure fails validation rather than using "other".
 export const ExitKind = Schema.Literals([
   "voted_out",
   "rock_draw",
@@ -32,7 +33,14 @@ export const ExitKind = Schema.Literals([
   "medevac",
   "quit",
   "removed",
-  "other",
+  "past_votes",
+  "tiebreaker_challenge",
+  "coin_flip",
+  "default",
+  "unpicked",
+  "duel",
+  "return_challenge",
+  "switched",
 ]);
 
 export type ExitKind = typeof ExitKind.Type;
