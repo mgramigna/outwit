@@ -1,0 +1,417 @@
+import { CalendarDate, EpisodeKind, ExitKind, NonNegativeInt, PositiveInt } from "@outwit/domain";
+import { Result, Schema } from "effect";
+import { EpisodeDeparture, FinishBlock, VoteCell, VotedOutCell } from "../extract/schema.ts";
+
+// Shared audit/context fields on every override and acknowledgement entry (ADR 0008).
+// `revision` is context only — a revision bump alone never invalidates an entry.
+const entryMetaFields = {
+  revision: PositiveInt,
+  reason: Schema.NonEmptyString,
+};
+
+export const CastTribeCellValue = Schema.Struct({
+  slug: Schema.NullOr(Schema.NonEmptyString),
+  name: Schema.NullOr(Schema.NonEmptyString),
+  status: Schema.NullOr(Schema.NonEmptyString),
+});
+
+export interface CastTribeCellValue extends Schema.Schema.Type<typeof CastTribeCellValue> {}
+
+// Typed Correction patches, keyed strictly by source keys (never row position or entity IDs).
+export const CastCorrectionPatch = Schema.Union([
+  Schema.Struct({
+    table: Schema.tag("cast"),
+    wikiPageId: PositiveInt,
+    field: Schema.tag("age"),
+    expected: Schema.NullOr(PositiveInt),
+    value: Schema.NullOr(PositiveInt),
+  }),
+  Schema.Struct({
+    table: Schema.tag("cast"),
+    wikiPageId: PositiveInt,
+    field: Schema.tag("hometown"),
+    expected: Schema.NullOr(Schema.NonEmptyString),
+    value: Schema.NullOr(Schema.NonEmptyString),
+  }),
+  Schema.Struct({
+    table: Schema.tag("cast"),
+    wikiPageId: PositiveInt,
+    field: Schema.tag("occupation"),
+    expected: Schema.NullOr(Schema.NonEmptyString),
+    value: Schema.NullOr(Schema.NonEmptyString),
+  }),
+  Schema.Struct({
+    table: Schema.tag("cast"),
+    wikiPageId: PositiveInt,
+    field: Schema.tag("isReturnee"),
+    expected: Schema.Boolean,
+    value: Schema.Boolean,
+  }),
+  Schema.Struct({
+    table: Schema.tag("cast"),
+    wikiPageId: PositiveInt,
+    field: Schema.tag("votesAgainst"),
+    expected: Schema.NullOr(NonNegativeInt),
+    value: Schema.NullOr(NonNegativeInt),
+  }),
+  Schema.Struct({
+    table: Schema.tag("cast"),
+    wikiPageId: PositiveInt,
+    field: Schema.tag("finish"),
+    expected: Schema.Array(FinishBlock),
+    value: Schema.Array(FinishBlock),
+  }),
+  Schema.Struct({
+    table: Schema.tag("cast"),
+    wikiPageId: PositiveInt,
+    field: Schema.tag("returnStatus"),
+    expected: Schema.NullOr(Schema.Array(FinishBlock)),
+    value: Schema.NullOr(Schema.Array(FinishBlock)),
+  }),
+  Schema.Struct({
+    table: Schema.tag("cast"),
+    wikiPageId: PositiveInt,
+    phaseLabel: Schema.NonEmptyString,
+    field: Schema.tag("tribe"),
+    expected: CastTribeCellValue,
+    value: CastTribeCellValue,
+  }),
+]).pipe(Schema.toTaggedUnion("field"));
+
+export type CastCorrectionPatch = typeof CastCorrectionPatch.Type;
+
+export const EpguideCorrectionPatch = Schema.Union([
+  Schema.Struct({
+    table: Schema.tag("epguide"),
+    episode: PositiveInt,
+    field: Schema.tag("title"),
+    expected: Schema.NullOr(Schema.NonEmptyString),
+    value: Schema.NullOr(Schema.NonEmptyString),
+  }),
+  Schema.Struct({
+    table: Schema.tag("epguide"),
+    episode: PositiveInt,
+    field: Schema.tag("airDate"),
+    expected: Schema.NullOr(Schema.NonEmptyString),
+    value: Schema.NullOr(Schema.NonEmptyString),
+  }),
+  Schema.Struct({
+    table: Schema.tag("epguide"),
+    episode: PositiveInt,
+    field: Schema.tag("kind"),
+    expected: EpisodeKind,
+    value: EpisodeKind,
+  }),
+  Schema.Struct({
+    table: Schema.tag("epguide"),
+    episode: PositiveInt,
+    field: Schema.tag("departures"),
+    expected: Schema.Array(EpisodeDeparture),
+    value: Schema.Array(EpisodeDeparture),
+  }),
+  Schema.Struct({
+    table: Schema.tag("epguide"),
+    episode: PositiveInt,
+    field: Schema.tag("sideDepartures"),
+    expected: Schema.Array(EpisodeDeparture),
+    value: Schema.Array(EpisodeDeparture),
+  }),
+]).pipe(Schema.toTaggedUnion("field"));
+
+export type EpguideCorrectionPatch = typeof EpguideCorrectionPatch.Type;
+
+export const VoteTableCorrectionPatch = Schema.Union([
+  Schema.Struct({
+    table: Schema.tag("votetable"),
+    episode: PositiveInt,
+    ordinal: PositiveInt,
+    field: Schema.tag("phaseLabel"),
+    expected: Schema.String,
+    value: Schema.String,
+  }),
+  Schema.Struct({
+    table: Schema.tag("votetable"),
+    episode: PositiveInt,
+    ordinal: PositiveInt,
+    field: Schema.tag("episode"),
+    expected: PositiveInt,
+    value: PositiveInt,
+  }),
+  Schema.Struct({
+    table: Schema.tag("votetable"),
+    episode: PositiveInt,
+    ordinal: PositiveInt,
+    field: Schema.tag("votedOut"),
+    expected: VotedOutCell,
+    value: VotedOutCell,
+  }),
+  Schema.Struct({
+    table: Schema.tag("votetable"),
+    episode: PositiveInt,
+    ordinal: PositiveInt,
+    field: Schema.tag("tally"),
+    expected: Schema.String,
+    value: Schema.String,
+  }),
+  Schema.Struct({
+    table: Schema.tag("votetable"),
+    episode: PositiveInt,
+    ordinal: PositiveInt,
+    voterWikiPageId: PositiveInt,
+    ballotOrdinal: Schema.optionalKey(PositiveInt),
+    field: Schema.tag("cell"),
+    expected: VoteCell,
+    value: VoteCell,
+  }),
+  Schema.Struct({
+    table: Schema.tag("votetable"),
+    voterWikiPageId: PositiveInt,
+    field: Schema.tag("juryCell"),
+    expected: VoteCell,
+    value: VoteCell,
+  }),
+]).pipe(Schema.toTaggedUnion("field"));
+
+export type VoteTableCorrectionPatch = typeof VoteTableCorrectionPatch.Type;
+
+export const InfoboxCorrectionPatch = Schema.Union([
+  Schema.Struct({
+    table: Schema.tag("infobox"),
+    field: Schema.tag("location"),
+    expected: Schema.NullOr(Schema.NonEmptyString),
+    value: Schema.NullOr(Schema.NonEmptyString),
+  }),
+  Schema.Struct({
+    table: Schema.tag("infobox"),
+    field: Schema.tag("filmingStart"),
+    expected: Schema.NullOr(CalendarDate),
+    value: Schema.NullOr(CalendarDate),
+  }),
+  Schema.Struct({
+    table: Schema.tag("infobox"),
+    field: Schema.tag("filmingEnd"),
+    expected: Schema.NullOr(CalendarDate),
+    value: Schema.NullOr(CalendarDate),
+  }),
+  Schema.Struct({
+    table: Schema.tag("infobox"),
+    field: Schema.tag("premiereDate"),
+    expected: Schema.NullOr(CalendarDate),
+    value: Schema.NullOr(CalendarDate),
+  }),
+  Schema.Struct({
+    table: Schema.tag("infobox"),
+    field: Schema.tag("finaleDate"),
+    expected: Schema.NullOr(CalendarDate),
+    value: Schema.NullOr(CalendarDate),
+  }),
+  Schema.Struct({
+    table: Schema.tag("infobox"),
+    field: Schema.tag("dayCount"),
+    expected: Schema.NullOr(PositiveInt),
+    value: Schema.NullOr(PositiveInt),
+  }),
+]).pipe(Schema.toTaggedUnion("field"));
+
+export type InfoboxCorrectionPatch = typeof InfoboxCorrectionPatch.Type;
+
+export const CastawayCorrectionPatch = Schema.Struct({
+  table: Schema.tag("castaway"),
+  wikiPageId: PositiveInt,
+  field: Schema.tag("birthDate"),
+  expected: Schema.NullOr(CalendarDate),
+  value: Schema.NullOr(CalendarDate),
+});
+
+export interface CastawayCorrectionPatch extends Schema.Schema.Type<
+  typeof CastawayCorrectionPatch
+> {}
+
+export const CorrectionPatch = Schema.Union([
+  CastCorrectionPatch,
+  EpguideCorrectionPatch,
+  VoteTableCorrectionPatch,
+  InfoboxCorrectionPatch,
+  CastawayCorrectionPatch,
+]);
+
+export type CorrectionPatch = typeof CorrectionPatch.Type;
+
+export const CorrectionOverride = Schema.Struct({
+  kind: Schema.tag("correction"),
+  patch: CorrectionPatch,
+  ...entryMetaFields,
+});
+
+export interface CorrectionOverride extends Schema.Schema.Type<typeof CorrectionOverride> {}
+
+// Closed set of Supplements consumed by assemble (ADR 0008, #67).
+export const AliasSupplement = Schema.Struct({
+  kind: Schema.tag("alias"),
+  shortName: Schema.NonEmptyString,
+  wikiPageId: PositiveInt,
+  ...entryMetaFields,
+});
+
+export interface AliasSupplement extends Schema.Schema.Type<typeof AliasSupplement> {}
+
+export const ExitKindSupplement = Schema.Struct({
+  kind: Schema.tag("exitKind"),
+  wikiPageId: PositiveInt,
+  episode: PositiveInt,
+  exitKind: ExitKind,
+  ...entryMetaFields,
+});
+
+export interface ExitKindSupplement extends Schema.Schema.Type<typeof ExitKindSupplement> {}
+
+// Nullable personal facts eligible for takedown without restating the removed value (#53, #67).
+export const NullFieldName = Schema.Literals(["birthDate", "age", "hometown", "occupation"]);
+
+export type NullFieldName = typeof NullFieldName.Type;
+
+export const NullFieldSupplement = Schema.Struct({
+  kind: Schema.tag("nullField"),
+  wikiPageId: PositiveInt,
+  field: NullFieldName,
+  ...entryMetaFields,
+});
+
+export interface NullFieldSupplement extends Schema.Schema.Type<typeof NullFieldSupplement> {}
+
+export const SupplementOverride = Schema.Union([
+  AliasSupplement,
+  ExitKindSupplement,
+  NullFieldSupplement,
+]).pipe(Schema.toTaggedUnion("kind"));
+
+export type SupplementOverride = typeof SupplementOverride.Type;
+
+export const SeasonOverride = Schema.Union([
+  CorrectionOverride,
+  AliasSupplement,
+  ExitKindSupplement,
+  NullFieldSupplement,
+]).pipe(Schema.toTaggedUnion("kind"));
+
+export type SeasonOverride = typeof SeasonOverride.Type;
+
+// Source-keyed subjects for cross-check Acknowledgements (decoded here, consumed in #68).
+export const AcknowledgementSubject = Schema.Union([
+  Schema.Struct({ kind: Schema.tag("season") }),
+  Schema.Struct({ kind: Schema.tag("castaway"), wikiPageId: PositiveInt }),
+  Schema.Struct({ kind: Schema.tag("episode"), episode: PositiveInt }),
+  Schema.Struct({
+    kind: Schema.tag("tribalCouncil"),
+    episode: PositiveInt,
+    ordinal: PositiveInt,
+  }),
+  Schema.Struct({ kind: Schema.tag("phase"), phaseLabel: Schema.NonEmptyString }),
+  Schema.Struct({ kind: Schema.tag("tribe"), tribeLabel: Schema.NonEmptyString }),
+  Schema.Struct({
+    kind: Schema.tag("membership"),
+    wikiPageId: PositiveInt,
+    phaseLabel: Schema.NonEmptyString,
+  }),
+]).pipe(Schema.toTaggedUnion("kind"));
+
+export type AcknowledgementSubject = typeof AcknowledgementSubject.Type;
+
+export const Acknowledgement = Schema.Struct({
+  check: Schema.NonEmptyString,
+  subject: AcknowledgementSubject,
+  ours: Schema.Json,
+  other: Schema.Json,
+  ...entryMetaFields,
+});
+
+export interface Acknowledgement extends Schema.Schema.Type<typeof Acknowledgement> {}
+
+// Wire format for packages/scraper/overrides/<n>.json.
+export const SeasonOverridesFile = Schema.Struct({
+  overrides: Schema.optionalKey(Schema.Array(SeasonOverride)),
+  acknowledgements: Schema.optionalKey(Schema.Array(Acknowledgement)),
+});
+
+export interface SeasonOverridesFile extends Schema.Schema.Type<typeof SeasonOverridesFile> {}
+
+// Normalized overrides payload passed through the Season pipeline.
+export const SeasonOverrides = Schema.Struct({
+  overrides: Schema.Array(SeasonOverride),
+  acknowledgements: Schema.Array(Acknowledgement),
+});
+
+export interface SeasonOverrides extends Schema.Schema.Type<typeof SeasonOverrides> {}
+
+export const emptySeasonOverrides: SeasonOverrides = SeasonOverrides.make({
+  overrides: [],
+  acknowledgements: [],
+});
+
+const SeasonOverridesFileFromJson = Schema.fromJsonString(SeasonOverridesFile);
+
+const STRICT_DECODE_OPTIONS = {
+  errors: "all",
+  onExcessProperty: "error",
+} as const;
+
+const normalizeOverridesFile = (file: SeasonOverridesFile): SeasonOverrides =>
+  SeasonOverrides.make({
+    overrides: file.overrides ?? [],
+    acknowledgements: file.acknowledgements ?? [],
+  });
+
+export const decodeSeasonOverridesJson = (
+  rawJson: string,
+): Result.Result<SeasonOverrides, Schema.SchemaError> =>
+  Result.map(
+    Schema.decodeResult(SeasonOverridesFileFromJson)(rawJson, STRICT_DECODE_OPTIONS),
+    normalizeOverridesFile,
+  );
+
+export const formatCorrectionKey = (patch: CorrectionPatch): string => {
+  switch (patch.table) {
+    case "cast":
+      return patch.field === "tribe"
+        ? `correction:cast:wikiPageId=${patch.wikiPageId}:phase="${patch.phaseLabel}":tribe`
+        : `correction:cast:wikiPageId=${patch.wikiPageId}:${patch.field}`;
+
+    case "epguide":
+      return `correction:epguide:ep=${patch.episode}:${patch.field}`;
+
+    case "votetable":
+      switch (patch.field) {
+        case "cell": {
+          const ballotSuffix =
+            patch.ballotOrdinal === undefined ? "" : `:ballot=${patch.ballotOrdinal}`;
+
+          return `correction:votetable:ep=${patch.episode},ord=${patch.ordinal}:voter=${patch.voterWikiPageId}${ballotSuffix}:cell`;
+        }
+
+        case "juryCell":
+          return `correction:votetable:jury:voter=${patch.voterWikiPageId}:juryCell`;
+
+        default:
+          return `correction:votetable:ep=${patch.episode},ord=${patch.ordinal}:${patch.field}`;
+      }
+
+    case "infobox":
+      return `correction:infobox:${patch.field}`;
+
+    case "castaway":
+      return `correction:castaway:wikiPageId=${patch.wikiPageId}:${patch.field}`;
+  }
+};
+
+export const formatSupplementKey = (supplement: SupplementOverride): string => {
+  switch (supplement.kind) {
+    case "alias":
+      return `supplement:alias:"${supplement.shortName}"->wikiPageId=${supplement.wikiPageId}`;
+
+    case "exitKind":
+      return `supplement:exitKind:wikiPageId=${supplement.wikiPageId}:ep=${supplement.episode}`;
+
+    case "nullField":
+      return `supplement:nullField:wikiPageId=${supplement.wikiPageId}:${supplement.field}`;
+  }
+};

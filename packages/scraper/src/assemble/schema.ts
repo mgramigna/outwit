@@ -17,7 +17,13 @@ export const CastawayFact = Schema.Struct({
 
 export interface CastawayFact extends Schema.Schema.Type<typeof CastawayFact> {}
 
-export const SourceIssueStage = Schema.Literals(["extract", "link", "assemble", "id_match"]);
+export const SourceIssueStage = Schema.Literals([
+  "extract",
+  "link",
+  "override",
+  "assemble",
+  "id_match",
+]);
 
 export type SourceIssueStage = typeof SourceIssueStage.Type;
 

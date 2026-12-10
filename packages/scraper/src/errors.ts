@@ -277,3 +277,33 @@ export class LedgerError extends Schema.TaggedError<
     return `Ledger ${this.operation} failed for ${this.path}: ${this.detail}`;
   }
 }
+
+export class OverrideDecodeError extends Schema.TaggedError<
+  OverrideDecodeError,
+  { readonly brand: unique symbol }
+>()("OverrideDecodeError", {
+  season: PositiveInt,
+  path: Schema.String,
+  key: Schema.NonEmptyString,
+  detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get [CliError.userMessage](): string {
+    return `Override decode failed for Season ${this.season} (${this.key}): ${this.detail}`;
+  }
+}
+
+export class OverrideIoError extends Schema.TaggedError<
+  OverrideIoError,
+  { readonly brand: unique symbol }
+>()("OverrideIoError", {
+  season: PositiveInt,
+  path: Schema.String,
+  operation: Schema.String,
+  detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get [CliError.userMessage](): string {
+    return `Override ${this.operation} failed for Season ${this.season} (${this.path}): ${this.detail}`;
+  }
+}

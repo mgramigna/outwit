@@ -813,9 +813,18 @@ describe("scraper CLI", () => {
             votetable: { page: "Template:S99votetable", revId: 990003 },
           });
           expect(decoded.cast).toHaveLength(6);
+          expect(decoded.cast[0]?.name).toBe("Caleb Stone");
           expect(decoded.episodes).toHaveLength(4);
           expect(decoded.voteTable.columns).toHaveLength(6);
           expect(decoded.voteTable.voters).toHaveLength(6);
+          expect(decoded.voteTable.voters[0]?.page).toBeNull();
+          expect(decoded.voteTable.voters[0]?.cells[0]?.[0]).toEqual({
+            kind: "vote",
+            target: "Caleb",
+            page: null,
+            nullified: false,
+            groupKey: "kestrel",
+          });
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
   );

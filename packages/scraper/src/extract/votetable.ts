@@ -27,6 +27,15 @@ const UNSUPPORTED_VOTE_STATUSES = new Set([
 ]);
 
 const PLAIN_VOTE_STATUSES = new Set(["Eliminated", "Evacuated", "Quit", "Ejected"]);
+const NO_VOTE_TALLY_RE = /^no\s+vote$/i;
+
+export const isNoVoteColumn = (column: VoteColumn): boolean =>
+  NO_VOTE_TALLY_RE.test(column.tally.trim());
+
+// Shared classification used by both override indexing and Season assembly so Tribal Council
+// (Episode, ordinal) keys match real councils and skip jury, round-marker, and No-vote columns.
+export const isTribalCouncilColumn = (column: VoteColumn): boolean =>
+  !column.isJury && !column.votedOut.marker && !isNoVoteColumn(column);
 
 const locateVoteTable = Effect.fn("Extract.locateVoteTable")(function* (
   doc: HtmlDocument,
@@ -319,6 +328,7 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
 
   return VoteCell.cases.vote.make({
     target: text,
+    page: cell.links[0] ?? null,
     nullified: cell.struck,
     groupKey: key,
   });
@@ -596,6 +606,7 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
     voters.push(
       VoterRow.make({
         name: voterName,
+        page: nameCell.links[0] ?? null,
         rows: [rowIndex],
         cells: voterCells,
       }),
