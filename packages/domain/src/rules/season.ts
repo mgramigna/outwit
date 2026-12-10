@@ -1147,9 +1147,11 @@ function tribesAtEpisode(
   return tribes;
 }
 
-// A membership starting in the Episode of a Return counts as starting after it (ADR 0006). When the
-// council's place relative to that Return is known by order, only the memberships on its side count,
-// so the Tribe a returnee left can't vote them out again after they switch.
+// A move starting in the Episode of a Return counts as starting after it (ADR 0006). When the
+// council's place relative to that Return is known by order, the move counts only after it, so neither
+// the Tribe a returnee left nor the one they join can target them on the wrong side of the switch. A
+// Phase-start membership is where the Appearance was before the Return (S27's Episode 1 switch), or,
+// with no move, where it went (S7's vote-back into the merge).
 function tribesAtCouncil(
   appearanceId: AppearanceId,
   memberships: ReadonlyArray<TribeMembership>,
@@ -1168,41 +1170,27 @@ function tribesAtCouncil(
     return tribesAtEpisode(memberships, phase, councilEpisode.number, index);
   }
 
-  const phaseStart = index.episodeById.get(phase.startEpisodeId);
+  const isMoveInCouncilEpisode = (membership: TribeMembership): boolean =>
+    membership.phaseId === phase.id &&
+    membership.startEpisodeId !== null &&
+    index.episodeById.get(membership.startEpisodeId)?.number === councilEpisode.number;
 
-  const startsInCouncilEpisode = (membership: TribeMembership): boolean => {
-    const start =
-      membership.startEpisodeId === null
-        ? phaseStart
-        : index.episodeById.get(membership.startEpisodeId);
-
-    return start?.number === councilEpisode.number;
-  };
+  const moves = memberships.filter(isMoveInCouncilEpisode);
 
   const isAfterReturn = returnsInEpisode.some(
     (event) => timelineEventOrder(event) < firstCouncilExitOrder,
   );
 
-  if (!isAfterReturn) {
-    return tribesAtEpisode(
-      memberships.filter((membership) => !startsInCouncilEpisode(membership)),
-      phase,
-      councilEpisode.number,
-      index,
-    );
+  if (isAfterReturn && moves.length > 0) {
+    return new Set(moves.map((membership) => membership.tribeId));
   }
 
-  const afterReturn = new Set<TribeId>();
-
-  for (const membership of memberships) {
-    if (membership.phaseId === phase.id && startsInCouncilEpisode(membership)) {
-      afterReturn.add(membership.tribeId);
-    }
-  }
-
-  return afterReturn.size > 0
-    ? afterReturn
-    : tribesAtEpisode(memberships, phase, councilEpisode.number, index);
+  return tribesAtEpisode(
+    memberships.filter((membership) => !isMoveInCouncilEpisode(membership)),
+    phase,
+    councilEpisode.number,
+    index,
+  );
 }
 
 function findPhaseForEpisode(index: SeasonIndex, episodeNumber: number): Phase | undefined {
@@ -1320,6 +1308,41 @@ function validateTribalCouncilsAndVotes(
     },
     violations,
   );
+
+  // Councils are numbered chronologically, so each one's linked Exits come after the previous one's.
+  // Eligibility at a council is judged by its Exit order, which must not contradict its number.
+  const lastExitOrderByCouncilId = new Map<TribalCouncilId, number>();
+
+  for (const exit of season.exits) {
+    if (exit.tribalCouncilId !== null) {
+      lastExitOrderByCouncilId.set(
+        exit.tribalCouncilId,
+        Math.max(lastExitOrderByCouncilId.get(exit.tribalCouncilId) ?? 0, exit.order),
+      );
+    }
+  }
+
+  let previousCouncil: { readonly number: number; readonly lastExitOrder: number } | undefined;
+
+  for (const { council, i } of season.tribalCouncils
+    .map((council, i) => ({ council, i }))
+    .toSorted((a, b) => a.council.number - b.council.number)) {
+    const firstExitOrder = index.firstExitOrderByCouncilId.get(council.id);
+    const lastExitOrder = lastExitOrderByCouncilId.get(council.id);
+
+    if (firstExitOrder === undefined || lastExitOrder === undefined) {
+      continue;
+    }
+
+    if (previousCouncil !== undefined && firstExitOrder <= previousCouncil.lastExitOrder) {
+      violations.push({
+        path: formatViolationPath(path, `tribalCouncils[${i}].number`),
+        message: `Tribal Council ${council.number} has an Exit at order ${firstExitOrder}, not after Tribal Council ${previousCouncil.number}'s Exit at order ${previousCouncil.lastExitOrder}`,
+      });
+    }
+
+    previousCouncil = { number: council.number, lastExitOrder };
+  }
 
   for (let i = 0; i < season.tribalCouncils.length; i++) {
     const council = season.tribalCouncils[i];
@@ -1504,6 +1527,33 @@ function validateExitsAndReturns(
   // Shared chronological order agrees with Episode order (higher order never in an earlier Episode).
   const timelineByOrder = timeline.toSorted(compareTimelineEvents);
 
+  // It agrees with known Days too. Unknown Days and equal Days (S27 Laura B. out and back on Day 1)
+  // are fine; a known Day going backwards would let someone vote before they came back.
+  let latestKnownDay: { readonly day: number; readonly order: number } | undefined;
+
+  for (const item of timelineByOrder) {
+    const itemDay = item.type === "exit" ? item.exit.day : item.entry.day;
+    const itemOrder = timelineEventOrder(item);
+
+    if (itemDay === null) {
+      continue;
+    }
+
+    if (latestKnownDay !== undefined && itemDay < latestKnownDay.day) {
+      const field =
+        item.type === "exit" ? `exits[${item.index}].day` : `returns[${item.index}].day`;
+
+      violations.push({
+        path: formatViolationPath(path, field),
+        message: `${item.type === "exit" ? "Exit" : "Return"} order ${itemOrder} is on Day ${itemDay}, before Day ${latestKnownDay.day} of the earlier order ${latestKnownDay.order}`,
+      });
+    }
+
+    if (latestKnownDay === undefined || itemDay > latestKnownDay.day) {
+      latestKnownDay = { day: itemDay, order: itemOrder };
+    }
+  }
+
   let maxOrderSoFar: number | undefined;
   let maxOrderLabelSoFar: string | undefined;
   let maxEpisodeNumberSoFar: number | undefined;
@@ -1571,28 +1621,8 @@ function validateExitsAndReturns(
   // A Tribal Council's Exit must be an Exit from the game (ADR 0006).
   for (const [appearanceId, events] of index.timelineByAppearanceId) {
     let state: GameState = "in_game";
-    let latestKnownDay: { readonly day: number; readonly order: number } | undefined;
 
     for (const event of events) {
-      const eventDay = event.type === "exit" ? event.exit.day : event.entry.day;
-      const eventOrder = timelineEventOrder(event);
-
-      const eventField =
-        event.type === "exit" ? `exits[${event.index}]` : `returns[${event.index}]`;
-
-      // Unknown Days and equal Days (S27 Laura B. out and back on Day 1) are fine; a known Day going
-      // backwards contradicts the shared chronological order.
-      if (eventDay !== null) {
-        if (latestKnownDay !== undefined && eventDay < latestKnownDay.day) {
-          violations.push({
-            path: formatViolationPath(path, `${eventField}.day`),
-            message: `Order ${eventOrder} for Appearance "${appearanceId}" is on Day ${eventDay}, before Day ${latestKnownDay.day} of its earlier order ${latestKnownDay.order}`,
-          });
-        }
-
-        latestKnownDay = { day: eventDay, order: eventOrder };
-      }
-
       if (event.type === "exit") {
         if (state === "in_game") {
           if (SIDE_ONLY_EXIT_KINDS.has(event.exit.kind)) {
@@ -1662,7 +1692,7 @@ function validateFinalTribalCouncil(
   }
 
   // The Final Tribal Council closes the Season, so "in the game at the end" is only meaningful if no
-  // Exit or Return comes after it: by Episode, or by a known Day within its Episode.
+  // Exit or Return comes after it: by Episode, or by a known Day (Days count across the whole Season).
   const ftcEpisode = index.episodeById.get(ftc.episodeId);
 
   if (ftcEpisode !== undefined) {
@@ -1691,12 +1721,7 @@ function validateFinalTribalCouncil(
           path: formatViolationPath(path, `${event.field}.episodeId`),
           message: `${event.label} is in Episode ${eventEpisode.number}, after the Final Tribal Council in Episode ${ftcEpisode.number}`,
         });
-      } else if (
-        eventEpisode.number === ftcEpisode.number &&
-        event.day !== null &&
-        ftc.day !== null &&
-        event.day > ftc.day
-      ) {
+      } else if (event.day !== null && ftc.day !== null && event.day > ftc.day) {
         violations.push({
           path: formatViolationPath(path, `${event.field}.day`),
           message: `${event.label} is on Day ${event.day}, after the Final Tribal Council on Day ${ftc.day}`,

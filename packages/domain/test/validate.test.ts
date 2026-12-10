@@ -1725,9 +1725,28 @@ describe("validateDataset", () => {
           message: expect.stringContaining("after the Final Tribal Council on Day 12"),
         }),
       );
+
+      // A known Day after the Final Tribal Council's counts even in an earlier Episode.
+      const laterDayEarlierEpisode = createBaseDatasetFixture();
+
+      laterDayEarlierEpisode.season1.returns.push({
+        id: makeId("ret", 215),
+        appearanceId: at(laterDayEarlierEpisode.season1.appearances, 5).id,
+        order: 4,
+        kind: "duel",
+        episodeId: at(laterDayEarlierEpisode.season1.episodes, 2).id,
+        day: 13,
+      });
+
+      expect(expectViolations(laterDayEarlierEpisode.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › returns[0].day",
+          message: expect.stringContaining("after the Final Tribal Council on Day 12"),
+        }),
+      );
     });
 
-    it("rejects a known Day that runs backwards within an Appearance's Exits and Returns", () => {
+    it("rejects a known Day that runs backwards along the Season's shared Exit/Return order", () => {
       const fixture = createBaseDatasetFixture();
       const owenId = at(fixture.season2.appearances, 2).id;
 
@@ -1743,7 +1762,46 @@ describe("validateDataset", () => {
       expect(expectViolations(fixture.toFiles())).toContainEqual(
         expect.objectContaining({
           path: "seasons/2.json › returns[0].day",
-          message: expect.stringContaining("before Day 4"),
+          message: expect.stringContaining("before Day 5"),
+        }),
+      );
+
+      // Across Appearances: Owen returns on Day 6 (order 2), then votes at Priya's Day 5 council (order 3).
+      const crossAppearance = createBaseDatasetFixture();
+      const season = crossAppearance.season2;
+
+      at(season.exits, 1).order = 3;
+      season.returns.push({
+        id: makeId("ret", 214),
+        appearanceId: at(season.appearances, 2).id,
+        order: 2,
+        kind: "duel",
+        episodeId: at(season.episodes, 1).id,
+        day: 6,
+      });
+
+      expect(expectViolations(crossAppearance.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › exits[1].day",
+          message: expect.stringContaining("before Day 6"),
+        }),
+      );
+    });
+
+    it("rejects linked Exit orders that contradict Tribal Council numbering, even with unknown Days", () => {
+      const fixture = createBaseDatasetFixture();
+
+      at(fixture.season2.exits, 0).order = 2;
+      at(fixture.season2.exits, 1).order = 1;
+
+      for (const exit of fixture.season2.exits) {
+        exit.day = null;
+      }
+
+      expect(expectViolations(fixture.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › tribalCouncils[1].number",
+          message: expect.stringContaining("not after Tribal Council 1"),
         }),
       );
     });
@@ -1774,69 +1832,88 @@ describe("validateDataset", () => {
     });
 
     it("judges a returnee's Tribe at a council by the Return's order within its Episode", () => {
-      // Owen is voted out by North (order 1), returns to South in the same Episode (order 2), and is
-      // voted out again (order 3) by the council given in `tribeId`.
-      const buildSwitchedReturnee = (tribeIndex: number) => {
+      // Owen (North) is voted out at council 1 (order 1), returns and moves to South in the same
+      // Episode (order 2), and is voted out again at council 2 (order 3). Each council is attended by
+      // the Tribe given; North is 0 and South is 1. Episode 0 is the Phase's start Episode (S27-style).
+      const buildSwitchedReturnee = (
+        episodeIndex: number,
+        firstTribeIndex: number,
+        secondTribeIndex: number,
+      ) => {
         const fixture = createBaseDatasetFixture();
         const season = fixture.season2;
-        const [aliceId, nadiaId, owenId] = [0, 1, 2].map((i) => at(season.appearances, i).id);
-        const ep2Id = at(season.episodes, 1).id;
-        const tribeId = at(season.tribes, tribeIndex).id;
-        const voterId = tribeIndex === 0 ? aliceId : nadiaId;
-        const secondCouncil = at(season.tribalCouncils, 1);
-
-        if (aliceId === undefined || nadiaId === undefined || owenId === undefined) {
-          throw new Error("Expected Season 2 appearances");
-        }
+        const aliceId = at(season.appearances, 0).id;
+        const nadiaId = at(season.appearances, 1).id;
+        const owenId = at(season.appearances, 2).id;
+        const episodeId = at(season.episodes, episodeIndex).id;
+        const councils = [at(season.tribalCouncils, 0), at(season.tribalCouncils, 1)];
 
         season.tribeMemberships.push({
           id: makeId("mbr", 210),
           appearanceId: owenId,
           phaseId: at(season.phases, 0).id,
           tribeId: at(season.tribes, 1).id,
-          startEpisodeId: ep2Id,
+          startEpisodeId: episodeId,
         });
         season.returns.push({
           id: makeId("ret", 213),
           appearanceId: owenId,
           order: 2,
           kind: "duel",
-          episodeId: ep2Id,
-          day: 4,
+          episodeId,
+          day: 2,
         });
-        secondCouncil.tribeIds = [tribeId];
-        secondCouncil.votes = [
-          {
-            id: makeId("vot", 210),
-            round: 1,
-            voterId: voterId ?? null,
-            targetIds: [owenId],
-            nullified: false,
-          },
-        ];
-        season.exits = [
-          at(season.exits, 0),
-          {
-            id: makeId("ext", 213),
+        season.exits = councils.map((council, c) => {
+          const tribeIndex = c === 0 ? firstTribeIndex : secondTribeIndex;
+
+          council.episodeId = episodeId;
+          council.day = 2 + c;
+          council.tribeIds = [at(season.tribes, tribeIndex).id];
+          council.votes = [
+            {
+              id: makeId("vot", 210 + c),
+              round: 1,
+              voterId: tribeIndex === 0 ? aliceId : nadiaId,
+              targetIds: [owenId],
+              nullified: false,
+            },
+          ];
+
+          return {
+            id: makeId("ext", 213 + c),
             appearanceId: owenId,
-            order: 3,
-            kind: "voted_out",
-            episodeId: ep2Id,
-            day: 5,
-            tribalCouncilId: secondCouncil.id,
-          },
-        ];
+            order: c === 0 ? 1 : 3,
+            kind: "voted_out" as const,
+            episodeId,
+            day: 2 + c,
+            tribalCouncilId: council.id,
+          };
+        });
 
         return fixture;
       };
 
-      expect(Result.isSuccess(validateDataset(buildSwitchedReturnee(1).toFiles()))).toBe(true);
-      expect(expectViolations(buildSwitchedReturnee(0).toFiles())).toContainEqual(
-        expect.objectContaining({
-          path: "seasons/2.json › tribalCouncils[1].votes[0].targetIds[0]",
-          message: expect.stringContaining("did not attend Tribal Council 2"),
-        }),
-      );
+      for (const episodeIndex of [0, 1]) {
+        expect(
+          Result.isSuccess(validateDataset(buildSwitchedReturnee(episodeIndex, 0, 1).toFiles())),
+        ).toBe(true);
+        expect(
+          expectViolations(buildSwitchedReturnee(episodeIndex, 1, 1).toFiles()),
+        ).toContainEqual(
+          expect.objectContaining({
+            path: "seasons/2.json › tribalCouncils[0].votes[0].targetIds[0]",
+            message: expect.stringContaining("did not attend Tribal Council 1"),
+          }),
+        );
+        expect(
+          expectViolations(buildSwitchedReturnee(episodeIndex, 0, 0).toFiles()),
+        ).toContainEqual(
+          expect.objectContaining({
+            path: "seasons/2.json › tribalCouncils[1].votes[0].targetIds[0]",
+            message: expect.stringContaining("did not attend Tribal Council 2"),
+          }),
+        );
+      }
     });
 
     it("allows a returned Appearance to vote, be targeted, and join a Tribe in the Return Episode, and rejects participation before the Return or after a second Exit", () => {
