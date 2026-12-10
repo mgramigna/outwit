@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ExitKind } from "@outwit/domain";
 import { Effect } from "effect";
 import { Miniflare } from "miniflare";
 import { readFile } from "node:fs/promises";
@@ -34,13 +33,14 @@ const NEW_0005_KINDS = [
   "switched",
 ] as const;
 
+// Pinned to what 0005 allows, not the live ExitKind, because 0005 never changes after it ships.
+const KINDS_0005 = [...PRE_0005_KINDS, ...NEW_0005_KINDS];
+
 describe("0005_close_exit_kinds.sql", () => {
   it.effect(
     "rebuilds a populated exit table with indexes and foreign keys intact, rejects 'other', and accepts all 14 ExitKinds",
     () =>
       Effect.gen(function* () {
-        expect([...PRE_0005_KINDS, ...NEW_0005_KINDS]).toEqual(ExitKind.literals);
-
         const mf = new Miniflare({
           modules: true,
           script: "export default { fetch() { return new Response('ok') } }",
@@ -72,7 +72,7 @@ describe("0005_close_exit_kinds.sql", () => {
             )
             .run();
 
-          const totalCastaways = ExitKind.literals.length + 1;
+          const totalCastaways = KINDS_0005.length + 1;
 
           for (let i = 1; i <= totalCastaways; i++) {
             await db
@@ -172,7 +172,7 @@ describe("0005_close_exit_kinds.sql", () => {
             .prepare("SELECT kind FROM exit ORDER BY exit_order")
             .all<{ kind: string }>();
 
-          expect(allKinds.results.map((row) => row.kind)).toEqual(ExitKind.literals);
+          expect(allKinds.results.map((row) => row.kind)).toEqual(KINDS_0005);
         }).pipe(Effect.ensuring(Effect.promise(() => mf.dispose())));
       }),
   );

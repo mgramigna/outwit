@@ -844,46 +844,16 @@ function validateTribeMemberships(
       }
     }
 
-    const firstPhaseStartEpisode = index.episodeById.get(firstPhaseItem.phase.startEpisodeId);
-    const nextPhase = findNextPhase(index.indexedPhasesByOrdinal, firstPhaseItem.phase.ordinal);
-
-    const nextPhaseStartEpisode =
-      nextPhase !== undefined ? index.episodeById.get(nextPhase.startEpisodeId) : undefined;
-
-    const exitedPhase1WithoutCouncil = (appearanceId: AppearanceId): boolean => {
-      const exits = index.exitsByAppearanceId.get(appearanceId);
-
-      if (exits === undefined) {
-        return false;
-      }
-
-      if (nextPhase !== undefined && nextPhaseStartEpisode === undefined) {
-        return false;
-      }
-
-      return exits.some((exit) => {
-        if (exit.tribalCouncilId !== null) {
-          return false;
-        }
-
+    const exitedPhase1WithoutCouncil = (appearanceId: AppearanceId): boolean =>
+      (index.exitsByAppearanceId.get(appearanceId) ?? []).some((exit) => {
         const exitEpisode = index.episodeById.get(exit.episodeId);
 
-        if (exitEpisode === undefined) {
-          return false;
-        }
-
-        if (
-          firstPhaseStartEpisode !== undefined &&
-          exitEpisode.number < firstPhaseStartEpisode.number
-        ) {
-          return false;
-        }
-
         return (
-          nextPhaseStartEpisode === undefined || exitEpisode.number < nextPhaseStartEpisode.number
+          exit.tribalCouncilId === null &&
+          exitEpisode !== undefined &&
+          findPhaseForEpisode(index, exitEpisode.number)?.id === firstPhaseItem.phase.id
         );
       });
-    };
 
     for (let i = 0; i < season.appearances.length; i++) {
       const appearance = season.appearances[i];
