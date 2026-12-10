@@ -26,6 +26,12 @@ const API_DESCRIPTION = [
   "### Problem: Internal",
   "",
   "Returned with HTTP `500` when an unexpected server error occurs. The failure is logged server-side and no internal details are exposed in `detail`.",
+  "",
+  "## Data sources and license",
+  "",
+  "Outwit's dataset (`data/`) and everything the API serves from it is compiled from the [Survivor Wiki](https://survivor.fandom.com/) at Fandom, whose text is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The dataset is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); the exact source revisions for each Season are listed in [data/sources/](https://github.com/mgramigna/outwit/tree/main/data/sources) (see [THIRD_PARTY_NOTICES.md](https://github.com/mgramigna/outwit/blob/main/THIRD_PARTY_NOTICES.md) for the full attribution notice). _Survivor_ is a trademark of CBS. Outwit is an unofficial fan project, not affiliated with or endorsed by CBS, Fandom, or the Survivor Wiki.",
+  "",
+  "**Personal data removal:** If you are a Castaway and would like personal details (such as your birth date or billed hometown) removed from the dataset, please [open a GitHub issue](https://github.com/mgramigna/outwit/issues/new). Requests are handled with a committed nulling override that clears the field without restating the removed value.",
 ].join("\n");
 
 // The whole public contract under /api. Add each resource's group here.
@@ -45,6 +51,10 @@ export const OutwitApi = HttpApi.make("outwit")
       title: "Outwit API",
       version: "1.0.0",
       description: API_DESCRIPTION,
+      license: {
+        name: "CC BY-SA 4.0",
+        url: "https://creativecommons.org/licenses/by-sa/4.0/",
+      },
       servers: [{ url: "/" }],
     }),
   );

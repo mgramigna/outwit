@@ -14,3 +14,19 @@ The nested ESLint Stylistic files have their own
 [MIT license and copyright notices](tools/oxlint/anti-slop/vendor/eslint-stylistic/LICENSE)
 and [provenance record](tools/oxlint/anti-slop/vendor/eslint-stylistic/UPSTREAM.md).
 Retain both upstream licenses when redistributing these rules.
+
+## Survivor Wiki
+
+The dataset in `data/` (and everything the API serves from it) is compiled from the
+[Survivor Wiki](https://survivor.fandom.com/) at Fandom. The wiki's text is licensed under the
+[Creative Commons Attribution-ShareAlike 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) license
+(see [Fandom Licensing](https://www.fandom.com/licensing)), and its authors are credited in each article's page history.
+The exact article revisions each Season was built from are listed, with links, in `data/sources/`.
+
+Changes: facts were extracted from the articles' tables and infoboxes, normalized into Outwit's own data model,
+validated, and corrected where noted in `packages/scraper/overrides/`. No article text or images are included.
+The dataset is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+(see [data/LICENSE](data/LICENSE)).
+
+_Survivor_ is a trademark of CBS. Outwit is an unofficial fan project, not affiliated with or endorsed by CBS,
+Fandom, or the Survivor Wiki.

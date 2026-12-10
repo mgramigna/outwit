@@ -118,3 +118,9 @@ Errors use [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) (`
 ```
 
 Branch on `type` rather than `detail`. See the [Errors section in the docs](https://outwit.dev/api/docs#problem-not-found) for the full list of problem types (`400`, `404`, `405`, `500`).
+
+## Data sources and license
+
+Outwit's dataset (`data/`) and everything the API serves from it is compiled from the [Survivor Wiki](https://survivor.fandom.com/) at Fandom, whose text is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The dataset is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (see [data/LICENSE](./data/LICENSE)); the exact source revisions for each Season are listed in [data/sources/](./data/sources/) (see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for the full attribution notice). _Survivor_ is a trademark of CBS. Outwit is an unofficial fan project, not affiliated with or endorsed by CBS, Fandom, or the Survivor Wiki.
+
+**Personal data removal:** If you are a Castaway and would like personal details (such as your birth date or billed hometown) removed from the dataset, please [open a GitHub issue](https://github.com/mgramigna/outwit/issues/new). Requests are handled with a committed nulling override that clears the field without restating the removed value.
