@@ -29,6 +29,30 @@ const seasonSource = PageSource.make({ page: "Survivor: Crestfall", revId: 99000
 const epguideSource = PageSource.make({ page: "Template:S99epguide", revId: 990002 });
 const votetableSource = PageSource.make({ page: "Template:S99votetable", revId: 990003 });
 
+const withInfobox = (
+  infobox: SeasonInfobox,
+  update: Partial<{
+    readonly location: SeasonInfobox["location"];
+    readonly filmingStart: SeasonInfobox["filmingStart"];
+    readonly filmingEnd: SeasonInfobox["filmingEnd"];
+    readonly premiereDate: SeasonInfobox["premiereDate"];
+    readonly finaleDate: SeasonInfobox["finaleDate"];
+    readonly dayCount: SeasonInfobox["dayCount"];
+    readonly survivors: SeasonInfobox["survivors"];
+    readonly episodes: SeasonInfobox["episodes"];
+  }>,
+): SeasonInfobox =>
+  SeasonInfobox.make({
+    location: update.location !== undefined ? update.location : infobox.location,
+    filmingStart: update.filmingStart !== undefined ? update.filmingStart : infobox.filmingStart,
+    filmingEnd: update.filmingEnd !== undefined ? update.filmingEnd : infobox.filmingEnd,
+    premiereDate: update.premiereDate !== undefined ? update.premiereDate : infobox.premiereDate,
+    finaleDate: update.finaleDate !== undefined ? update.finaleDate : infobox.finaleDate,
+    dayCount: update.dayCount !== undefined ? update.dayCount : infobox.dayCount,
+    survivors: update.survivors !== undefined ? update.survivors : infobox.survivors,
+    episodes: update.episodes !== undefined ? update.episodes : infobox.episodes,
+  });
+
 const date = (iso: string): CalendarDate => CalendarDate.make(iso);
 
 const makePlainSeasonInput = (overrides?: {
@@ -132,7 +156,7 @@ const makePlainSeasonInput = (overrides?: {
         }),
       ],
       returnStatus: null,
-      votesAgainst: 3,
+      votesAgainst: 4,
     }),
     CastRow.make({
       row: 5,
@@ -193,12 +217,12 @@ const makePlainSeasonInput = (overrides?: {
         FinishBlock.make({
           events: [FinishEvent.cases.runner_up.make({ place: 2 })],
           juryOrdinal: null,
-          day: null,
-          raw: "Runner-Up",
+          day: 16,
+          raw: "Runner-Up / Day 16",
         }),
       ],
       returnStatus: null,
-      votesAgainst: 1,
+      votesAgainst: 0,
     }),
     CastRow.make({
       row: 7,
@@ -226,8 +250,8 @@ const makePlainSeasonInput = (overrides?: {
         FinishBlock.make({
           events: [FinishEvent.cases.sole_survivor.make({})],
           juryOrdinal: null,
-          day: null,
-          raw: "Sole Survivor",
+          day: 16,
+          raw: "Sole Survivor / Day 16",
         }),
       ],
       returnStatus: null,
@@ -244,6 +268,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Caleb"],
+          pages: [null],
           rounds: ["2-1"],
           tribeKey: "kestrel",
           finish: [cast[0]!.finish[0]!],
@@ -259,6 +284,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Nadia"],
+          pages: [null],
           rounds: ["no vote"],
           tribeKey: "osprey",
           finish: [cast[1]!.finish[0]!],
@@ -274,6 +300,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Owen"],
+          pages: [null],
           rounds: ["3-0"],
           tribeKey: "vespera",
           finish: [cast[2]!.finish[0]!],
@@ -289,6 +316,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Tessa"],
+          pages: [null],
           rounds: ["2-1"],
           tribeKey: "vespera",
           finish: [cast[3]!.finish[0]!],
@@ -648,6 +676,8 @@ const makePlainSeasonInput = (overrides?: {
       premiereDate: date("2025-05-01"),
       finaleDate: date("2025-05-22"),
       dayCount: 16,
+      survivors: cast.length,
+      episodes: episodes.length,
     });
 
   const tables = SeasonExtractedTables.make({
@@ -930,8 +960,21 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
             }),
           );
 
+        const cast = base.tables.cast.map((row) => {
+          if (row.page === "Owen Brooks") {
+            return CastRow.make({ ...row, votesAgainst: 3 });
+          }
+
+          if (row.page === "Tessa Cole") {
+            return CastRow.make({ ...row, votesAgainst: 1 });
+          }
+
+          return row;
+        });
+
         const result = yield* runSeasonPipeline(
           makePlainSeasonInput({
+            cast,
             voteTable: VoteTable.make({ columns, voters }),
           }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
@@ -1250,6 +1293,15 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
         const castawaysByPageId = new Map(base.castawaysByPageId);
         castawaysByPageId.set(107, extraFact);
 
+        const dep = (name: string): EpisodeDeparture =>
+          EpisodeDeparture.make({
+            names: [name],
+            pages: [null],
+            rounds: ["2-1"],
+            tribeKey: "kestrel",
+            finish: [],
+          });
+
         const cast: ReadonlyArray<CastRow> = [
           CastRow.make({
             ...base.tables.cast[0]!,
@@ -1267,6 +1319,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "1st Voted Out / Day 3",
               }),
             ],
+            votesAgainst: 3,
           }),
           CastRow.make({
             ...base.tables.cast[1]!,
@@ -1284,6 +1337,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "2nd Voted Out / Day 6",
               }),
             ],
+            votesAgainst: 2,
           }),
           CastRow.make({
             row: 4,
@@ -1308,7 +1362,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
               }),
             ],
             returnStatus: null,
-            votesAgainst: 2,
+            votesAgainst: 3,
           }),
           CastRow.make({
             ...base.tables.cast[2]!,
@@ -1327,6 +1381,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "4th Voted Out / 1st Jury Member / Day 12",
               }),
             ],
+            votesAgainst: 5,
           }),
           CastRow.make({
             ...base.tables.cast[3]!,
@@ -1345,6 +1400,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "5th Voted Out / 2nd Jury Member / Day 15",
               }),
             ],
+            votesAgainst: 2,
           }),
           CastRow.make({
             ...base.tables.cast[4]!,
@@ -1355,6 +1411,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
               tribeCell("Switched", "kestrel", "Kestrel"),
               tribeCell("Merged", "vespera", "Vespera"),
             ],
+            votesAgainst: 2,
           }),
           CastRow.make({
             ...base.tables.cast[5]!,
@@ -1365,6 +1422,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
               tribeCell("Switched", "osprey", "Osprey"),
               tribeCell("Merged", "vespera", "Vespera"),
             ],
+            votesAgainst: 0,
           }),
         ];
 
@@ -1374,7 +1432,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 1",
             airDate: "May 1, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Caleb")],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -1382,7 +1440,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 2",
             airDate: "May 8, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Nadia")],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -1390,7 +1448,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 3",
             airDate: "May 15, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Liam")],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -1398,7 +1456,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 4",
             airDate: "May 22, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Owen")],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -1406,7 +1464,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 5",
             airDate: "May 29, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Tessa")],
             sideDepartures: [],
           }),
         ];
@@ -1620,6 +1678,11 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             cast,
             episodes,
             voteTable,
+            seasonInfobox: withInfobox(base.seasonInfobox, {
+              finaleDate: date("2025-05-29"),
+              survivors: cast.length,
+              episodes: episodes.length,
+            }),
             pageIdByTitle,
             castawaysByPageId,
             tribeColors: new Map([
@@ -1668,6 +1731,15 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
         // - Owen mutinies from Kestrel to Osprey in Ep 3 (second Phase 1 membership with startEpisodeId = Ep 3; no extra Phase).
         const base = makePlainSeasonInput();
 
+        const dep = (name: string): EpisodeDeparture =>
+          EpisodeDeparture.make({
+            names: [name],
+            pages: [null],
+            rounds: ["2-1"],
+            tribeKey: "kestrel",
+            finish: [],
+          });
+
         const cast: ReadonlyArray<CastRow> = [
           CastRow.make({
             ...base.tables.cast[0]!,
@@ -1676,6 +1748,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
               tribeCell("Post-Mutiny", null, null, "out"),
               tribeCell("Merged", null, null, "out"),
             ],
+            votesAgainst: 2,
           }),
           CastRow.make({
             ...base.tables.cast[1]!,
@@ -1692,6 +1765,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "2nd Voted Out / Day 6",
               }),
             ],
+            votesAgainst: 2,
           }),
           CastRow.make({
             ...base.tables.cast[2]!,
@@ -1708,6 +1782,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "3rd Voted Out / 1st Jury Member / Day 9",
               }),
             ],
+            votesAgainst: 3,
           }),
           CastRow.make({
             ...base.tables.cast[3]!,
@@ -1724,6 +1799,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "4th Voted Out / 2nd Jury Member / Day 12",
               }),
             ],
+            votesAgainst: 3,
           }),
           CastRow.make({
             ...base.tables.cast[4]!,
@@ -1732,6 +1808,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
               tribeCell("Post-Mutiny", "osprey", "Osprey"),
               tribeCell("Merged", "vespera", "Vespera"),
             ],
+            votesAgainst: 2,
           }),
           CastRow.make({
             ...base.tables.cast[5]!,
@@ -1740,6 +1817,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
               tribeCell("Post-Mutiny", "kestrel", "Kestrel"),
               tribeCell("Merged", "vespera", "Vespera"),
             ],
+            votesAgainst: 0,
           }),
         ];
 
@@ -1749,7 +1827,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 1",
             airDate: "May 1, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Caleb")],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -1757,7 +1835,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 2",
             airDate: "May 8, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Nadia")],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -1765,7 +1843,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 3",
             airDate: "May 15, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Owen")],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -1773,7 +1851,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 4",
             airDate: "May 22, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Tessa")],
             sideDepartures: [],
           }),
         ];
@@ -2009,6 +2087,15 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
         // Ep 3 (Merged Tribe, split councils): Owen voted out in group 1 (vespera) and Tessa in group 2 (key="none") -> both list [Vespera].
         const base = makePlainSeasonInput();
 
+        const dep = (names: readonly [string, ...Array<string>]): EpisodeDeparture =>
+          EpisodeDeparture.make({
+            names: [...names],
+            pages: [null, ...names.slice(1).map(() => null)],
+            rounds: ["2-1"],
+            tribeKey: "kestrel",
+            finish: [],
+          });
+
         const cast: ReadonlyArray<CastRow> = [
           base.tables.cast[0]!,
           CastRow.make({
@@ -2025,6 +2112,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "2nd Voted Out / Day 6",
               }),
             ],
+            votesAgainst: 2,
           }),
           CastRow.make({
             ...base.tables.cast[2]!,
@@ -2036,6 +2124,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "3rd Voted Out / 1st Jury Member / Day 12",
               }),
             ],
+            votesAgainst: 2,
           }),
           CastRow.make({
             ...base.tables.cast[3]!,
@@ -2047,6 +2136,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "4th Voted Out / 2nd Jury Member / Day 12",
               }),
             ],
+            votesAgainst: 2,
           }),
           base.tables.cast[4]!,
           base.tables.cast[5]!,
@@ -2058,7 +2148,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 1",
             airDate: "May 1, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep(["Caleb"])],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -2066,7 +2156,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 2",
             airDate: "May 8, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep(["Nadia"])],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -2074,7 +2164,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 3",
             airDate: "May 15, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep(["Owen"]), dep(["Tessa"])],
             sideDepartures: [],
           }),
         ];
@@ -2235,7 +2325,16 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
         });
 
         const result = yield* runSeasonPipeline(
-          makePlainSeasonInput({ cast, episodes, voteTable }),
+          makePlainSeasonInput({
+            cast,
+            episodes,
+            voteTable,
+            seasonInfobox: withInfobox(base.seasonInfobox, {
+              finaleDate: date("2025-05-15"),
+              survivors: cast.length,
+              episodes: episodes.length,
+            }),
+          }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
         expect(result.status).toBe("published");
@@ -2273,8 +2372,20 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
         // Ep 3 (Merged): One council with TWO Exits (Owen & Tessa under shared tallyId, 3rd & 4th Voted Out).
         const base = makePlainSeasonInput();
 
+        const dep = (names: readonly [string, ...Array<string>]): EpisodeDeparture =>
+          EpisodeDeparture.make({
+            names: [...names],
+            pages: [null, ...names.slice(1).map(() => null)],
+            rounds: ["2-1"],
+            tribeKey: "kestrel",
+            finish: [],
+          });
+
         const cast: ReadonlyArray<CastRow> = [
-          base.tables.cast[0]!,
+          CastRow.make({
+            ...base.tables.cast[0]!,
+            votesAgainst: 4,
+          }),
           CastRow.make({
             ...base.tables.cast[1]!,
             tribes: [
@@ -2289,6 +2400,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "2nd Voted Out / Day 6",
               }),
             ],
+            votesAgainst: 2,
           }),
           CastRow.make({
             ...base.tables.cast[2]!,
@@ -2303,6 +2415,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "3rd & 4th Voted Out / 1st & 2nd Jury Members / Day 12",
               }),
             ],
+            votesAgainst: 4,
           }),
           CastRow.make({
             ...base.tables.cast[3]!,
@@ -2317,9 +2430,13 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "3rd & 4th Voted Out / 1st & 2nd Jury Members / Day 12",
               }),
             ],
+            votesAgainst: 1,
           }),
           base.tables.cast[4]!,
-          base.tables.cast[5]!,
+          CastRow.make({
+            ...base.tables.cast[5]!,
+            votesAgainst: 3,
+          }),
         ];
 
         const episodes: ReadonlyArray<EpisodeRow> = [
@@ -2328,7 +2445,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 1",
             airDate: "May 1, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep(["Caleb"])],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -2336,7 +2453,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 2",
             airDate: "May 8, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep(["Nadia"])],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -2344,7 +2461,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 3",
             airDate: "May 15, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep(["Owen", "Tessa"])],
             sideDepartures: [],
           }),
         ];
@@ -2574,7 +2691,16 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
         });
 
         const result = yield* runSeasonPipeline(
-          makePlainSeasonInput({ cast, episodes, voteTable }),
+          makePlainSeasonInput({
+            cast,
+            episodes,
+            voteTable,
+            seasonInfobox: withInfobox(base.seasonInfobox, {
+              finaleDate: date("2025-05-15"),
+              survivors: cast.length,
+              episodes: episodes.length,
+            }),
+          }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
         expect(result.status).toBe("published");
@@ -2656,7 +2782,16 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
         // Let's use 3 Finalists (Maya winner, Devon & Tessa runners-up) so Ep 3 is literally F4 -> F3!
         const base = makePlainSeasonInput();
 
-        const cast: ReadonlyArray<CastRow> = [
+        const dep = (name: string): EpisodeDeparture =>
+          EpisodeDeparture.make({
+            names: [name],
+            pages: [null],
+            rounds: ["2-1"],
+            tribeKey: "kestrel",
+            finish: [],
+          });
+
+        const makeCast = (f4Deadlock: boolean): ReadonlyArray<CastRow> => [
           base.tables.cast[0]!,
           CastRow.make({
             ...base.tables.cast[1]!,
@@ -2672,6 +2807,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "1st Eliminated / 1st Jury Member / Day 10",
               }),
             ],
+            votesAgainst: 0,
           }),
           CastRow.make({
             ...base.tables.cast[2]!,
@@ -2683,21 +2819,31 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "2nd Eliminated / 2nd Jury Member / Day 14",
               }),
             ],
+            votesAgainst: f4Deadlock ? 7 : 5,
           }),
           CastRow.make({
             ...base.tables.cast[3]!,
             finish: [
               FinishBlock.make({
-                events: [FinishEvent.cases.runner_up.make({ place: 3 })],
+                events: [FinishEvent.cases.runner_up.make({ place: 2 })],
                 juryOrdinal: null,
-                day: null,
-                raw: "Second Runner-Up",
+                day: 16,
+                raw: "Co-Runners-Up / Day 16",
               }),
             ],
+            votesAgainst: 0,
           }),
-          base.tables.cast[4]!,
-          base.tables.cast[5]!,
+          CastRow.make({
+            ...base.tables.cast[4]!,
+            votesAgainst: f4Deadlock ? 6 : 4,
+          }),
+          CastRow.make({
+            ...base.tables.cast[5]!,
+            votesAgainst: 1,
+          }),
         ];
+
+        const cast = makeCast(false);
 
         const episodes: ReadonlyArray<EpisodeRow> = [
           EpisodeRow.make({
@@ -2705,7 +2851,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 1",
             airDate: "May 1, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Caleb")],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -2713,7 +2859,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 2",
             airDate: "May 8, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Nadia")],
             sideDepartures: [],
           }),
           EpisodeRow.make({
@@ -2721,10 +2867,16 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             title: "Ep 3",
             airDate: "May 15, 2025",
             kind: "regular",
-            departures: [],
+            departures: [dep("Owen")],
             sideDepartures: [],
           }),
         ];
+
+        const threeEpInfobox = withInfobox(base.seasonInfobox, {
+          finaleDate: date("2025-05-15"),
+          survivors: cast.length,
+          episodes: episodes.length,
+        });
 
         const makeVoteTable = (f4Deadlock: boolean): VoteTable =>
           VoteTable.make({
@@ -2972,7 +3124,13 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
 
         // 1. Season 45 (35-50) with zero-ballot F4 council: Nadia = rock_draw, Owen = fire_making (zero-ballot TC).
         const s45 = yield* runSeasonPipeline(
-          makePlainSeasonInput({ season: 45, cast, episodes, voteTable: makeVoteTable(false) }),
+          makePlainSeasonInput({
+            season: 45,
+            cast,
+            episodes,
+            voteTable: makeVoteTable(false),
+            seasonInfobox: threeEpInfobox,
+          }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
         expect(s45.status).toBe("published");
@@ -3045,7 +3203,13 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
 
         // 4. Season 30 (pre-35) with deadlocked F4 Tie -> Tiebreaker: Nadia = rock_draw, Owen = fire_making!
         const s30DeadlockF4 = yield* runSeasonPipeline(
-          makePlainSeasonInput({ season: 30, cast, episodes, voteTable: makeVoteTable(true) }),
+          makePlainSeasonInput({
+            season: 30,
+            cast: makeCast(true),
+            episodes,
+            voteTable: makeVoteTable(true),
+            seasonInfobox: threeEpInfobox,
+          }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
         expect(s30DeadlockF4.status).toBe("published");
@@ -3115,6 +3279,10 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             voteTable: VoteTable.make({
               columns: shiftedColumns,
               voters: base.tables.voteTable.voters,
+            }),
+            seasonInfobox: withInfobox(base.seasonInfobox, {
+              finaleDate: date("2025-05-29"),
+              episodes: episodes.length,
             }),
           }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));

@@ -1,6 +1,8 @@
 import { NonNegativeInt, PositiveInt } from "@outwit/domain";
 import { Schema } from "effect";
 import { SeasonIssue, SeasonNotice } from "./assemble/schema.ts";
+import { formatFindingSource } from "./check/schema.ts";
+import { formatAcknowledgementSubject } from "./overrides/schema.ts";
 
 export const PublishedSeasonSummary = Schema.Struct({
   status: Schema.tag("published"),
@@ -55,10 +57,18 @@ export const BuildReport = Schema.Struct({
 
 export interface BuildReport extends Schema.Schema.Type<typeof BuildReport> {}
 
-export const formatSeasonIssue = (issue: SeasonIssue): string =>
-  issue.kind === "source"
-    ? `[${issue.stage}:${issue.errorKind}] ${issue.page} @ rev ${issue.revId} (${issue.cell}): ${issue.detail}`
-    : `[validation] ${issue.path}: ${issue.message}`;
+export const formatSeasonIssue = (issue: SeasonIssue): string => {
+  switch (issue.kind) {
+    case "source":
+      return `[${issue.stage}:${issue.errorKind}] ${issue.page} @ rev ${issue.revId} (${issue.cell}): ${issue.detail}`;
+
+    case "validation":
+      return `[validation] ${issue.path}: ${issue.message}`;
+
+    case "finding":
+      return `[check:${issue.check}] (${formatAcknowledgementSubject(issue.subject)}) ${issue.fact} — ours: ${JSON.stringify(issue.ours)} (${formatFindingSource(issue.oursSource)}) vs other: ${JSON.stringify(issue.other)} (${formatFindingSource(issue.otherSource)})`;
+  }
+};
 
 const statusLabel = (entry: BuildSeasonSummary): string =>
   entry.status === "left_out" ? "left out" : entry.status;
@@ -192,7 +202,19 @@ export const formatMarkdownReport = (report: BuildReport): string => {
       lines.push(heading, "");
 
       for (const issue of entry.issues) {
-        lines.push(`- ${formatSeasonIssue(issue)}`);
+        if (issue.kind === "finding") {
+          lines.push(
+            `- **[check:${issue.check}]** (\`${formatAcknowledgementSubject(issue.subject)}\`) ${issue.fact}`,
+          );
+          lines.push(
+            `  - **Ours:** \`${JSON.stringify(issue.ours)}\` (${formatFindingSource(issue.oursSource)})`,
+          );
+          lines.push(
+            `  - **Other:** \`${JSON.stringify(issue.other)}\` (${formatFindingSource(issue.otherSource)})`,
+          );
+        } else {
+          lines.push(`- ${formatSeasonIssue(issue)}`);
+        }
       }
 
       lines.push("");

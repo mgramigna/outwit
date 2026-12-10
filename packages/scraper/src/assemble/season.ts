@@ -31,6 +31,7 @@ import {
 } from "@outwit/domain";
 import { Effect, Result, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { checkSeason } from "../check/internal.ts";
 import { parseCalendarDateResult } from "../extract/dates.ts";
 import type {
   CastRow,
@@ -54,7 +55,13 @@ import {
   type SeasonOverrides,
 } from "../overrides/schema.ts";
 import { matchSeasonIds } from "./ids.ts";
-import { extractCastNameCandidates, normalizeShortName, normalizeWikiTitle } from "./names.ts";
+import {
+  buildNormalizedPageIdByTitle,
+  buildSeasonNameMaps,
+  normalizeShortName,
+  normalizeWikiTitle,
+  resolveShortNameFromIndex,
+} from "./names.ts";
 import {
   AssembledSeason,
   type CastawayFact,
@@ -150,10 +157,38 @@ const mapVoteTableStatusToExitKind = (status: string): ExitKind | null => {
       return "removed";
     case "voted out":
       return "voted_out";
+    case "fire-making":
+    case "fire making":
+      return "fire_making";
+    case "draw":
+      return "rock_draw";
     default:
-      // "Eliminated", "Tiebreaker", "Exiled", etc. do not identify an Exit kind.
+      // "Eliminated", "Tiebreaker", "Exiled", "Deadlock", etc. do not uniquely identify an Exit kind.
       return null;
   }
+};
+
+const mapVoteTableTallyToExitKind = (tally: string): ExitKind | null => {
+  const normalized = tally.trim().replace(/\s+/g, " ").toLowerCase();
+
+  if (normalized === "fire-making" || normalized === "fire making") {
+    return "fire_making";
+  }
+
+  if (normalized === "lottery") {
+    return "rock_draw";
+  }
+
+  if (normalized === "past votes") {
+    return "past_votes";
+  }
+
+  if (normalized === "default") {
+    return "default";
+  }
+
+  // "No vote", "Tiebreaker", "Consensus", and numeric tallies do not uniquely name an Exit kind.
+  return null;
 };
 
 // Strips the "Survivor: " / "Survivor <n>: " prefix (#52); bare "Survivor <n>" has null title.
@@ -214,27 +249,6 @@ const mintId = <S extends Schema.Codec<string, string>>(
     Effect.flatMap((ulid) => Schema.decodeEffect(schema)(`${prefix}_${ulid}`).pipe(Effect.orDie)),
   );
 
-const registerAlias = (
-  aliasMap: Map<string, Set<AppearanceId>>,
-  rawAlias: string,
-  appearanceId: AppearanceId,
-): void => {
-  const key = normalizeShortName(rawAlias);
-
-  if (key === "") {
-    return;
-  }
-
-  let targets = aliasMap.get(key);
-
-  if (targets === undefined) {
-    targets = new Set<AppearanceId>();
-    aliasMap.set(key, targets);
-  }
-
-  targets.add(appearanceId);
-};
-
 interface CastEntry {
   readonly castRow: CastRow;
   readonly castaway: Castaway;
@@ -283,7 +297,6 @@ const mapFinishToExitKind = (
   seasonSource: PageSource,
   votetableSource: PageSource,
   voteTableExitKind: ExitKind | null,
-  voteTableStatusCell: string | null,
   structuralExitKind: ExitKind | null,
   exitKindOverrideByKey: ReadonlyMap<string, ExitKindSupplement>,
   consumedExitKindKeys: Set<string>,
@@ -306,6 +319,46 @@ const mapFinishToExitKind = (
   }
 
   const block = castRow.finish[0]!;
+  const overrideKey = `${wikiPageId}:${episodeNumber}`;
+  const exitKindOverride = exitKindOverrideByKey.get(overrideKey);
+
+  // When the vote table (ballots or explicit status cell) or a structural rule determines the Exit
+  // kind, that source is authoritative so any disagreeing cast-table Finish surfaces as a
+  // cast_finish_vs_exits finding in check rather than silently adopting Finish.
+  const voteOrStructuralKind = voteTableExitKind ?? structuralExitKind;
+
+  if (voteOrStructuralKind !== null) {
+    const origin = voteTableExitKind !== null ? "vote table" : "structural rule";
+
+    if (exitKindOverride !== undefined) {
+      flaggedExitKindKeys.add(overrideKey);
+
+      const key = formatSupplementKey(exitKindOverride);
+
+      if (exitKindOverride.exitKind === voteOrStructuralKind) {
+        issues.push(
+          makeOverrideIssue(
+            votetableSource,
+            "override_redundant",
+            key,
+            `exitKind Supplement is redundant (written against rev ${exitKindOverride.revision}): ${origin} already supplies exitKind "${voteOrStructuralKind}"`,
+          ),
+        );
+      } else {
+        issues.push(
+          makeOverrideIssue(
+            votetableSource,
+            "override_conflict",
+            key,
+            `exitKind Supplement conflicts with ${origin} (written against rev ${exitKindOverride.revision}): ${origin} supplies "${voteOrStructuralKind}", supplement specifies "${exitKindOverride.exitKind}"`,
+          ),
+        );
+      }
+    }
+
+    return { kind: voteOrStructuralKind, day: block.day };
+  }
+
   const exitKinds: Array<ExitKind> = [];
   let hasAmbiguousEliminated = false;
 
@@ -334,43 +387,8 @@ const mapFinishToExitKind = (
   }
 
   const distinctExitKinds = Array.from(new Set(exitKinds));
-  const overrideKey = `${wikiPageId}:${episodeNumber}`;
-  const exitKindOverride = exitKindOverrideByKey.get(overrideKey);
 
   if (hasAmbiguousEliminated && distinctExitKinds.length === 0) {
-    const inferredKind = voteTableExitKind ?? structuralExitKind;
-    const inferredOrigin = voteTableExitKind !== null ? "vote table" : "structural rule";
-
-    if (inferredKind !== null) {
-      if (exitKindOverride !== undefined) {
-        flaggedExitKindKeys.add(overrideKey);
-
-        const key = formatSupplementKey(exitKindOverride);
-
-        if (exitKindOverride.exitKind === inferredKind) {
-          issues.push(
-            makeOverrideIssue(
-              votetableSource,
-              "override_redundant",
-              key,
-              `exitKind Supplement is redundant (written against rev ${exitKindOverride.revision}): ${inferredOrigin} already supplies exitKind "${inferredKind}"`,
-            ),
-          );
-        } else {
-          issues.push(
-            makeOverrideIssue(
-              votetableSource,
-              "override_conflict",
-              key,
-              `exitKind Supplement conflicts with ${inferredOrigin} (written against rev ${exitKindOverride.revision}): ${inferredOrigin} supplies "${inferredKind}", supplement specifies "${exitKindOverride.exitKind}"`,
-            ),
-          );
-        }
-      }
-
-      return { kind: inferredKind, day: block.day };
-    }
-
     if (exitKindOverride !== undefined) {
       consumedExitKindKeys.add(overrideKey);
 
@@ -404,17 +422,6 @@ const mapFinishToExitKind = (
 
   const derivedKind = distinctExitKinds[0]!;
 
-  if (voteTableExitKind !== null && voteTableExitKind !== derivedKind) {
-    issues.push(
-      makeIssue(
-        votetableSource,
-        "inconsistent_data",
-        voteTableStatusCell ?? cell,
-        `Vote-table status implies exitKind "${voteTableExitKind}" while cast Finish "${block.raw}" implies "${derivedKind}"`,
-      ),
-    );
-  }
-
   if (exitKindOverride !== undefined) {
     flaggedExitKindKeys.add(overrideKey);
 
@@ -444,9 +451,19 @@ const mapFinishToExitKind = (
   return { kind: derivedKind, day: block.day };
 };
 
-export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
+interface AssembleSeasonCoreResult {
+  readonly assembled: AssembledSeason;
+  readonly unconsumedAliasSupplements: ReadonlyArray<AliasSupplement>;
+}
+
+const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
   input: AssembleSeasonInput,
-): Effect.fn.Return<AssembledSeason, ReadonlyArray<SourceIssue>, SecureRandom.SecureRandom> {
+  deferUnusedAliasCheck: boolean,
+): Effect.fn.Return<
+  AssembleSeasonCoreResult,
+  ReadonlyArray<SourceIssue>,
+  SecureRandom.SecureRandom
+> {
   const random = yield* SecureRandom.SecureRandom;
   const { tables, seasonInfobox, castawaysByPageId, tribeColors } = input;
   const { season: seasonSource, epguide: epguideSource, votetable: votetableSource } = tables.pages;
@@ -545,19 +562,10 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
   };
 
   // Normalize link lookup keys and also index canonical Castaway titles directly.
-  const normalizedPageIdByTitle = new Map<string, number>();
-
-  for (const [title, pageId] of input.pageIdByTitle) {
-    normalizedPageIdByTitle.set(normalizeWikiTitle(title), pageId);
-  }
-
-  for (const fact of castawaysByPageId.values()) {
-    const normalized = normalizeWikiTitle(fact.name);
-
-    if (!normalizedPageIdByTitle.has(normalized)) {
-      normalizedPageIdByTitle.set(normalized, fact.wikiPageId);
-    }
-  }
+  const normalizedPageIdByTitle = buildNormalizedPageIdByTitle(
+    input.pageIdByTitle,
+    castawaysByPageId.values(),
+  );
 
   // 1. Castaways & Cast table validation.
   const castEntries: Array<CastEntry> = [];
@@ -1193,39 +1201,19 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
   //    Step 2: Season-local alias map built from linked names
   //    Step 3: unique first name (or first name plus last initial) from the cast-table name
   //    Step 4: committed alias override
-  const aliasMap = new Map<string, Set<AppearanceId>>();
-  const firstNameMap = new Map<string, Set<AppearanceId>>();
+  const { aliasMap, firstNameMap } = buildSeasonNameMaps({
+    castEntries: castEntries.map((entry) => ({
+      target: entry.appearanceId,
+      wikiPageId: entry.castaway.wikiPageId,
+      castRow: entry.castRow,
+      castawayName: entry.castaway.name,
+    })),
+    voteTable: tables.voteTable,
+    normalizedPageIdByTitle,
+  });
+
   const votedOutShortNameByAppearance = new Map<AppearanceId, string>();
   const votedOutAppearanceByColIndex = new Map<number, AppearanceId>();
-
-  for (const entry of castEntries) {
-    registerAlias(aliasMap, entry.castRow.page, entry.appearanceId);
-    registerAlias(aliasMap, normalizeWikiTitle(entry.castRow.page), entry.appearanceId);
-    registerAlias(aliasMap, entry.castRow.name, entry.appearanceId);
-    registerAlias(aliasMap, entry.castaway.name, entry.appearanceId);
-
-    for (const candidate of extractCastNameCandidates(entry.castRow.name)) {
-      registerAlias(firstNameMap, candidate, entry.appearanceId);
-    }
-  }
-
-  for (const voterRow of voters) {
-    if (voterRow.page === null) {
-      continue;
-    }
-
-    const wikiPageId = normalizedPageIdByTitle.get(normalizeWikiTitle(voterRow.page));
-
-    if (wikiPageId === undefined) {
-      continue;
-    }
-
-    const entry = castEntryByPageId.get(wikiPageId);
-
-    if (entry !== undefined) {
-      registerAlias(aliasMap, voterRow.name, entry.appearanceId);
-    }
-  }
 
   for (let colIndex = 0; colIndex < columns.length; colIndex++) {
     const column = columns[colIndex]!;
@@ -1266,7 +1254,6 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     }
 
     votedOutAppearanceByColIndex.set(colIndex, entry.appearanceId);
-    registerAlias(aliasMap, column.votedOut.text, entry.appearanceId);
 
     if (!votedOutShortNameByAppearance.has(entry.appearanceId)) {
       votedOutShortNameByAppearance.set(entry.appearanceId, column.votedOut.text);
@@ -1426,72 +1413,58 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     return entry.appearanceId;
   };
 
-  const resolveShortName = (rawName: string, cell: string): AppearanceId | null => {
-    const key = normalizeShortName(rawName);
-    const aliasMatches = aliasMap.get(key);
+  const aliasOverrideTargetByShortName = new Map<string, AppearanceId>(
+    Array.from(aliasOverrideByShortName, ([shortKey, entry]) => [shortKey, entry.appearanceId]),
+  );
 
-    if (aliasMatches !== undefined && aliasMatches.size > 0) {
-      if (aliasMatches.size === 1) {
-        return Array.from(aliasMatches)[0]!;
+  const seasonNameIndex = {
+    aliasMap,
+    firstNameMap,
+    aliasOverrideMap: aliasOverrideTargetByShortName,
+  };
+
+  const resolveShortName = (rawName: string, cell: string): AppearanceId | null => {
+    const resolution = resolveShortNameFromIndex(seasonNameIndex, rawName);
+
+    switch (resolution.kind) {
+      case "resolved":
+        if (resolution.step === "override") {
+          consumedAliasKeys.add(normalizeShortName(rawName));
+        }
+
+        return resolution.target;
+
+      case "ambiguous": {
+        const names = resolution.matches
+          .map((id) => castEntryByAppearanceId.get(id)?.castaway.name ?? id)
+          .join(", ");
+
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "ambiguous_name",
+            cell,
+            resolution.step === "alias"
+              ? `Short name "${rawName}" ambiguously matches multiple castaways: ${names}`
+              : `Short name "${rawName}" ambiguously matches multiple castaways by cast-table name: ${names}`,
+          ),
+        );
+
+        return null;
       }
 
-      const names = Array.from(aliasMatches)
-        .map((id) => castEntryByAppearanceId.get(id)?.castaway.name ?? id)
-        .join(", ");
+      case "unresolved":
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "unresolved_name",
+            cell,
+            `Short name "${rawName}" could not be resolved by link target, Season-local alias map, unique first name, or alias override`,
+          ),
+        );
 
-      issues.push(
-        makeIssue(
-          votetableSource,
-          "ambiguous_name",
-          cell,
-          `Short name "${rawName}" ambiguously matches multiple castaways: ${names}`,
-        ),
-      );
-
-      return null;
+        return null;
     }
-
-    const firstNameMatches = firstNameMap.get(key);
-
-    if (firstNameMatches !== undefined && firstNameMatches.size === 1) {
-      return Array.from(firstNameMatches)[0]!;
-    }
-
-    const overrideEntry = aliasOverrideByShortName.get(key);
-
-    if (overrideEntry !== undefined) {
-      consumedAliasKeys.add(key);
-
-      return overrideEntry.appearanceId;
-    }
-
-    if (firstNameMatches !== undefined && firstNameMatches.size > 1) {
-      const names = Array.from(firstNameMatches)
-        .map((id) => castEntryByAppearanceId.get(id)?.castaway.name ?? id)
-        .join(", ");
-
-      issues.push(
-        makeIssue(
-          votetableSource,
-          "ambiguous_name",
-          cell,
-          `Short name "${rawName}" ambiguously matches multiple castaways by cast-table name: ${names}`,
-        ),
-      );
-
-      return null;
-    }
-
-    issues.push(
-      makeIssue(
-        votetableSource,
-        "unresolved_name",
-        cell,
-        `Short name "${rawName}" could not be resolved by link target, Season-local alias map, unique first name, or alias override`,
-      ),
-    );
-
-    return null;
   };
 
   const resolveCellName = (
@@ -2339,7 +2312,6 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
 
       const exitedVoter = resolvedVoterByAppearanceId.get(exitedAppearanceId);
       let voteTableExitKind: ExitKind | null = null;
-      let voteTableStatusCell: string | null = null;
 
       if (exitedVoter !== undefined) {
         for (const terminalCol of terminalRound.columns) {
@@ -2351,7 +2323,6 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
 
               if (mapped !== null) {
                 voteTableExitKind = mapped;
-                voteTableStatusCell = `row ${exitedVoter.rowNumber} (${exitedVoter.name}) col ${terminalCol.column.col} (ep ${terminalCol.column.episode})`;
                 break;
               }
             }
@@ -2363,6 +2334,16 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
         }
       }
 
+      if (voteTableExitKind === null) {
+        voteTableExitKind = mapVoteTableTallyToExitKind(column.tally);
+      }
+
+      // A ballot-backed Voted Out column is vote-table evidence of a voted_out Exit (unless an
+      // explicit vote-table status cell, explicit tally, or structural rule already classified it).
+      if (voteTableExitKind === null && structuralExitKind === null && terminalBallots > 0) {
+        voteTableExitKind = "voted_out";
+      }
+
       const { kind: exitKind, day: exitDay } = mapFinishToExitKind(
         exitedEntry.castRow,
         exitedEntry.castaway.wikiPageId,
@@ -2370,7 +2351,6 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
         seasonSource,
         votetableSource,
         voteTableExitKind,
-        voteTableStatusCell,
         structuralExitKind,
         exitKindOverrideByKey,
         consumedExitKindKeys,
@@ -2392,7 +2372,13 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
 
     const isTribalCouncil =
       totalBallots > 0 ||
-      resolvedExits.some((exit) => exit.kind === "fire_making" || exit.kind === "rock_draw");
+      resolvedExits.some(
+        (exit) =>
+          exit.kind === "fire_making" ||
+          exit.kind === "rock_draw" ||
+          exit.kind === "past_votes" ||
+          exit.kind === "default",
+      );
 
     if (!isTribalCouncil) {
       for (const exit of resolvedExits) {
@@ -2603,21 +2589,6 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
       );
     }
 
-    const winnerEntries = castEntries.filter((entry) =>
-      entry.castRow.finish[0]?.events.some((event) => event.kind === "sole_survivor"),
-    );
-
-    if (winnerEntries.length !== 1) {
-      issues.push(
-        makeIssue(
-          seasonSource,
-          "inconsistent_data",
-          "cast Finish",
-          `Expected exactly 1 Sole Survivor in cast table, found ${winnerEntries.length}`,
-        ),
-      );
-    }
-
     const juryVotes: Array<JuryVote> = [];
 
     for (const voter of resolvedVoters) {
@@ -2732,6 +2703,23 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
       );
     }
 
+    // ADR 0003: Winner is stored explicitly from cast-table Finish Sole Survivor, never taken
+    // from the most Jury Votes; finish_vs_jury_votes checks Finish against the Jury Vote tally.
+    const winnerEntries = castEntries.filter((entry) =>
+      entry.castRow.finish[0]?.events.some((event) => event.kind === "sole_survivor"),
+    );
+
+    if (winnerEntries.length !== 1) {
+      issues.push(
+        makeIssue(
+          seasonSource,
+          "inconsistent_data",
+          "cast Finish",
+          `Expected exactly 1 Sole Survivor in cast table, found ${winnerEntries.length}`,
+        ),
+      );
+    }
+
     if (ftcEpisode !== undefined && winnerEntries.length === 1) {
       finalTribalCouncil = FinalTribalCouncil.make({
         id: yield* mintId(random, "ftc", FinalTribalCouncilId),
@@ -2744,16 +2732,24 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
   }
 
   // Verify every Supplement was consumed (ADR 0008); unused entries fail their Season.
+  // When running inside runSeasonPipeline, alias Supplements not consumed in assemble are checked
+  // again after the check stage so epguide-only aliases (e.g. Scout -> Caleb) count as consumed.
+  const unconsumedAliasSupplements: Array<AliasSupplement> = [];
+
   for (const [shortKey, entry] of aliasOverrideByShortName) {
     if (!consumedAliasKeys.has(shortKey)) {
-      issues.push(
-        makeOverrideIssue(
-          votetableSource,
-          "override_unused",
-          formatSupplementKey(entry.supplement),
-          `alias Supplement for "${entry.supplement.shortName}" was never consumed during assembly (written against rev ${entry.supplement.revision})`,
-        ),
-      );
+      if (deferUnusedAliasCheck) {
+        unconsumedAliasSupplements.push(entry.supplement);
+      } else {
+        issues.push(
+          makeOverrideIssue(
+            votetableSource,
+            "override_unused",
+            formatSupplementKey(entry.supplement),
+            `alias Supplement for "${entry.supplement.shortName}" was never consumed during assembly (written against rev ${entry.supplement.revision})`,
+          ),
+        );
+      }
     }
   }
 
@@ -2819,11 +2815,22 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
 
   const castaways = castEntries.map((entry) => entry.castaway);
 
-  return AssembledSeason.make({
-    castaways,
-    season,
-    notices,
-  });
+  return {
+    assembled: AssembledSeason.make({
+      castaways,
+      season,
+      notices,
+    }),
+    unconsumedAliasSupplements,
+  };
+});
+
+export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
+  input: AssembleSeasonInput,
+): Effect.fn.Return<AssembledSeason, ReadonlyArray<SourceIssue>, SecureRandom.SecureRandom> {
+  const { assembled } = yield* assembleSeasonCore(input, false);
+
+  return assembled;
 });
 
 // Seam 2: pure Season pipeline — typed rows + castaway facts + overrides + ID ledger in,
@@ -2865,13 +2872,16 @@ export const runSeasonPipeline = Effect.fn("Assemble.runSeasonPipeline")(functio
     });
   }
 
-  const assembled = yield* assembleSeason({
-    ...input,
-    tables: corrected.success.tables,
-    seasonInfobox: corrected.success.seasonInfobox,
-    castawaysByPageId: corrected.success.castawaysByPageId,
-    overrides: seasonOverrides,
-  }).pipe(Effect.result);
+  const assembled = yield* assembleSeasonCore(
+    {
+      ...input,
+      tables: corrected.success.tables,
+      seasonInfobox: corrected.success.seasonInfobox,
+      castawaysByPageId: corrected.success.castawaysByPageId,
+      overrides: seasonOverrides,
+    },
+    true,
+  ).pipe(Effect.result);
 
   if (Result.isFailure(assembled)) {
     const [firstIssue, ...restIssues] = assembled.failure;
@@ -2887,7 +2897,7 @@ export const runSeasonPipeline = Effect.fn("Assemble.runSeasonPipeline")(functio
   }
 
   const matched = yield* matchSeasonIds({
-    assembled: assembled.success,
+    assembled: assembled.success.assembled,
     seasonSource: input.tables.pages.season,
     ledger: input.ledger ?? emptyIdLedger,
     runCastawaysByPageId: input.existingCastawaysByPageId,
@@ -2933,6 +2943,30 @@ export const runSeasonPipeline = Effect.fn("Assemble.runSeasonPipeline")(functio
 
   if (validatedSeason === undefined || derivedSeason === undefined) {
     return yield* Effect.die("validateDataset/deriveDataset omitted the assembled Season");
+  }
+
+  const checkIssues = yield* checkSeason({
+    tables: corrected.success.tables,
+    seasonInfobox: corrected.success.seasonInfobox,
+    derivedSeason,
+    castaways: validated.success.castaways,
+    pageIdByTitle: input.pageIdByTitle,
+    aliasSupplements,
+    unconsumedAliasSupplements: assembled.success.unconsumedAliasSupplements,
+    acknowledgements: seasonOverrides.acknowledgements,
+  });
+
+  if (checkIssues.length > 0) {
+    const [firstIssue, ...restIssues] = checkIssues;
+
+    if (firstIssue === undefined) {
+      return yield* Effect.die("checkSeason returned an empty non-empty issue list");
+    }
+
+    return SeasonPipelineResult.cases.blocked.make({
+      seasonNumber: input.tables.season,
+      issues: [firstIssue, ...restIssues],
+    });
   }
 
   return SeasonPipelineResult.cases.published.make({

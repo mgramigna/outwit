@@ -8,6 +8,10 @@ export * from "./assemble/season.ts";
 
 export * from "./cache.ts";
 
+export * from "./check/internal.ts";
+
+export * from "./check/schema.ts";
+
 export * from "./cli.ts";
 
 export * from "./commands/add-season.ts";

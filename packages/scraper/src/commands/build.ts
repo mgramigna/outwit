@@ -782,6 +782,25 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
         }
       }
 
+      if (Result.isSuccess(epguideResult)) {
+        for (const episodeRow of epguideResult.success) {
+          const epCell = `episode ${episodeRow.number} Eliminated`;
+
+          for (const departure of [...episodeRow.departures, ...episodeRow.sideDepartures]) {
+            for (const page of departure.pages) {
+              if (page !== null) {
+                preCellLinks.push({
+                  rawTitle: page,
+                  normalizedTitle: normalizeWikiTitle(page),
+                  source: epguideSource,
+                  cell: epCell,
+                });
+              }
+            }
+          }
+        }
+      }
+
       yield* resolveReferencedLinks(
         preCellLinks,
         castawayPageIdByNormalizedTitle,
@@ -851,13 +870,17 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
               continue;
             }
 
-            for (const cell of slot) {
+            for (let slotIndex = 0; slotIndex < slot.length; slotIndex++) {
+              const cell = slot[slotIndex]!;
+
               if (cell.kind === "vote" && cell.page !== null) {
+                const cellRow = voterRow.rows[slotIndex] ?? rowNumber;
+
                 ballotLinks.push({
                   rawTitle: cell.page,
                   normalizedTitle: normalizeWikiTitle(cell.page),
                   source: votetableSource,
-                  cell: `row ${rowNumber} (${voterRow.name}) col ${column.col} (ep ${column.episode})`,
+                  cell: `row ${cellRow} (${voterRow.name}) col ${column.col} (ep ${column.episode})`,
                 });
               }
             }

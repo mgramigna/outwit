@@ -7,6 +7,7 @@ import {
   SeasonDataset,
 } from "@outwit/domain";
 import { Schema } from "effect";
+import { CheckFinding } from "../check/schema.ts";
 
 export const CastawayFact = Schema.Struct({
   wikiPageId: PositiveInt,
@@ -23,6 +24,7 @@ export const SourceIssueStage = Schema.Literals([
   "override",
   "assemble",
   "id_match",
+  "check",
 ]);
 
 export type SourceIssueStage = typeof SourceIssueStage.Type;
@@ -47,7 +49,7 @@ export const ValidationIssue = Schema.Struct({
 
 export interface ValidationIssue extends Schema.Schema.Type<typeof ValidationIssue> {}
 
-export const SeasonIssue = Schema.Union([SourceIssue, ValidationIssue]).pipe(
+export const SeasonIssue = Schema.Union([SourceIssue, ValidationIssue, CheckFinding]).pipe(
   Schema.toTaggedUnion("kind"),
 );
 

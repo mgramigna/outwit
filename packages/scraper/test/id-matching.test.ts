@@ -52,6 +52,30 @@ const seasonSource = PageSource.make({ page: "Survivor: Crestfall", revId: 99000
 const epguideSource = PageSource.make({ page: "Template:S99epguide", revId: 990002 });
 const votetableSource = PageSource.make({ page: "Template:S99votetable", revId: 990003 });
 
+const withInfobox = (
+  infobox: SeasonInfobox,
+  update: Partial<{
+    readonly location: SeasonInfobox["location"];
+    readonly filmingStart: SeasonInfobox["filmingStart"];
+    readonly filmingEnd: SeasonInfobox["filmingEnd"];
+    readonly premiereDate: SeasonInfobox["premiereDate"];
+    readonly finaleDate: SeasonInfobox["finaleDate"];
+    readonly dayCount: SeasonInfobox["dayCount"];
+    readonly survivors: SeasonInfobox["survivors"];
+    readonly episodes: SeasonInfobox["episodes"];
+  }>,
+): SeasonInfobox =>
+  SeasonInfobox.make({
+    location: update.location !== undefined ? update.location : infobox.location,
+    filmingStart: update.filmingStart !== undefined ? update.filmingStart : infobox.filmingStart,
+    filmingEnd: update.filmingEnd !== undefined ? update.filmingEnd : infobox.filmingEnd,
+    premiereDate: update.premiereDate !== undefined ? update.premiereDate : infobox.premiereDate,
+    finaleDate: update.finaleDate !== undefined ? update.finaleDate : infobox.finaleDate,
+    dayCount: update.dayCount !== undefined ? update.dayCount : infobox.dayCount,
+    survivors: update.survivors !== undefined ? update.survivors : infobox.survivors,
+    episodes: update.episodes !== undefined ? update.episodes : infobox.episodes,
+  });
+
 const date = (iso: string): CalendarDate => CalendarDate.make(iso);
 
 const makePlainSeasonInput = (overrides?: {
@@ -157,7 +181,7 @@ const makePlainSeasonInput = (overrides?: {
         }),
       ],
       returnStatus: null,
-      votesAgainst: 3,
+      votesAgainst: 4,
     }),
     CastRow.make({
       row: 5,
@@ -218,12 +242,12 @@ const makePlainSeasonInput = (overrides?: {
         FinishBlock.make({
           events: [FinishEvent.cases.runner_up.make({ place: 2 })],
           juryOrdinal: null,
-          day: null,
-          raw: "Runner-Up",
+          day: 16,
+          raw: "Runner-Up / Day 16",
         }),
       ],
       returnStatus: null,
-      votesAgainst: 1,
+      votesAgainst: 0,
     }),
     CastRow.make({
       row: 7,
@@ -251,8 +275,8 @@ const makePlainSeasonInput = (overrides?: {
         FinishBlock.make({
           events: [FinishEvent.cases.sole_survivor.make({})],
           juryOrdinal: null,
-          day: null,
-          raw: "Sole Survivor",
+          day: 16,
+          raw: "Sole Survivor / Day 16",
         }),
       ],
       returnStatus: null,
@@ -269,6 +293,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Caleb"],
+          pages: [null],
           rounds: ["2-1"],
           tribeKey: "kestrel",
           finish: [cast[0]!.finish[0]!],
@@ -284,6 +309,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Nadia"],
+          pages: [null],
           rounds: ["no vote"],
           tribeKey: "osprey",
           finish: [cast[1]!.finish[0]!],
@@ -299,6 +325,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Owen"],
+          pages: [null],
           rounds: ["3-0"],
           tribeKey: "vespera",
           finish: [cast[2]!.finish[0]!],
@@ -314,6 +341,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Tessa"],
+          pages: [null],
           rounds: ["2-1"],
           tribeKey: "vespera",
           finish: [cast[3]!.finish[0]!],
@@ -672,6 +700,8 @@ const makePlainSeasonInput = (overrides?: {
       premiereDate: date("2025-05-01"),
       finaleDate: date("2025-05-22"),
       dayCount: 16,
+      survivors: cast.length,
+      episodes: episodes.length,
     });
 
   const tables = SeasonExtractedTables.make({
@@ -754,11 +784,37 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
         // Rename Devon (wikiPageId 105) and update Season facts on the same Season number (99).
         const base = makePlainSeasonInput();
 
-        const renamedCast = base.tables.cast.map((row) =>
-          row.page === "Devon Park"
-            ? CastRow.make({ ...row, page: "Devon Park-Chen", age: 32 })
-            : row,
-        );
+        const renamedCast = base.tables.cast.map((row) => {
+          if (row.page === "Devon Park") {
+            return CastRow.make({
+              ...row,
+              page: "Devon Park-Chen",
+              age: 32,
+              finish: [
+                FinishBlock.make({
+                  ...row.finish[0]!,
+                  day: 17,
+                  raw: "Runner-Up / Day 17",
+                }),
+              ],
+            });
+          }
+
+          if (row.page === "Maya Lin") {
+            return CastRow.make({
+              ...row,
+              finish: [
+                FinishBlock.make({
+                  ...row.finish[0]!,
+                  day: 17,
+                  raw: "Sole Survivor / Day 17",
+                }),
+              ],
+            });
+          }
+
+          return row;
+        });
 
         const renamedColumns = base.tables.voteTable.columns.map((col) =>
           col.votedOut.page === "Devon Park"
@@ -796,6 +852,8 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
               premiereDate: base.seasonInfobox.premiereDate,
               finaleDate: base.seasonInfobox.finaleDate,
               dayCount: 17,
+              survivors: base.seasonInfobox.survivors,
+              episodes: base.seasonInfobox.episodes,
             }),
             cast: renamedCast,
             voteTable: VoteTable.make({
@@ -945,9 +1003,28 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
 
         pageIdsWithIris.set("Iris Vale", 107);
 
+        const episodesWithIris = base.tables.episodes.map((ep) =>
+          ep.number === 1
+            ? EpisodeRow.make({
+                ...ep,
+                departures: [
+                  EpisodeDeparture.make({
+                    names: ["Iris"],
+                    pages: [null],
+                    rounds: ["no vote"],
+                    tribeKey: "osprey",
+                    finish: [irisRow.finish[0]!],
+                  }),
+                  ...ep.departures,
+                ],
+              })
+            : ep,
+        );
+
         const withIris = yield* runPublished(
           makePlainSeasonInput({
             cast: [irisRow, ...base.tables.cast],
+            episodes: episodesWithIris,
             voteTable: VoteTable.make({
               columns: [irisCol, ...base.tables.voteTable.columns],
               voters: votersWithIris,
@@ -1086,6 +1163,11 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
             voteTable: VoteTable.make({
               columns: renamedTribeColumns,
               voters: renamedTribeVoters,
+            }),
+            seasonInfobox: withInfobox(base.seasonInfobox, {
+              premiereDate: date("2025-05-02"),
+              finaleDate: date("2025-05-29"),
+              episodes: fiveEpisodes.length,
             }),
             tribeColors: new Map([
               ["kestrel", "#112233"],
@@ -1279,22 +1361,77 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
         // Turn Nadia's Ep 2 medevac into a 2nd Tribal Council in Ep 1 (Osprey votes out Nadia),
         // leaving Ep 2 with no departure. Ep 3 and Ep 4's councils shift from numbers 2,3 to 3,4
         // yet MUST keep their exact tc_* IDs!
-        const castWithNadiaVotedOut = base.tables.cast.map((row) =>
-          row.page === "Nadia Reid"
-            ? CastRow.make({
-                ...row,
-                finish: [
-                  FinishBlock.make({
-                    events: [FinishEvent.cases.voted_out.make({ ordinal: 2 })],
-                    juryOrdinal: null,
-                    day: 3,
-                    raw: "2nd Voted Out / Day 3",
-                  }),
-                ],
-                votesAgainst: 2,
-              })
-            : row,
-        );
+        const castWithNadiaVotedOut = base.tables.cast.map((row) => {
+          if (row.page === "Nadia Reid") {
+            return CastRow.make({
+              ...row,
+              finish: [
+                FinishBlock.make({
+                  events: [FinishEvent.cases.voted_out.make({ ordinal: 2 })],
+                  juryOrdinal: null,
+                  day: 3,
+                  raw: "2nd Voted Out / Day 3",
+                }),
+              ],
+              votesAgainst: 2,
+            });
+          }
+
+          if (row.page === "Owen Brooks") {
+            return CastRow.make({
+              ...row,
+              finish: [
+                FinishBlock.make({
+                  events: [FinishEvent.cases.voted_out.make({ ordinal: 3 })],
+                  juryOrdinal: 1,
+                  day: 12,
+                  raw: "3rd Voted Out / 1st Jury Member / Day 12",
+                }),
+              ],
+            });
+          }
+
+          if (row.page === "Tessa Cole") {
+            return CastRow.make({
+              ...row,
+              finish: [
+                FinishBlock.make({
+                  events: [FinishEvent.cases.voted_out.make({ ordinal: 4 })],
+                  juryOrdinal: 2,
+                  day: 15,
+                  raw: "4th Voted Out / 2nd Jury Member / Day 15",
+                }),
+              ],
+            });
+          }
+
+          if (row.page === "Devon Park") {
+            return CastRow.make({
+              ...row,
+              votesAgainst: 1,
+            });
+          }
+
+          return row;
+        });
+
+        const episodesWithTwoEp1Councils = base.tables.episodes.map((ep) => {
+          if (ep.number === 1) {
+            return EpisodeRow.make({
+              ...ep,
+              departures: [...ep.departures, ...base.tables.episodes[1]!.departures],
+            });
+          }
+
+          if (ep.number === 2) {
+            return EpisodeRow.make({
+              ...ep,
+              departures: [],
+            });
+          }
+
+          return ep;
+        });
 
         const columnsWithTwoEp1Councils = base.tables.voteTable.columns.map((col, idx) =>
           idx === 1
@@ -1343,6 +1480,7 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
         const withTwoEp1Councils = yield* runPublished(
           makePlainSeasonInput({
             cast: castWithNadiaVotedOut,
+            episodes: episodesWithTwoEp1Councils,
             voteTable: VoteTable.make({
               columns: columnsWithTwoEp1Councils,
               voters: votersWithTwoEp1Councils,
@@ -1413,6 +1551,13 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
         // - FTC: Devon wins (2-0) instead of Maya; Owen & Tessa switch their Jury Votes to Devon (unchanged Juror -> keep IDs!),
         //   AND Nadia becomes a 3rd Juror voting Devon (new Juror -> fresh ID!).
         const castWithDevonWin = base.tables.cast.map((row) => {
+          if (row.page === "Owen Brooks") {
+            return CastRow.make({
+              ...row,
+              votesAgainst: 3,
+            });
+          }
+
           if (row.page === "Devon Park") {
             return CastRow.make({
               ...row,
@@ -1420,10 +1565,11 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
                 FinishBlock.make({
                   events: [FinishEvent.cases.sole_survivor.make({})],
                   juryOrdinal: null,
-                  day: null,
-                  raw: "Sole Survivor",
+                  day: 16,
+                  raw: "Sole Survivor / Day 16",
                 }),
               ],
+              votesAgainst: 2,
             });
           }
 
@@ -1434,8 +1580,8 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
                 FinishBlock.make({
                   events: [FinishEvent.cases.runner_up.make({ place: 2 })],
                   juryOrdinal: null,
-                  day: null,
-                  raw: "Runner-Up",
+                  day: 16,
+                  raw: "Runner-Up / Day 16",
                 }),
               ],
             });
@@ -2321,7 +2467,26 @@ describe("ADR 0007 ID stability for Revotes and multi-Exit councils at the Seaso
             ],
           });
 
-          return makePlainSeasonInput({ voteTable, ledger: opts.ledger });
+          const revoteCast = base.tables.cast.map((row) => {
+            if (row.page === "Caleb Stone") {
+              return CastRow.make({
+                ...row,
+                votesAgainst: opts.mayaR1BallotCount + 1 + (opts.includeOwenRevoteBallot ? 1 : 0),
+              });
+            }
+
+            if (row.page === "Owen Brooks") {
+              return CastRow.make({ ...row, votesAgainst: 3 });
+            }
+
+            if (row.page === "Maya Lin") {
+              return CastRow.make({ ...row, votesAgainst: 3 });
+            }
+
+            return row;
+          });
+
+          return makePlainSeasonInput({ cast: revoteCast, voteTable, ledger: opts.ledger });
         };
 
         // 1. Initial publish: Maya has 1 ballot in R1; Maya and Owen both vote in R2.
@@ -2429,6 +2594,7 @@ describe("ADR 0007 ID stability for Revotes and multi-Exit councils at the Seaso
                       : "2nd Voted Out / 1st Jury Member / Day 12",
                 }),
               ],
+              votesAgainst: opts.mode === "double" ? 3 : 4,
             }),
             CastRow.make({
               ...base.tables.cast[3]!,
@@ -2440,21 +2606,40 @@ describe("ADR 0007 ID stability for Revotes and multi-Exit councils at the Seaso
                           FinishEvent.cases.voted_out.make({ ordinal: 2 }),
                           FinishEvent.cases.voted_out.make({ ordinal: 3 }),
                         ]
-                      : [FinishEvent.cases.runner_up.make({ place: 3 })],
+                      : [FinishEvent.cases.runner_up.make({ place: 2 })],
                   juryOrdinal: opts.mode === "double" ? 1 : null,
-                  day: opts.mode === "double" ? 12 : null,
+                  day: opts.mode === "double" ? 12 : 16,
                   raw:
                     opts.mode === "double"
                       ? "2nd & 3rd Voted Out / 1st & 2nd Jury Members / Day 12"
-                      : "Second Runner-Up",
+                      : "Co-Runners-Up / Day 16",
                 }),
               ],
+              votesAgainst: opts.mode === "double" ? 1 : 0,
             }),
             base.tables.cast[4]!,
-            base.tables.cast[5]!,
+            CastRow.make({
+              ...base.tables.cast[5]!,
+              votesAgainst: 1,
+            }),
           ];
 
-          const episodes = base.tables.episodes.slice(0, 3);
+          const episodes = base.tables.episodes.slice(0, 3).map((ep) =>
+            ep.number === 3 && opts.mode === "double"
+              ? EpisodeRow.make({
+                  ...ep,
+                  departures: [
+                    EpisodeDeparture.make({
+                      names: ["Owen", "Tessa"],
+                      pages: [null, null],
+                      rounds: ["2-1-1"],
+                      tribeKey: "vespera",
+                      finish: [cast[2]!.finish[0]!],
+                    }),
+                  ],
+                })
+              : ep,
+          );
 
           const ep3Cols: ReadonlyArray<VoteColumn> =
             opts.mode === "double"
@@ -2692,7 +2877,16 @@ describe("ADR 0007 ID stability for Revotes and multi-Exit councils at the Seaso
             ],
           });
 
-          return makePlainSeasonInput({ cast, episodes, voteTable, ledger: opts.ledger });
+          return makePlainSeasonInput({
+            cast,
+            episodes,
+            voteTable,
+            seasonInfobox: withInfobox(base.seasonInfobox, {
+              finaleDate: date("2025-05-15"),
+              episodes: episodes.length,
+            }),
+            ledger: opts.ledger,
+          });
         };
 
         // 1. Initial publish with a double-boot council (2 Exits: Owen & Tessa on TC 2).
@@ -2805,6 +2999,10 @@ describe("ADR 0007 ID stability for Revotes and multi-Exit councils at the Seaso
             voteTable: VoteTable.make({
               columns: shiftedColumns,
               voters: base.tables.voteTable.voters,
+            }),
+            seasonInfobox: withInfobox(base.seasonInfobox, {
+              finaleDate: date("2025-05-29"),
+              episodes: episodes.length,
             }),
             ledger: opts.ledger,
           });
