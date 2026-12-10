@@ -10,6 +10,7 @@ import { SCRAPER_VERSION, ScraperConfigLive, WikiPolicyLive } from "./config.ts"
 import { HtmlParserLive } from "./html/parser.ts";
 import { LedgerLive } from "./ledger.ts";
 import { ManifestsLive } from "./manifest.ts";
+import { OverridesLive } from "./overrides/service.ts";
 import { WikiClientLive } from "./wiki/client.ts";
 
 export const scraperCommand = Command.make("scraper").pipe(
@@ -23,6 +24,7 @@ export const ScraperServicesLive = Layer.mergeAll(
   WikiClientLive,
   ManifestsLive,
   LedgerLive,
+  OverridesLive,
   RevisionCacheLive,
   HtmlParserLive,
   SecureRandom.layerWebCrypto,

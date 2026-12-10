@@ -148,6 +148,8 @@ describe("GET /api/openapi.json", () => {
         expect(description).toContain("https://creativecommons.org/licenses/by-sa/4.0/");
         expect(description).toContain("https://github.com/mgramigna/outwit/tree/main/data/sources");
         expect(description).toContain("https://github.com/mgramigna/outwit/issues/new");
+        expect(description).toContain("`nullField` override");
+        expect(description).toContain("never restates the removed value");
         expect(description).toContain(
           "unofficial fan project, not affiliated with or endorsed by CBS, Fandom, or the Survivor Wiki",
         );

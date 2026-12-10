@@ -25,6 +25,8 @@ import {
   type ExtractError,
   type LedgerError,
   ManifestError,
+  type OverrideDecodeError,
+  type OverrideIoError,
   type Sha1MismatchError,
   type WikiClientError,
 } from "../errors.ts";
@@ -38,6 +40,8 @@ import { formatPrettyJson, writeFileAtomic } from "../fs-utils.ts";
 import type { HtmlParser } from "../html/parser.ts";
 import { Ledger } from "../ledger.ts";
 import { Manifests } from "../manifest.ts";
+import { emptySeasonOverrides } from "../overrides/schema.ts";
+import { Overrides } from "../overrides/service.ts";
 import {
   BlockedSeasonSummary,
   BuildReport,
@@ -77,6 +81,19 @@ const extractErrorToIssue = (error: ExtractError): SourceIssue =>
     page: error.page,
     revId: error.revId,
     cell: error.cell,
+    detail: error.detail,
+  });
+
+const overrideDecodeErrorToIssue = (
+  error: OverrideDecodeError,
+  seasonSource: PageSource,
+): SourceIssue =>
+  SourceIssue.make({
+    stage: "override",
+    errorKind: "override_decode",
+    page: seasonSource.page,
+    revId: seasonSource.revId,
+    cell: error.key,
     detail: error.detail,
   });
 
@@ -161,10 +178,17 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
   options?: BuildDatasetOptions,
 ): Effect.fn.Return<
   BuildReport,
-  ManifestError | CacheError | Sha1MismatchError | WikiClientError | LedgerError | BuildIoError,
+  | ManifestError
+  | CacheError
+  | Sha1MismatchError
+  | WikiClientError
+  | LedgerError
+  | OverrideIoError
+  | BuildIoError,
   | ScraperConfig
   | Manifests
   | Ledger
+  | Overrides
   | RevisionCache
   | WikiClient
   | HtmlParser
@@ -175,6 +199,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
   const config = yield* ScraperConfig;
   const manifests = yield* Manifests;
   const ledgerService = yield* Ledger;
+  const overridesService = yield* Overrides;
   const cache = yield* RevisionCache;
   const wikiClient = yield* WikiClient;
   const fs = yield* FileSystem.FileSystem;
@@ -339,6 +364,15 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
       seasonIssues.push(tribecolorIssue);
     }
 
+    const overridesResult = yield* overridesService.readSeason(manifest.season).pipe(
+      Effect.map(Result.succeed),
+      Effect.catchTag("OverrideDecodeError", (error) => Effect.succeed(Result.fail(error))),
+    );
+
+    if (Result.isFailure(overridesResult)) {
+      seasonIssues.push(overrideDecodeErrorToIssue(overridesResult.failure, seasonSource));
+    }
+
     const castResult = yield* extractCastTable(seasonHtml, seasonSource).pipe(Effect.result);
 
     const epguideResult = yield* extractEpisodeGuide(epguideHtml, epguideSource).pipe(
@@ -497,6 +531,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
 
     if (
       seasonIssues.length > 0 ||
+      Result.isFailure(overridesResult) ||
       Result.isFailure(castResult) ||
       Result.isFailure(epguideResult) ||
       Result.isFailure(votetableResult) ||
@@ -537,6 +572,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
       pageIdByTitle,
       castawaysByPageId,
       tribeColors,
+      overrides: Option.getOrElse(overridesResult.success, () => emptySeasonOverrides),
       ledger: committedLedger,
       existingCastawaysByPageId: publishedCastawaysByPageId,
     });

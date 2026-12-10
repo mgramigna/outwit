@@ -36,6 +36,7 @@ export interface ScraperConfigData {
   readonly wikiBaseUrl: string;
   readonly dataDir: string;
   readonly sourcesDir: string;
+  readonly overridesDir: string;
   readonly cacheDir: string;
   readonly seedSqlPath: string;
   readonly reportPath: string;
@@ -64,6 +65,11 @@ export const ScraperConfigLive = Layer.effect(
 
     const dataDirOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_DATA_DIR"));
     const sourcesDirOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_SOURCES_DIR"));
+
+    const overridesDirOverride = yield* Config.option(
+      Config.NonEmptyString("OUTWIT_OVERRIDES_DIR"),
+    );
+
     const cacheDirOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_CACHE_DIR"));
     const seedSqlOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_SEED_SQL_PATH"));
     const reportPathOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_REPORT_PATH"));
@@ -71,6 +77,10 @@ export const ScraperConfigLive = Layer.effect(
     const dataDir = Option.getOrElse(dataDirOverride, () => path.join(repoRoot, "data"));
 
     const sourcesDir = Option.getOrElse(sourcesDirOverride, () => path.join(dataDir, "sources"));
+
+    const overridesDir = Option.getOrElse(overridesDirOverride, () =>
+      path.join(repoRoot, "packages", "scraper", "overrides"),
+    );
 
     const cacheDir = Option.getOrElse(cacheDirOverride, () =>
       path.join(repoRoot, "packages", "scraper", ".cache", "wiki"),
@@ -88,6 +98,7 @@ export const ScraperConfigLive = Layer.effect(
       wikiBaseUrl,
       dataDir,
       sourcesDir,
+      overridesDir,
       cacheDir,
       seedSqlPath,
       reportPath,

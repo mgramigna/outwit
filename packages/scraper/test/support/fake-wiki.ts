@@ -696,6 +696,7 @@ export const makeCliTestEnv = Effect.fn("Test.makeCliTestEnv")(function* (option
     tempDir,
     dataDir: path.join(tempDir, "data"),
     sourcesDir: path.join(tempDir, "data", "sources"),
+    overridesDir: path.join(tempDir, "packages", "scraper", "overrides"),
     cacheDir: path.join(tempDir, "packages", "scraper", ".cache", "wiki"),
     seedSqlPath: path.join(tempDir, "packages", "api", "seed", "seed.sql"),
     reportPath: path.join(tempDir, "packages", "scraper", ".cache", "report.md"),

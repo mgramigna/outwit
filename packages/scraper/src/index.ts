@@ -1,5 +1,7 @@
 export * from "./assemble/ids.ts";
 
+export * from "./assemble/names.ts";
+
 export * from "./assemble/schema.ts";
 
 export * from "./assemble/season.ts";
@@ -47,6 +49,12 @@ export * from "./html/parser.ts";
 export * from "./ledger.ts";
 
 export * from "./manifest.ts";
+
+export * from "./overrides/apply.ts";
+
+export * from "./overrides/schema.ts";
+
+export * from "./overrides/service.ts";
 
 export * from "./report.ts";
 

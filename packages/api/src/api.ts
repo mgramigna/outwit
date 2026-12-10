@@ -31,7 +31,7 @@ const API_DESCRIPTION = [
   "",
   "Outwit's Seasons are compiled from the [Survivor Wiki](https://survivor.fandom.com/) at Fandom, whose text is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Each wiki-derived Season has a revision manifest in [data/sources/](https://github.com/mgramigna/outwit/tree/main/data/sources) listing the exact revisions it was built from; a Season without one is synthetic test data and contains nothing from the wiki. The dataset is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See [THIRD_PARTY_NOTICES.md](https://github.com/mgramigna/outwit/blob/main/THIRD_PARTY_NOTICES.md) for the full attribution notice. _Survivor_ is a trademark of CBS. Outwit is an unofficial fan project, not affiliated with or endorsed by CBS, Fandom, or the Survivor Wiki.",
   "",
-  "**Personal data removal:** If you are a Castaway and would like personal details (such as your birth date or billed hometown) removed from the dataset, please [open a GitHub issue](https://github.com/mgramigna/outwit/issues/new). Requests are handled with a committed nulling override that clears the field without restating the removed value.",
+  "**Personal data removal:** If you are a Castaway and would like personal details (such as your birth date or billed hometown) removed from the dataset, please [open a GitHub issue](https://github.com/mgramigna/outwit/issues/new). Requests are handled with a committed `nullField` override whose `reason` notes only that the field was removed at the Castaway's request and never restates the removed value.",
 ].join("\n");
 
 // The whole public contract under /api. Add each resource's group here.
