@@ -1480,6 +1480,7 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     tribeMemberships,
     tribalCouncils,
     exits,
+    returns: [],
     finalTribalCouncil,
   });
 

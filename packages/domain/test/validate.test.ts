@@ -3,6 +3,7 @@ import { Result } from "effect";
 import {
   castawaysJsonSchema,
   ExitKind,
+  ReturnKind,
   seasonJsonSchema,
   validateDataset,
   type DatasetViolation,
@@ -365,27 +366,31 @@ describe("validateDataset", () => {
       );
     });
 
-    it("reports duplicate Exit per Appearance", () => {
+    it("allows several Exits for one Appearance when the sequence fits ADR 0006", () => {
       const fixture = createBaseDatasetFixture();
-      const duplicateAppearanceId = at(fixture.season2.exits, 0).appearanceId;
+      const zaraId = at(fixture.season1.appearances, 5).id; // Exit 1 (order 1, Ep 1, TC 1)
+      const ep2Id = at(fixture.season1.episodes, 1).id;
 
-      at(fixture.season2.exits, 1).appearanceId = duplicateAppearanceId;
+      // Shift orders >= 2 up by 1 to make room for Zara's RI duel loss at order 2 in Ep 2.
+      for (const exit of fixture.season1.exits) {
+        if (exit.order >= 2) {
+          exit.order += 1;
+        }
+      }
 
-      const violations = expectViolations(fixture.toFiles());
+      fixture.season1.exits.push({
+        id: makeId("ext", 950),
+        appearanceId: zaraId,
+        order: 2,
+        kind: "duel",
+        episodeId: ep2Id,
+        day: 5,
+        tribalCouncilId: null,
+      });
 
-      expect(violations).toContainEqual(
-        expect.objectContaining({
-          path: "seasons/2.json › exits[0].appearanceId",
-          message: expect.stringContaining(duplicateAppearanceId),
-        }),
-      );
+      const result = validateDataset(fixture.toFiles());
 
-      expect(violations).toContainEqual(
-        expect.objectContaining({
-          path: "seasons/2.json › exits[1].appearanceId",
-          message: expect.stringContaining(duplicateAppearanceId),
-        }),
-      );
+      expect(Result.isSuccess(result)).toBe(true);
     });
 
     it("reports duplicate Jury Vote per Juror", () => {
@@ -1369,7 +1374,7 @@ describe("validateDataset", () => {
       }
     });
 
-    it("reports gaps in Exit orders", () => {
+    it("reports gaps in Exit/Return orders", () => {
       const fixture = createBaseDatasetFixture();
 
       at(fixture.season1.exits, 2).order = 4;
@@ -1378,7 +1383,7 @@ describe("validateDataset", () => {
 
       expect(violations).toContainEqual(
         expect.objectContaining({
-          path: "seasons/1.json › exits",
+          path: "seasons/1.json",
           message: expect.stringContaining("missing: 3"),
         }),
       );
@@ -1413,6 +1418,655 @@ describe("validateDataset", () => {
         expect.objectContaining({
           path: "seasons/1.json › exits[1].tribalCouncilId",
           message: expect.stringContaining("linked Tribal Council 1"),
+        }),
+      );
+    });
+  });
+
+  describe("returns and multi-exit rules (ADR 0006)", () => {
+    it("accepts every closed ReturnKind and rejects unknown Return kinds", () => {
+      const expectedKinds = ["duel", "return_challenge", "voted_back", "switched"] as const;
+
+      expect(ReturnKind.literals).toEqual(expectedKinds);
+
+      for (const kind of expectedKinds) {
+        const fixture = createBaseDatasetFixture();
+        const zaraId = at(fixture.season1.appearances, 5).id; // Exited Ep 1 (order 1)
+        const ep3Id = at(fixture.season1.episodes, 2).id;
+        const mergePhaseId = at(fixture.season1.phases, 2).id;
+        const atollTribeId = at(fixture.season1.tribes, 3).id;
+
+        // Zara returns at order 3 in Ep 3 (pushing Devon's Ep 3 exit to order 4) and joins merged tribe.
+        at(fixture.season1.exits, 2).order = 4;
+        fixture.season1.returns.push({
+          id: makeId("ret", 101),
+          appearanceId: zaraId,
+          order: 3,
+          kind,
+          episodeId: ep3Id,
+          day: 9,
+        });
+        fixture.season1.tribeMemberships.push({
+          id: makeId("mbr", 951),
+          appearanceId: zaraId,
+          phaseId: mergePhaseId,
+          tribeId: atollTribeId,
+          startEpisodeId: null,
+        });
+
+        const result = validateDataset(fixture.toFiles());
+
+        expect(Result.isSuccess(result)).toBe(true);
+      }
+
+      const fixture = createBaseDatasetFixture();
+      const zaraId = at(fixture.season1.appearances, 5).id;
+      const ep3Id = at(fixture.season1.episodes, 2).id;
+
+      at(fixture.season1.exits, 2).order = 4;
+
+      const seasonWithBadReturnKind = {
+        ...fixture.season1,
+        returns: [
+          {
+            id: makeId("ret", 102),
+            appearanceId: zaraId,
+            order: 3,
+            kind: "reentry",
+            episodeId: ep3Id,
+            day: 9,
+          },
+        ],
+      };
+
+      const violations = expectViolations([
+        { path: "castaways.json", content: fixture.castawaysFile },
+        { path: "seasons/1.json", content: seasonWithBadReturnKind },
+        { path: "seasons/2.json", content: fixture.season2 },
+      ]);
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({ path: "seasons/1.json › returns[0].kind" }),
+      );
+    });
+
+    it("rejects Return without a prior Exit, consecutive Returns, third Exit, and Return after RI/EoE Exit", () => {
+      // 1. Return while already in the game (no prior Exit)
+      const noPriorExit = createBaseDatasetFixture();
+      const aliceId = at(noPriorExit.season1.appearances, 0).id;
+      const ep2Id = at(noPriorExit.season1.episodes, 1).id;
+
+      at(noPriorExit.season1.exits, 2).order = 4;
+      noPriorExit.season1.returns.push({
+        id: makeId("ret", 201),
+        appearanceId: aliceId,
+        order: 3,
+        kind: "duel",
+        episodeId: ep2Id,
+        day: 7,
+      });
+
+      expect(expectViolations(noPriorExit.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › returns[0]",
+          message: expect.stringContaining("requires a prior Exit"),
+        }),
+      );
+
+      // 2. Two Returns in a row (Exit -> Return -> Return)
+      const doubleReturn = createBaseDatasetFixture();
+      const zaraId = at(doubleReturn.season1.appearances, 5).id; // Exit order 1 in Ep 1
+      const drEp2Id = at(doubleReturn.season1.episodes, 1).id;
+      const drEp3Id = at(doubleReturn.season1.episodes, 2).id;
+
+      at(doubleReturn.season1.exits, 2).order = 5;
+      doubleReturn.season1.returns.push(
+        {
+          id: makeId("ret", 202),
+          appearanceId: zaraId,
+          order: 3,
+          kind: "duel",
+          episodeId: drEp2Id,
+          day: 7,
+        },
+        {
+          id: makeId("ret", 203),
+          appearanceId: zaraId,
+          order: 4,
+          kind: "duel",
+          episodeId: drEp3Id,
+          day: 9,
+        },
+      );
+
+      expect(expectViolations(doubleReturn.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › returns[1]",
+          message: expect.stringContaining("requires a prior Exit"),
+        }),
+      );
+
+      // 3. Three Exits without a Return (Exit -> Exit from RI/EoE -> Exit)
+      const tripleExit = createBaseDatasetFixture();
+      const teZaraId = at(tripleExit.season1.appearances, 5).id;
+      const teEp2Id = at(tripleExit.season1.episodes, 1).id;
+      const teEp3Id = at(tripleExit.season1.episodes, 2).id;
+
+      at(tripleExit.season1.exits, 2).order = 5;
+      tripleExit.season1.exits.push(
+        {
+          id: makeId("ext", 204),
+          appearanceId: teZaraId,
+          order: 3,
+          kind: "duel",
+          episodeId: teEp2Id,
+          day: 7,
+          tribalCouncilId: null,
+        },
+        {
+          id: makeId("ext", 205),
+          appearanceId: teZaraId,
+          order: 4,
+          kind: "quit",
+          episodeId: teEp3Id,
+          day: 9,
+          tribalCouncilId: null,
+        },
+      );
+
+      expect(expectViolations(tripleExit.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › exits[4]",
+          message: expect.stringContaining("cannot follow an Exit from Redemption Island"),
+        }),
+      );
+
+      // 4. Return after an Exit from RI/EoE (Exit -> Exit -> Return)
+      const returnAfterSideExit = createBaseDatasetFixture();
+      const raZaraId = at(returnAfterSideExit.season1.appearances, 5).id;
+      const raEp2Id = at(returnAfterSideExit.season1.episodes, 1).id;
+      const raEp3Id = at(returnAfterSideExit.season1.episodes, 2).id;
+
+      at(returnAfterSideExit.season1.exits, 2).order = 5;
+      returnAfterSideExit.season1.exits.push({
+        id: makeId("ext", 206),
+        appearanceId: raZaraId,
+        order: 3,
+        kind: "duel",
+        episodeId: raEp2Id,
+        day: 7,
+        tribalCouncilId: null,
+      });
+      returnAfterSideExit.season1.returns.push({
+        id: makeId("ret", 207),
+        appearanceId: raZaraId,
+        order: 4,
+        kind: "duel",
+        episodeId: raEp3Id,
+        day: 9,
+      });
+
+      expect(expectViolations(returnAfterSideExit.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › returns[0]",
+          message: expect.stringContaining("cannot follow an Exit from Redemption Island"),
+        }),
+      );
+    });
+
+    it("rejects a Tribal Council linked to an Exit from RI/EoE", () => {
+      const fixture = createBaseDatasetFixture();
+      // Season 2 Ep 2: Owen exits at TC 1 (order 1); make TC 2's Exit (order 2) also Owen (an Exit from RI/EoE).
+      const owenId = at(fixture.season2.exits, 0).appearanceId;
+
+      at(fixture.season2.exits, 1).appearanceId = owenId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/2.json › exits[1].tribalCouncilId",
+          message: expect.stringContaining("not an Exit from the game"),
+        }),
+      );
+    });
+
+    it("allows a returned Appearance to vote, be targeted, and join a Tribe in the Return Episode, and rejects participation before the Return or after a second Exit", () => {
+      // Case 1: Same-Episode Return before TC (e.g. S7 merge / S27 Day 1 switch)
+      const validReturn = createBaseDatasetFixture();
+      const zaraId = at(validReturn.season1.appearances, 5).id; // Exited Ep 1 (order 1)
+      const ep3Id = at(validReturn.season1.episodes, 2).id;
+      const mergePhaseId = at(validReturn.season1.phases, 2).id;
+      const atollTribeId = at(validReturn.season1.tribes, 3).id;
+      const tc2 = at(validReturn.season1.tribalCouncils, 1); // Ep 3
+
+      // Zara returns at order 3 in Ep 3 (before TC 2's Exit at order 4), joins Atoll (Phase 3 starts Ep 3),
+      // votes and is targeted at TC 2.
+      at(validReturn.season1.exits, 2).order = 4;
+      validReturn.season1.returns.push({
+        id: makeId("ret", 301),
+        appearanceId: zaraId,
+        order: 3,
+        kind: "voted_back",
+        episodeId: ep3Id,
+        day: 9,
+      });
+      validReturn.season1.tribeMemberships.push({
+        id: makeId("mbr", 301),
+        appearanceId: zaraId,
+        phaseId: mergePhaseId,
+        tribeId: atollTribeId,
+        startEpisodeId: null,
+      });
+      tc2.votes.push({
+        id: makeId("vot", 301),
+        round: 1,
+        voterId: zaraId,
+        targetIds: [at(validReturn.season1.appearances, 3).id],
+        nullified: false,
+      });
+      at(tc2.votes, 3).targetIds = [zaraId];
+
+      expect(Result.isSuccess(validateDataset(validReturn.toFiles()))).toBe(true);
+
+      // Case 2: Return happens AFTER TC 2 (order 4) in the same Episode -> voting & targeting at TC 2 (order 3) rejected!
+      const returnAfterCouncil = createBaseDatasetFixture();
+      const racZaraId = at(returnAfterCouncil.season1.appearances, 5).id;
+      const racEp3Id = at(returnAfterCouncil.season1.episodes, 2).id;
+      const racMergePhaseId = at(returnAfterCouncil.season1.phases, 2).id;
+      const racAtollTribeId = at(returnAfterCouncil.season1.tribes, 3).id;
+      const racTc2 = at(returnAfterCouncil.season1.tribalCouncils, 1); // Exit order 3
+
+      returnAfterCouncil.season1.returns.push({
+        id: makeId("ret", 302),
+        appearanceId: racZaraId,
+        order: 4,
+        kind: "duel",
+        episodeId: racEp3Id,
+        day: 10,
+      });
+      returnAfterCouncil.season1.tribeMemberships.push({
+        id: makeId("mbr", 302),
+        appearanceId: racZaraId,
+        phaseId: racMergePhaseId,
+        tribeId: racAtollTribeId,
+        startEpisodeId: null,
+      });
+      racTc2.votes.push({
+        id: makeId("vot", 302),
+        round: 1,
+        voterId: racZaraId,
+        targetIds: [at(returnAfterCouncil.season1.appearances, 3).id],
+        nullified: false,
+      });
+      at(racTc2.votes, 3).targetIds = [racZaraId];
+
+      const racViolations = expectViolations(returnAfterCouncil.toFiles());
+
+      expect(racViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[1].votes[4].voterId",
+          message: expect.stringContaining(racZaraId),
+        }),
+      );
+      expect(racViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[1].votes[3].targetIds[0]",
+          message: expect.stringContaining(racZaraId),
+        }),
+      );
+
+      // Case 3: Membership starting while out of the game (between Exit in Ep 1 and Return in Ep 3) rejected!
+      const midOutMembership = createBaseDatasetFixture();
+      const moZaraId = at(midOutMembership.season1.appearances, 5).id;
+      const moEp3Id = at(midOutMembership.season1.episodes, 2).id;
+      const moSwapPhaseId = at(midOutMembership.season1.phases, 1).id; // Ep 2
+      const moCoralTribeId = at(midOutMembership.season1.tribes, 0).id;
+
+      at(midOutMembership.season1.exits, 2).order = 4;
+      midOutMembership.season1.returns.push({
+        id: makeId("ret", 303),
+        appearanceId: moZaraId,
+        order: 3,
+        kind: "duel",
+        episodeId: moEp3Id,
+        day: 9,
+      });
+      midOutMembership.season1.tribeMemberships.push({
+        id: makeId("mbr", 303),
+        appearanceId: moZaraId,
+        phaseId: moSwapPhaseId,
+        tribeId: moCoralTribeId,
+        startEpisodeId: null,
+      });
+
+      const moIndex = midOutMembership.season1.tribeMemberships.length - 1;
+
+      expect(expectViolations(midOutMembership.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: `seasons/1.json › tribeMemberships[${moIndex}].phaseId`,
+          message: expect.stringContaining("while out of the game"),
+        }),
+      );
+
+      // Case 4: Same-Episode switch (S27 Laura B. style): Exit (order 1, Ep 1, TC 1 on Coral) ->
+      // Return (order 2, Ep 1, switched) -> new membership on Reef (startEpisodeId: Ep 1) -> stays in game!
+      const sameEpSwitch = createBaseDatasetFixture();
+      const swZaraId = at(sameEpSwitch.season1.appearances, 5).id;
+      const swEp1Id = at(sameEpSwitch.season1.episodes, 0).id;
+      const swOrigPhaseId = at(sameEpSwitch.season1.phases, 0).id;
+      const swSwapPhaseId = at(sameEpSwitch.season1.phases, 1).id;
+      const swReefTribeId = at(sameEpSwitch.season1.tribes, 1).id;
+      const swTideTribeId = at(sameEpSwitch.season1.tribes, 2).id;
+
+      for (const exit of sameEpSwitch.season1.exits) {
+        if (exit.order >= 2) {
+          exit.order += 1;
+        }
+      }
+
+      sameEpSwitch.season1.returns.push({
+        id: makeId("ret", 304),
+        appearanceId: swZaraId,
+        order: 2,
+        kind: "switched",
+        episodeId: swEp1Id,
+        day: 3,
+      });
+      sameEpSwitch.season1.tribeMemberships.push(
+        {
+          id: makeId("mbr", 304),
+          appearanceId: swZaraId,
+          phaseId: swOrigPhaseId,
+          tribeId: swReefTribeId,
+          startEpisodeId: swEp1Id,
+        },
+        {
+          id: makeId("mbr", 305),
+          appearanceId: swZaraId,
+          phaseId: swSwapPhaseId,
+          tribeId: swTideTribeId,
+          startEpisodeId: null,
+        },
+      );
+
+      expect(Result.isSuccess(validateDataset(sameEpSwitch.toFiles()))).toBe(true);
+
+      // Case 5: Returnee voted out a second time cannot vote/be targeted at a later council,
+      // and an RI/EoE loser cannot start a membership in the Episode of their RI/EoE Exit.
+      const reExitedCouncil = createBaseDatasetFixture();
+      const rxZaraId = at(reExitedCouncil.season1.appearances, 5).id; // Exited Ep 1 (order 1)
+      const rxEp2Id = at(reExitedCouncil.season1.episodes, 1).id;
+      const rxTc2 = at(reExitedCouncil.season1.tribalCouncils, 1); // Ep 3
+
+      // Order 1: Zara Exit (Ep 1), 2: Eli Exit (Ep 2), 3: Zara Return (Ep 2),
+      // 4: Zara Exit again (Ep 2, medevac), 5: Devon Exit (Ep 3, TC 2).
+      at(reExitedCouncil.season1.exits, 2).order = 5;
+      reExitedCouncil.season1.returns.push({
+        id: makeId("ret", 305),
+        appearanceId: rxZaraId,
+        order: 3,
+        kind: "duel",
+        episodeId: rxEp2Id,
+        day: 7,
+      });
+      reExitedCouncil.season1.exits.push({
+        id: makeId("ext", 305),
+        appearanceId: rxZaraId,
+        order: 4,
+        kind: "medevac",
+        episodeId: rxEp2Id,
+        day: 8,
+        tribalCouncilId: null,
+      });
+      rxTc2.votes.push({
+        id: makeId("vot", 305),
+        round: 1,
+        voterId: rxZaraId,
+        targetIds: [at(reExitedCouncil.season1.appearances, 3).id],
+        nullified: false,
+      });
+      at(rxTc2.votes, 3).targetIds = [rxZaraId];
+
+      const rxViolations = expectViolations(reExitedCouncil.toFiles());
+
+      expect(rxViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[1].votes[4].voterId",
+          message: expect.stringContaining(rxZaraId),
+        }),
+      );
+      expect(rxViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[1].votes[3].targetIds[0]",
+          message: expect.stringContaining(rxZaraId),
+        }),
+      );
+
+      // Case 6: RI/EoE loser (Exit Ep 1 -> duel Exit Ep 2) cannot start a Tribe Membership in Ep 2.
+      const sideExitMembership = createBaseDatasetFixture();
+      const seZaraId = at(sideExitMembership.season1.appearances, 5).id;
+      const seEp2Id = at(sideExitMembership.season1.episodes, 1).id;
+      const seSwapPhaseId = at(sideExitMembership.season1.phases, 1).id;
+      const seCoralTribeId = at(sideExitMembership.season1.tribes, 0).id;
+
+      at(sideExitMembership.season1.exits, 2).order = 4;
+      sideExitMembership.season1.exits.push({
+        id: makeId("ext", 306),
+        appearanceId: seZaraId,
+        order: 3,
+        kind: "duel",
+        episodeId: seEp2Id,
+        day: 7,
+        tribalCouncilId: null,
+      });
+      sideExitMembership.season1.tribeMemberships.push({
+        id: makeId("mbr", 306),
+        appearanceId: seZaraId,
+        phaseId: seSwapPhaseId,
+        tribeId: seCoralTribeId,
+        startEpisodeId: null,
+      });
+
+      const seIndex = sideExitMembership.season1.tribeMemberships.length - 1;
+
+      expect(expectViolations(sideExitMembership.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: `seasons/1.json › tribeMemberships[${seIndex}].phaseId`,
+          message: expect.stringContaining("while out of the game"),
+        }),
+      );
+    });
+
+    it("enforces Finalist rules for returnees at the Final Tribal Council", () => {
+      // Returnee who stays in the game (Exit -> Return) is a valid Finalist and Winner.
+      const returneeWinner = createBaseDatasetFixture();
+      const zaraId = at(returneeWinner.season1.appearances, 5).id; // Exited Ep 1 (order 1)
+      const ep3Id = at(returneeWinner.season1.episodes, 2).id;
+      const mergePhaseId = at(returneeWinner.season1.phases, 2).id;
+      const atollTribeId = at(returneeWinner.season1.tribes, 3).id;
+      const ftc = requireFtc(returneeWinner.season1.finalTribalCouncil);
+
+      at(returneeWinner.season1.exits, 2).order = 4;
+      returneeWinner.season1.returns.push({
+        id: makeId("ret", 401),
+        appearanceId: zaraId,
+        order: 3,
+        kind: "return_challenge",
+        episodeId: ep3Id,
+        day: 9,
+      });
+      returneeWinner.season1.tribeMemberships.push({
+        id: makeId("mbr", 401),
+        appearanceId: zaraId,
+        phaseId: mergePhaseId,
+        tribeId: atollTribeId,
+        startEpisodeId: null,
+      });
+      ftc.winnerId = zaraId;
+      ftc.juryVotes = [
+        {
+          id: makeId("jvt", 401),
+          jurorId: at(returneeWinner.season1.appearances, 3).id,
+          finalistId: zaraId,
+        },
+        {
+          id: makeId("jvt", 402),
+          jurorId: at(returneeWinner.season1.appearances, 4).id,
+          finalistId: zaraId,
+        },
+      ];
+
+      expect(Result.isSuccess(validateDataset(returneeWinner.toFiles()))).toBe(true);
+
+      // Returnee who exited again (Exit -> Return -> Exit) is NOT a Finalist.
+      const reExited = createBaseDatasetFixture();
+      const reZaraId = at(reExited.season1.appearances, 5).id;
+      const reEp2Id = at(reExited.season1.episodes, 1).id;
+      const reEp3Id = at(reExited.season1.episodes, 2).id;
+      const reFtc = requireFtc(reExited.season1.finalTribalCouncil);
+
+      at(reExited.season1.exits, 2).order = 4;
+      reExited.season1.returns.push({
+        id: makeId("ret", 402),
+        appearanceId: reZaraId,
+        order: 3,
+        kind: "duel",
+        episodeId: reEp2Id,
+        day: 7,
+      });
+      reExited.season1.exits.push({
+        id: makeId("ext", 402),
+        appearanceId: reZaraId,
+        order: 5,
+        kind: "medevac",
+        episodeId: reEp3Id,
+        day: 11,
+        tribalCouncilId: null,
+      });
+      reFtc.winnerId = reZaraId;
+      at(reFtc.juryVotes, 0).finalistId = reZaraId;
+
+      const reViolations = expectViolations(reExited.toFiles());
+
+      expect(reViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › finalTribalCouncil.winnerId",
+          message: expect.stringContaining("not a Finalist"),
+        }),
+      );
+      expect(reViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › finalTribalCouncil.juryVotes[0].finalistId",
+          message: expect.stringContaining("not a Finalist"),
+        }),
+      );
+    });
+
+    it("rejects duplicate order across Exits and Returns and Episode-order inversions", () => {
+      const fixture = createBaseDatasetFixture();
+      const zaraId = at(fixture.season1.appearances, 5).id;
+      const ep1Id = at(fixture.season1.episodes, 0).id;
+
+      // Return collides with Exit order 2 (Eli, Ep 2) AND sits in Ep 1 (earlier than order 2? Wait: test both!)
+      fixture.season1.returns.push({
+        id: makeId("ret", 501),
+        appearanceId: zaraId,
+        order: 2,
+        kind: "duel",
+        episodeId: ep1Id,
+        day: 4,
+      });
+
+      const dupViolations = expectViolations(fixture.toFiles());
+
+      expect(dupViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › exits[1].order",
+          message: expect.stringContaining("Duplicate Exit/Return order 2"),
+        }),
+      );
+      expect(dupViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › returns[0].order",
+          message: expect.stringContaining("Duplicate Exit/Return order 2"),
+        }),
+      );
+
+      // Move Return to order 3 (Ep 1, earlier than Exit order 2 in Ep 2) and push Exit 3 to order 4.
+      at(fixture.season1.returns, 0).order = 3;
+      at(fixture.season1.exits, 2).order = 4;
+
+      const epOrderViolations = expectViolations(fixture.toFiles());
+
+      expect(epOrderViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › returns[0].episodeId",
+          message: expect.stringContaining("Return order 3"),
+        }),
+      );
+    });
+
+    it("rejects a Return referencing a recap Episode and unknown Return references", () => {
+      const fixture = createBaseDatasetFixture();
+      const zaraId = at(fixture.season1.appearances, 5).id;
+      const recapEpId = makeId("epi", 599);
+
+      // Insert recap Episode 3, shifting Ep 3 & 4 to 4 & 5.
+      at(fixture.season1.episodes, 2).number = 4;
+      at(fixture.season1.episodes, 3).number = 5;
+      fixture.season1.episodes.splice(2, 0, {
+        id: recapEpId,
+        number: 3,
+        kind: "recap",
+        title: "Recap",
+        airDate: "2024-09-29",
+      });
+
+      at(fixture.season1.exits, 2).order = 4;
+      fixture.season1.returns.push({
+        id: makeId("ret", 601),
+        appearanceId: zaraId,
+        order: 3,
+        kind: "duel",
+        episodeId: recapEpId,
+        day: 8,
+      });
+
+      expect(expectViolations(fixture.toFiles())).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › returns[0].episodeId",
+          message: expect.stringContaining("recap Episode 3"),
+        }),
+      );
+
+      // Unknown appearanceId and episodeId on a Return
+      const badRefs = createBaseDatasetFixture();
+      const unknownAppearance = makeId("apr", 899);
+      const unknownEpisode = makeId("epi", 899);
+
+      at(badRefs.season1.exits, 2).order = 4;
+      badRefs.season1.returns.push({
+        id: makeId("ret", 602),
+        appearanceId: unknownAppearance,
+        order: 3,
+        kind: "duel",
+        episodeId: unknownEpisode,
+        day: 8,
+      });
+
+      const refViolations = expectViolations(badRefs.toFiles());
+
+      expect(refViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › returns[0].appearanceId",
+          message: expect.stringContaining(unknownAppearance),
+        }),
+      );
+      expect(refViolations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › returns[0].episodeId",
+          message: expect.stringContaining(unknownEpisode),
         }),
       );
     });
@@ -1615,6 +2269,7 @@ describe("JSON schema generators", () => {
       "tribeMemberships",
       "tribalCouncils",
       "exits",
+      "returns",
       "finalTribalCouncil",
     ]);
     expect(schema.properties).toMatchObject({
@@ -1648,6 +2303,16 @@ describe("JSON schema generators", () => {
                 "return_challenge",
                 "switched",
               ],
+            },
+          },
+        },
+      },
+      returns: {
+        items: {
+          required: ["id", "appearanceId", "order", "kind", "episodeId", "day"],
+          properties: {
+            kind: {
+              enum: ["duel", "return_challenge", "voted_back", "switched"],
             },
           },
         },

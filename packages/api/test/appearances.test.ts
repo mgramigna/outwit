@@ -32,6 +32,8 @@ const CAMILA_S1_ID = "apr_01M9C1Z5BMQKG58253Y59JV505";
 const MEI_LING_S2_ID = "apr_01M9C1Z632YJGC1NG4PQJGMW9T";
 const ELENA_S2_ID = "apr_01M9C1Z5NDVXP10MJTFQVCWS4Q";
 const MILO_S3_ID = "apr_01M9EQA57Q17N5YCS7EH9F73Q1";
+const COLE_S3_ID = "apr_01M9C1Z60NAWYB5WCWVSRV2W4P";
+const ZOE_S3_ID = "apr_01M9C1Z6C29J59BJEJY42B40B8";
 const VATU_TRIBE_ID = "trb_01M9C1Z7EDKJQREZNQSSTYC394";
 
 const EXPECTED_PRIYA_S1 = {
@@ -55,21 +57,24 @@ const EXPECTED_PRIYA_S1 = {
   isWinner: false,
   isJuror: true,
   isReturnee: false,
-  exit: {
-    id: "ext_01M9C1ZEFC5KRZSG9ZY4SSW6QQ",
-    kind: "voted_out",
-    order: 6,
-    day: 33,
-    episode: {
-      id: "epi_01M9C1Z6KF1TV1WZ2KYDBC925M",
-      number: 6,
-      title: "High Water Mark",
+  exits: [
+    {
+      id: "ext_01M9C1ZEFC5KRZSG9ZY4SSW6QQ",
+      kind: "voted_out",
+      order: 6,
+      day: 33,
+      episode: {
+        id: "epi_01M9C1Z6KF1TV1WZ2KYDBC925M",
+        number: 6,
+        title: "High Water Mark",
+      },
+      tribalCouncil: {
+        id: "tc_01M9C1ZAASAS7PKH75YXFQDFXE",
+        number: 5,
+      },
     },
-    tribalCouncil: {
-      id: "tc_01M9C1ZAASAS7PKH75YXFQDFXE",
-      number: 5,
-    },
-  },
+  ],
+  returns: [],
   tribeMemberships: [
     {
       id: "mbr_01M9C1Z7SFBGJV0NM0WMYH1ZN5",
@@ -121,7 +126,8 @@ const EXPECTED_PRIYA_S2 = {
   isWinner: true,
   isJuror: false,
   isReturnee: true,
-  exit: null,
+  exits: [],
+  returns: [],
   tribeMemberships: [
     {
       id: "mbr_01M9C1Z8P2XMMK61T25HXCWM3Z",
@@ -186,18 +192,21 @@ const EXPECTED_BRIELLE_S1 = {
   isWinner: false,
   isJuror: false,
   isReturnee: false,
-  exit: {
-    id: "ext_01M9C1ZE9930441R5716TA15E1",
-    kind: "medevac",
-    order: 2,
-    day: 8,
-    episode: {
-      id: "epi_01M9C1Z6BDJVAZN2DRZ3GP8BEB",
-      number: 2,
-      title: "Salt and Fever",
+  exits: [
+    {
+      id: "ext_01M9C1ZE9930441R5716TA15E1",
+      kind: "medevac",
+      order: 2,
+      day: 8,
+      episode: {
+        id: "epi_01M9C1Z6BDJVAZN2DRZ3GP8BEB",
+        number: 2,
+        title: "Salt and Fever",
+      },
+      tribalCouncil: null,
     },
-    tribalCouncil: null,
-  },
+  ],
+  returns: [],
   tribeMemberships: [
     {
       id: "mbr_01M9C1Z89Z18EQ4ZP5ZD3ZWTBT",
@@ -236,21 +245,24 @@ const EXPECTED_SORA_S2 = {
   isWinner: false,
   isJuror: true,
   isReturnee: true,
-  exit: {
-    id: "ext_01M9C1ZEVZMNYB657PVJTQY14W",
-    kind: "fire_making",
-    order: 9,
-    day: 35,
-    episode: {
-      id: "epi_01M9C1Z6XZTR3T3ZN5MQNZ2GNQ",
-      number: 9,
-      title: "After the Tempest",
+  exits: [
+    {
+      id: "ext_01M9C1ZEVZMNYB657PVJTQY14W",
+      kind: "fire_making",
+      order: 9,
+      day: 35,
+      episode: {
+        id: "epi_01M9C1Z6XZTR3T3ZN5MQNZ2GNQ",
+        number: 9,
+        title: "After the Tempest",
+      },
+      tribalCouncil: {
+        id: "tc_01M9C1ZAVZWHY599PQ4W29S01B",
+        number: 9,
+      },
     },
-    tribalCouncil: {
-      id: "tc_01M9C1ZAVZWHY599PQ4W29S01B",
-      number: 9,
-    },
-  },
+  ],
+  returns: [],
   tribeMemberships: [
     {
       id: "mbr_01M9C1Z8TFKX38BE3HBCEWK28R",
@@ -454,7 +466,7 @@ describe("GET /api/v1/seasons/{id}/appearances", () => {
   );
 
   it.effect(
-    "lists Season 3 (airing) Appearances with exited Castaways first and still-in-game Castaways after with null placement, bootOrder, exit, and false flags",
+    "lists Season 3 (airing) Appearances with exited Castaways first (Zoe placed by her vote-out, Cole back in game after Return) and still-in-game Castaways after",
     () =>
       Effect.gen(function* () {
         const response = yield* get(web, `/api/v1/seasons/${SEASON_3_ID}/appearances`);
@@ -466,10 +478,10 @@ describe("GET /api/v1/seasons/{id}/appearances", () => {
         expect(body.nextCursor).toBeNull();
         expect(body.data.map((item) => item.billedName)).toEqual([
           "Milo Grant",
-          "Cole Whitaker",
           "Zoe Beaumont",
           "Victor Kowalski",
           "Amara Mensah",
+          "Cole Whitaker",
           "Freya Lindholm",
           "Liam Henderson",
           "Mateo Silva",
@@ -478,24 +490,36 @@ describe("GET /api/v1/seasons/{id}/appearances", () => {
           "Talia O'Connor",
         ]);
 
-        const exited = body.data.slice(0, 4);
-        const stillInGame = body.data.slice(4);
+        const exited = body.data.slice(0, 3);
+        const stillInGame = body.data.slice(3);
 
-        expect(exited.map((item) => item.placement)).toEqual([11, 10, 9, 8]);
-        expect(exited.map((item) => item.bootOrder)).toEqual([1, 2, 3, 4]);
-        expect(exited[0]?.exit?.kind).toBe("unpicked");
-        expect(exited[0]?.exit?.tribalCouncil).toBeNull();
+        expect(exited.map((item) => item.placement)).toEqual([11, 10, 9]);
+        expect(exited.map((item) => item.bootOrder)).toEqual([1, 2, 3]);
+        expect(exited[0]?.exits[0]?.kind).toBe("unpicked");
+        expect(exited[0]?.exits[0]?.tribalCouncil).toBeNull();
+        expect(exited[0]?.returns).toEqual([]);
         expect(exited[0]?.tribeMemberships).toEqual([]);
-        expect(exited[3]?.exit?.day).toBeNull();
+        expect(exited[1]?.exits.map((exit) => [exit.order, exit.kind])).toEqual([
+          [3, "voted_out"],
+          [6, "duel"],
+        ]);
+        expect(exited[2]?.exits[0]?.day).toBeNull();
 
         for (const item of stillInGame) {
           expect(item.placement).toBeNull();
           expect(item.bootOrder).toBeNull();
-          expect(item.exit).toBeNull();
           expect(item.isFinalist).toBe(false);
           expect(item.isWinner).toBe(false);
           expect(item.isJuror).toBe(false);
           expect(item.isReturnee).toBe(false);
+
+          if (item.id === COLE_S3_ID) {
+            expect(item.exits).toHaveLength(1);
+            expect(item.returns).toHaveLength(1);
+          } else {
+            expect(item.exits).toEqual([]);
+            expect(item.returns).toEqual([]);
+          }
         }
 
         const talia = stillInGame.at(-1);
@@ -622,20 +646,123 @@ describe("GET /api/v1/appearances/{id}", () => {
           isWinner: false,
           isJuror: false,
           isReturnee: false,
-          exit: {
-            id: "ext_01M9EQA5DK4SSFAXV0WTY0DFZG",
-            kind: "unpicked",
-            order: 1,
-            day: 2,
+          exits: [
+            {
+              id: "ext_01M9EQA5DK4SSFAXV0WTY0DFZG",
+              kind: "unpicked",
+              order: 1,
+              day: 2,
+              episode: {
+                id: "epi_01M9C1Z72HBH78K0PNA6ABMA0V",
+                number: 1,
+                title: "Driftwood",
+              },
+              tribalCouncil: null,
+            },
+          ],
+          returns: [],
+          tribeMemberships: [],
+        });
+      }),
+  );
+
+  it.effect(
+    "returns exits and returns arrays (without an exit field) for a comeback Appearance (Cole Whitaker in Season 3)",
+    () =>
+      Effect.gen(function* () {
+        const response = yield* get(web, `/api/v1/appearances/${COLE_S3_ID}`);
+
+        expect(response.status).toBe(200);
+
+        const rawBody = yield* json(response);
+
+        expect(rawBody).not.toHaveProperty("exit");
+
+        const body = yield* decodeAppearanceDetail(rawBody);
+
+        expect(body.placement).toBeNull();
+        expect(body.bootOrder).toBeNull();
+        expect(body.exits).toEqual([
+          {
+            id: "ext_01M9C1ZEXABW0Y9EN2F684Y4PY",
+            kind: "voted_out",
+            order: 2,
+            day: 3,
             episode: {
               id: "epi_01M9C1Z72HBH78K0PNA6ABMA0V",
               number: 1,
               title: "Driftwood",
             },
+            tribalCouncil: {
+              id: "tc_01M9C1ZAVKNJSATJPY0VKA64JW",
+              number: 1,
+            },
+          },
+        ]);
+        expect(body.returns).toEqual([
+          {
+            id: "ret_01M9G0A960MP9MF4SMY92ZJN3W",
+            kind: "duel",
+            order: 5,
+            day: 11,
+            episode: {
+              id: "epi_01M9C1Z742GG7CEF18DD43ZQJS",
+              number: 4,
+              title: "Squall Line",
+            },
+          },
+        ]);
+        expect(body.tribeMemberships).toHaveLength(2);
+        expect(body.tribeMemberships[1]?.startEpisode).toEqual({
+          id: "epi_01M9C1Z742GG7CEF18DD43ZQJS",
+          number: 4,
+          title: "Squall Line",
+        });
+      }),
+  );
+
+  it.effect(
+    "returns multiple Exits in chronological order for an Appearance that loses a Redemption Island duel (Zoe Beaumont in Season 3)",
+    () =>
+      Effect.gen(function* () {
+        const response = yield* get(web, `/api/v1/appearances/${ZOE_S3_ID}`);
+
+        expect(response.status).toBe(200);
+
+        const body = yield* decodeAppearanceDetail(yield* json(response));
+
+        expect(body.placement).toBe(10);
+        expect(body.bootOrder).toBe(2);
+        expect(body.returns).toEqual([]);
+        expect(body.exits).toEqual([
+          {
+            id: "ext_01M9C1ZF56KRBTA5Z01GESX8K3",
+            kind: "voted_out",
+            order: 3,
+            day: 6,
+            episode: {
+              id: "epi_01M9C1Z6ZYQMC4GT9M298ZGWVZ",
+              number: 2,
+              title: "High Tide",
+            },
+            tribalCouncil: {
+              id: "tc_01M9C1ZAR15YTCGMTE3ZP47WTK",
+              number: 2,
+            },
+          },
+          {
+            id: "ext_01M9G0A9BFP9BGCEETPV70NW08",
+            kind: "duel",
+            order: 6,
+            day: 11,
+            episode: {
+              id: "epi_01M9C1Z742GG7CEF18DD43ZQJS",
+              number: 4,
+              title: "Squall Line",
+            },
             tribalCouncil: null,
           },
-          tribeMemberships: [],
-        });
+        ]);
       }),
   );
 
@@ -656,21 +783,24 @@ describe("GET /api/v1/appearances/{id}", () => {
 
       const body = yield* decodeAppearanceDetail(yield* json(response));
 
-      expect(body.exit).toEqual({
-        id: "ext_01M9C1ZEFZ9HK565AZY55FQEKW",
-        kind: "quit",
-        order: 3,
-        day: 15,
-        episode: {
-          id: "epi_01M9C1Z6FVKDNAYT71NCEKE8CB",
-          number: 3,
-          title: "Breaking Point",
+      expect(body.exits).toEqual([
+        {
+          id: "ext_01M9C1ZEFZ9HK565AZY55FQEKW",
+          kind: "quit",
+          order: 3,
+          day: 15,
+          episode: {
+            id: "epi_01M9C1Z6FVKDNAYT71NCEKE8CB",
+            number: 3,
+            title: "Breaking Point",
+          },
+          tribalCouncil: {
+            id: "tc_01M9C1ZA5F3SGRCZG7DX4XM5F1",
+            number: 2,
+          },
         },
-        tribalCouncil: {
-          id: "tc_01M9C1ZA5F3SGRCZG7DX4XM5F1",
-          number: 2,
-        },
-      });
+      ]);
+      expect(body.returns).toEqual([]);
     }),
   );
 
@@ -683,21 +813,24 @@ describe("GET /api/v1/appearances/{id}", () => {
       const body = yield* decodeAppearanceDetail(yield* json(response));
 
       expect(body.isJuror).toBe(true);
-      expect(body.exit).toEqual({
-        id: "ext_01M9C1ZEWRTYN0AGXMW1ZFZMTS",
-        kind: "rock_draw",
-        order: 7,
-        day: 24,
-        episode: {
-          id: "epi_01M9C1Z6V3HTER2A01HF80XJ0W",
-          number: 7,
-          title: "Deadlock",
+      expect(body.exits).toEqual([
+        {
+          id: "ext_01M9C1ZEWRTYN0AGXMW1ZFZMTS",
+          kind: "rock_draw",
+          order: 7,
+          day: 24,
+          episode: {
+            id: "epi_01M9C1Z6V3HTER2A01HF80XJ0W",
+            number: 7,
+            title: "Deadlock",
+          },
+          tribalCouncil: {
+            id: "tc_01M9C1ZAKJ1P6J35V3EAYBGGXV",
+            number: 7,
+          },
         },
-        tribalCouncil: {
-          id: "tc_01M9C1ZAKJ1P6J35V3EAYBGGXV",
-          number: 7,
-        },
-      });
+      ]);
+      expect(body.returns).toEqual([]);
     }),
   );
 
@@ -742,7 +875,8 @@ describe("GET /api/v1/appearances/{id}", () => {
         expect(body.isFinalist).toBe(true);
         expect(body.isJuror).toBe(true);
         expect(body.isWinner).toBe(false);
-        expect(body.exit).toBeNull();
+        expect(body.exits).toEqual([]);
+        expect(body.returns).toEqual([]);
       }),
   );
 
@@ -758,7 +892,8 @@ describe("GET /api/v1/appearances/{id}", () => {
       expect(body.isWinner).toBe(true);
       expect(body.isFinalist).toBe(true);
       expect(body.isJuror).toBe(false);
-      expect(body.exit).toBeNull();
+      expect(body.exits).toEqual([]);
+      expect(body.returns).toEqual([]);
     }),
   );
 

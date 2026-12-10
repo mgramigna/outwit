@@ -1,5 +1,13 @@
 import { Schema } from "effect";
-import { AppearanceId, EpisodeId, ExitId, TribalCouncilId, TribeId, VoteId } from "./ids.ts";
+import {
+  AppearanceId,
+  EpisodeId,
+  ExitId,
+  ReturnId,
+  TribalCouncilId,
+  TribeId,
+  VoteId,
+} from "./ids.ts";
 import { PositiveInt } from "./primitives.ts";
 
 // Target list on a Vote (#51, #60): length 1 everywhere except Double Duo ballots, which name a pair.
@@ -55,7 +63,9 @@ export const ExitKind = Schema.Literals([
 
 export type ExitKind = typeof ExitKind.Type;
 
-// An Appearance's departure (#6). `order` is across the Season, copied from the source, never inferred.
+// An Appearance's departure from the game or from RI/EoE (ADR 0006). `order` is shared across
+// Exits and Returns within the Season; same-event departures without a source order follow each
+// one's previous Exit.
 export const Exit = Schema.Struct({
   id: ExitId,
   appearanceId: AppearanceId,
@@ -67,3 +77,20 @@ export const Exit = Schema.Struct({
 });
 
 export interface Exit extends Schema.Schema.Type<typeof Exit> {}
+
+// Closed set of comeback kinds (ADR 0006).
+export const ReturnKind = Schema.Literals(["duel", "return_challenge", "voted_back", "switched"]);
+
+export type ReturnKind = typeof ReturnKind.Type;
+
+// An Appearance re-entering the game after an Exit (ADR 0006). Shares `order` with Exits.
+export const Return = Schema.Struct({
+  id: ReturnId,
+  appearanceId: AppearanceId,
+  order: PositiveInt,
+  kind: ReturnKind,
+  episodeId: EpisodeId,
+  day: Schema.NullOr(PositiveInt),
+});
+
+export interface Return extends Schema.Schema.Type<typeof Return> {}

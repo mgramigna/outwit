@@ -1,5 +1,5 @@
 import type { IdPrefix } from "../src/ids.ts";
-import type { ExitKind } from "../src/tribal-council.ts";
+import type { ExitKind, ReturnKind } from "../src/tribal-council.ts";
 import type { RawDatasetFile } from "../src/validate.ts";
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -99,6 +99,15 @@ export interface MutableExit {
   tribalCouncilId: string | null;
 }
 
+export interface MutableReturn {
+  id: string;
+  appearanceId: string;
+  order: number;
+  kind: ReturnKind;
+  episodeId: string;
+  day: number | null;
+}
+
 export interface MutableJuryVote {
   id: string;
   jurorId: string;
@@ -131,6 +140,7 @@ export interface MutableSeasonFile {
   tribeMemberships: Array<MutableTribeMembership>;
   tribalCouncils: Array<MutableTribalCouncil>;
   exits: Array<MutableExit>;
+  returns: Array<MutableReturn>;
   finalTribalCouncil: MutableFinalTribalCouncil | null;
 }
 
@@ -528,6 +538,7 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         tribalCouncilId: s1Tc2,
       },
     ],
+    returns: [],
     finalTribalCouncil: {
       id: makeId("ftc", 101),
       episodeId: s1Ep4,
@@ -721,6 +732,7 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         tribalCouncilId: s2Tc2,
       },
     ],
+    returns: [],
     finalTribalCouncil: null,
   };
 

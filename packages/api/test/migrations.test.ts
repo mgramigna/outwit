@@ -335,3 +335,172 @@ describe("0006_double_duo_vote_targets.sql", () => {
       }),
   );
 });
+
+const PRE_0007_MIGRATIONS = [...PRE_0006_MIGRATIONS, "0006_double_duo_vote_targets.sql"] as const;
+
+const RETURN_KINDS_0007 = ["duel", "return_challenge", "voted_back", "switched"] as const;
+
+describe("0007_multiple_exits_and_returns.sql", () => {
+  it.effect(
+    "lifts exit.appearance_id uniqueness on a populated exit table and adds the return table with CHECK, UNIQUE, FK, and indexes",
+    () =>
+      Effect.gen(function* () {
+        const mf = new Miniflare({
+          modules: true,
+          script: "export default { fetch() { return new Response('ok') } }",
+          compatibilityDate: "2026-07-01",
+          d1Databases: ["DB"],
+        });
+
+        yield* Effect.promise(async () => {
+          const db = await mf.getD1Database("DB");
+
+          await db.prepare("PRAGMA foreign_keys = ON").run();
+
+          for (const filename of PRE_0007_MIGRATIONS) {
+            await executeSqlFile(db, await readFile(new URL(filename, MIGRATIONS_DIR), "utf8"));
+          }
+
+          await db
+            .prepare("INSERT INTO season (id, number, title) VALUES ('szn_1', 1, 'Migration Test')")
+            .run();
+          await db
+            .prepare(
+              "INSERT INTO episode (id, season_id, number, kind, title) VALUES ('epi_1', 'szn_1', 1, 'regular', 'Premiere')",
+            )
+            .run();
+          await db
+            .prepare(
+              "INSERT INTO tribal_council (id, season_id, episode_id, number, day) VALUES ('tc_1', 'szn_1', 'epi_1', 1, 3)",
+            )
+            .run();
+          await db.prepare("INSERT INTO castaway (id, name) VALUES ('cst_1', 'Castaway 1')").run();
+          await db
+            .prepare(
+              "INSERT INTO appearance (id, season_id, castaway_id, billed_name, placement, boot_order, is_finalist, is_winner, is_juror, is_returnee) VALUES ('apr_1', 'szn_1', 'cst_1', 'Castaway 1', 1, 1, 0, 0, 0, 0)",
+            )
+            .run();
+          await db
+            .prepare(
+              "INSERT INTO exit (id, season_id, appearance_id, exit_order, kind, episode_id, day, tribal_council_id) VALUES ('ext_1', 'szn_1', 'apr_1', 1, 'voted_out', 'epi_1', 3, 'tc_1')",
+            )
+            .run();
+
+          // Apply migration 0007 on top of the populated database.
+          await executeSqlFile(
+            db,
+            await readFile(new URL("0007_multiple_exits_and_returns.sql", MIGRATIONS_DIR), "utf8"),
+          );
+
+          const survived = await db
+            .prepare(
+              "SELECT id, season_id, appearance_id, exit_order, kind, episode_id, day, tribal_council_id FROM exit",
+            )
+            .all();
+
+          expect(survived.results).toEqual([
+            {
+              id: "ext_1",
+              season_id: "szn_1",
+              appearance_id: "apr_1",
+              exit_order: 1,
+              kind: "voted_out",
+              episode_id: "epi_1",
+              day: 3,
+              tribal_council_id: "tc_1",
+            },
+          ]);
+
+          const fkCheck = await db.prepare("PRAGMA foreign_key_check").all();
+
+          expect(fkCheck.results).toEqual([]);
+
+          const exitIndexes = await db
+            .prepare(
+              "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'exit' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+            )
+            .all();
+
+          expect(exitIndexes.results).toEqual([
+            { name: "exit_appearance" },
+            { name: "exit_episode" },
+            { name: "exit_tribal_council" },
+          ]);
+
+          const returnIndexes = await db
+            .prepare(
+              "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'return' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+            )
+            .all();
+
+          expect(returnIndexes.results).toEqual([
+            { name: "return_appearance" },
+            { name: "return_episode" },
+          ]);
+
+          // A second Exit for the same Appearance is now accepted.
+          await db
+            .prepare(
+              "INSERT INTO exit (id, season_id, appearance_id, exit_order, kind, episode_id, day, tribal_council_id) VALUES ('ext_2', 'szn_1', 'apr_1', 3, 'duel', 'epi_1', 6, NULL)",
+            )
+            .run();
+
+          const exitsForApr1 = await db
+            .prepare(
+              "SELECT id, exit_order, kind FROM exit WHERE appearance_id = 'apr_1' ORDER BY exit_order",
+            )
+            .all();
+
+          expect(exitsForApr1.results).toEqual([
+            { id: "ext_1", exit_order: 1, kind: "voted_out" },
+            { id: "ext_2", exit_order: 3, kind: "duel" },
+          ]);
+
+          // Every ReturnKind is accepted in `return`.
+          for (let i = 0; i < RETURN_KINDS_0007.length; i++) {
+            const kind = RETURN_KINDS_0007[i];
+
+            await db
+              .prepare(
+                "INSERT INTO return (id, season_id, appearance_id, return_order, kind, episode_id, day) VALUES (?, 'szn_1', 'apr_1', ?, ?, 'epi_1', ?)",
+              )
+              .bind(`ret_${i + 1}`, i + 10, kind, i === 0 ? null : i + 10)
+              .run();
+          }
+
+          const allReturns = await db
+            .prepare("SELECT kind FROM return ORDER BY return_order")
+            .all<{ kind: string }>();
+
+          expect(allReturns.results.map((row) => row.kind)).toEqual([...RETURN_KINDS_0007]);
+
+          // Unknown ReturnKind is rejected by CHECK constraint.
+          await expect(
+            db
+              .prepare(
+                "INSERT INTO return (id, season_id, appearance_id, return_order, kind, episode_id, day) VALUES ('ret_bad', 'szn_1', 'apr_1', 99, 'other', 'epi_1', 1)",
+              )
+              .run(),
+          ).rejects.toThrow(/CHECK constraint failed/);
+
+          // Duplicate (season_id, return_order) is rejected by UNIQUE constraint.
+          await expect(
+            db
+              .prepare(
+                "INSERT INTO return (id, season_id, appearance_id, return_order, kind, episode_id, day) VALUES ('ret_dup', 'szn_1', 'apr_1', 10, 'duel', 'epi_1', 1)",
+              )
+              .run(),
+          ).rejects.toThrow(/UNIQUE constraint failed/);
+
+          // Missing foreign key is rejected.
+          await expect(
+            db
+              .prepare(
+                "INSERT INTO return (id, season_id, appearance_id, return_order, kind, episode_id, day) VALUES ('ret_fk', 'szn_1', 'apr_missing', 98, 'duel', 'epi_1', 1)",
+              )
+              .run(),
+          ).rejects.toThrow(/FOREIGN KEY constraint failed/);
+        }).pipe(Effect.ensuring(Effect.promise(() => mf.dispose())));
+      }),
+  );
+});

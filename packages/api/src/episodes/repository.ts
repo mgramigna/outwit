@@ -1,9 +1,26 @@
-import { Episode, EpisodeId, PositiveInt, SeasonId, TribalCouncilId } from "@outwit/domain";
+import {
+  AppearanceId,
+  CastawayId,
+  Episode,
+  EpisodeId,
+  PositiveInt,
+  ReturnId,
+  ReturnKind,
+  SeasonId,
+  TribalCouncilId,
+} from "@outwit/domain";
 import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { ExitRepository, ExitRepositoryLive } from "../exits/repository.ts";
 import { persistenceError, type PersistenceError } from "../persistence.ts";
-import { type ExitSummary, SeasonSummary, TribalCouncilSummary } from "../summaries.ts";
+import {
+  AppearanceSummary,
+  EpisodeSummary,
+  type ExitSummary,
+  ReturnSummary,
+  SeasonSummary,
+  TribalCouncilSummary,
+} from "../summaries.ts";
 import { EpisodeDetail, type EpisodesCursorKey } from "./api.ts";
 
 export interface EpisodeListQuery {
@@ -45,6 +62,56 @@ const SeasonTribalCouncilRow = Schema.Struct({
   episodeId: EpisodeId,
   number: PositiveInt,
 });
+
+const ReturnSummaryRow = Schema.Struct({
+  id: ReturnId,
+  returnOrder: PositiveInt,
+  kind: ReturnKind,
+  day: Schema.NullOr(PositiveInt),
+  appearanceId: AppearanceId,
+  castawayId: CastawayId,
+  billedName: Schema.String,
+  episodeId: EpisodeId,
+  episodeNumber: PositiveInt,
+  episodeTitle: Schema.NullOr(Schema.String),
+});
+
+interface ReturnSummaryRow extends Schema.Schema.Type<typeof ReturnSummaryRow> {}
+
+const RETURN_SUMMARY_SELECT = `
+  SELECT
+    r.id AS id,
+    r.return_order AS returnOrder,
+    r.kind AS kind,
+    r.day AS day,
+    a.id AS appearanceId,
+    a.castaway_id AS castawayId,
+    a.billed_name AS billedName,
+    e.id AS episodeId,
+    e.number AS episodeNumber,
+    e.title AS episodeTitle
+  FROM return AS r
+  JOIN appearance AS a ON a.id = r.appearance_id
+  JOIN episode AS e ON e.id = r.episode_id
+`;
+
+const toReturnSummary = (row: ReturnSummaryRow): ReturnSummary =>
+  ReturnSummary.make({
+    id: row.id,
+    appearance: AppearanceSummary.make({
+      id: row.appearanceId,
+      castawayId: row.castawayId,
+      billedName: row.billedName,
+    }),
+    kind: row.kind,
+    order: row.returnOrder,
+    day: row.day,
+    episode: EpisodeSummary.make({
+      id: row.episodeId,
+      number: row.episodeNumber,
+      title: row.episodeTitle,
+    }),
+  });
 
 const EpisodeRepositoryLayer = Layer.effect(
   EpisodeRepository,
@@ -107,6 +174,16 @@ const EpisodeRepositoryLayer = Layer.effect(
       `,
     });
 
+    const listSeasonReturns = SqlSchema.findAll({
+      Request: SeasonId,
+      Result: ReturnSummaryRow,
+      execute: (seasonId) => sql`
+        ${sql.literal(RETURN_SUMMARY_SELECT)}
+        WHERE r.season_id = ${seasonId}
+        ORDER BY r.return_order, r.id
+      `,
+    });
+
     const findEpisodeWithSeason = SqlSchema.findOneOption({
       Request: EpisodeId,
       Result: EpisodeWithSeasonRow,
@@ -139,16 +216,27 @@ const EpisodeRepositoryLayer = Layer.effect(
       `,
     });
 
+    const listEpisodeReturns = SqlSchema.findAll({
+      Request: EpisodeId,
+      Result: ReturnSummaryRow,
+      execute: (episodeId) => sql`
+        ${sql.literal(RETURN_SUMMARY_SELECT)}
+        WHERE r.episode_id = ${episodeId}
+        ORDER BY r.return_order, r.id
+      `,
+    });
+
     const listBySeason = Effect.fn("EpisodeRepository.listBySeason")(function* (
       query: EpisodeListQuery,
     ) {
       // Every query needs only the Season ID, so they run concurrently.
-      const [seasonOption, rows, tribalCouncilRows, exits] = yield* Effect.all(
+      const [seasonOption, rows, tribalCouncilRows, exits, returnRows] = yield* Effect.all(
         [
           findSeasonSummary(query.seasonId),
           listEpisodeRows(query),
           listSeasonTribalCouncils(query.seasonId),
           exitRepository.listBySeason(query.seasonId),
+          listSeasonReturns(query.seasonId),
         ],
         { concurrency: "unbounded" },
       ).pipe(persistenceError("EpisodeRepository.listBySeason"));
@@ -159,6 +247,7 @@ const EpisodeRepositoryLayer = Layer.effect(
 
       const tribalCouncilsByEpisode = Arr.groupBy(tribalCouncilRows, (row) => row.episodeId);
       const exitsByEpisode = Arr.groupBy(exits, (exit) => exit.episode.id);
+      const returnsByEpisode = Arr.groupBy(returnRows, (row) => row.episodeId);
       const season = seasonOption.value;
 
       const details = rows.map((row) => {
@@ -167,6 +256,7 @@ const EpisodeRepositoryLayer = Layer.effect(
         );
 
         const episodeExits: ReadonlyArray<ExitSummary> = exitsByEpisode[row.id] ?? [];
+        const episodeReturns = (returnsByEpisode[row.id] ?? []).map(toReturnSummary);
 
         return EpisodeDetail.make({
           id: row.id,
@@ -177,6 +267,7 @@ const EpisodeRepositoryLayer = Layer.effect(
           airDate: row.airDate,
           tribalCouncils: councils,
           exits: episodeExits,
+          returns: episodeReturns,
         });
       });
 
@@ -184,11 +275,12 @@ const EpisodeRepositoryLayer = Layer.effect(
     });
 
     const findById = Effect.fn("EpisodeRepository.findById")(function* (id: EpisodeId) {
-      const [episodeOption, tribalCouncils, exits] = yield* Effect.all(
+      const [episodeOption, tribalCouncils, exits, returnRows] = yield* Effect.all(
         [
           findEpisodeWithSeason(id),
           listEpisodeTribalCouncils(id),
           exitRepository.listByEpisode(id),
+          listEpisodeReturns(id),
         ],
         { concurrency: "unbounded" },
       ).pipe(persistenceError("EpisodeRepository.findById"));
@@ -213,6 +305,7 @@ const EpisodeRepositoryLayer = Layer.effect(
           airDate: row.airDate,
           tribalCouncils,
           exits,
+          returns: returnRows.map(toReturnSummary),
         }),
       );
     });

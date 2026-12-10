@@ -1596,6 +1596,7 @@ describe("scraper CLI", () => {
           expect(writtenSeason.tribeMemberships).toHaveLength(10);
           expect(writtenSeason.tribalCouncils).toHaveLength(3);
           expect(writtenSeason.exits).toHaveLength(4);
+          expect(writtenSeason.returns).toEqual([]);
           expect(writtenSeason.finalTribalCouncil?.juryVotes).toHaveLength(2);
 
           // Regenerated seed SQL matches @outwit/api's generator byte-for-byte.

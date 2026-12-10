@@ -8,6 +8,7 @@ import {
   FinalTribalCouncilId,
   JuryVoteId,
   PhaseId,
+  ReturnId,
   SeasonId,
   TribalCouncilId,
   TribeId,
@@ -20,6 +21,7 @@ import { seedSql } from "../src/seed.ts";
 const EXPECTED_DELETES = [
   "DELETE FROM jury_vote;",
   "DELETE FROM final_tribal_council;",
+  "DELETE FROM return;",
   "DELETE FROM exit;",
   "DELETE FROM vote;",
   "DELETE FROM tribal_council_tribe;",
@@ -41,6 +43,7 @@ const noChildren = {
   tribeMemberships: [],
   tribalCouncils: [],
   exits: [],
+  returns: [],
   finalTribalCouncil: null,
 };
 
@@ -139,7 +142,7 @@ describe("seedSql", () => {
     );
   });
 
-  it("emits parents-first inserts across all 13 tables with booleans as 0/1 and derived columns", () => {
+  it("emits parents-first inserts across all 14 tables with booleans as 0/1 and derived columns", () => {
     const seasonId = SeasonId.make("szn_01M9BT4N54Y11B9EKFDRC461MT");
     const cst1 = CastawayId.make("cst_01M9C1VKG2TASB2QZNF3KQJ834");
     const cst2 = CastawayId.make("cst_01M9C1VKNT9D83EJCNKX4HT18B");
@@ -159,6 +162,7 @@ describe("seedSql", () => {
     const vot1 = VoteId.make("vot_01M9C1VP6C3WY8WW9M7S0VAXZE");
     const vot2 = VoteId.make("vot_01M9C1VPCYDMNSQ7RFCV7DR9QF");
     const ext1 = ExitId.make("ext_01M9C1VPJN96C1HEQW8P1K23RC");
+    const ret1 = ReturnId.make("ret_01M9C1VPNN96C1HEQW8P1K23RD");
     const ftc1 = FinalTribalCouncilId.make("ftc_01M9C1VPRTE20XR4958VB7WPHX");
     const jvt1 = JuryVoteId.make("jvt_01M9C1VQ0ZP67QAR730QTDMMFA");
 
@@ -303,6 +307,16 @@ describe("seedSql", () => {
               tribalCouncilId: tc1,
             },
           ],
+          returns: [
+            {
+              id: ret1,
+              appearanceId: apr1,
+              order: 2,
+              kind: "duel",
+              episodeId: epi2,
+              day: null,
+            },
+          ],
           finalTribalCouncil: {
             id: ftc1,
             episodeId: epi2,
@@ -340,6 +354,7 @@ describe("seedSql", () => {
       `INSERT INTO vote (id, season_id, tribal_council_id, round, voter_id, target_id, second_target_id, nullified) VALUES ('${vot1}', '${seasonId}', '${tc1}', 1, '${apr2}', '${apr1}', NULL, 1);`,
       `INSERT INTO vote (id, season_id, tribal_council_id, round, voter_id, target_id, second_target_id, nullified) VALUES ('${vot2}', '${seasonId}', '${tc1}', 2, NULL, '${apr1}', '${apr2}', 0);`,
       `INSERT INTO exit (id, season_id, appearance_id, exit_order, kind, episode_id, day, tribal_council_id) VALUES ('${ext1}', '${seasonId}', '${apr1}', 1, 'voted_out', '${epi1}', 3, '${tc1}');`,
+      `INSERT INTO return (id, season_id, appearance_id, return_order, kind, episode_id, day) VALUES ('${ret1}', '${seasonId}', '${apr1}', 2, 'duel', '${epi2}', NULL);`,
       `INSERT INTO final_tribal_council (id, season_id, episode_id, day, winner_id) VALUES ('${ftc1}', '${seasonId}', '${epi2}', 39, '${apr2}');`,
       `INSERT INTO jury_vote (id, season_id, final_tribal_council_id, juror_id, finalist_id) VALUES ('${jvt1}', '${seasonId}', '${ftc1}', '${apr1}', '${apr2}');`,
     ]);

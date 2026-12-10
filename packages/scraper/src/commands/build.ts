@@ -630,6 +630,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
       tribeMemberships: season.tribeMemberships,
       tribalCouncils: season.tribalCouncils,
       exits: season.exits,
+      returns: season.returns,
       finalTribalCouncil: season.finalTribalCouncil,
     }).pipe(
       Effect.mapError(

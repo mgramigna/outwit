@@ -63,6 +63,7 @@ const S1_EP1_DETAIL = {
       tribalCouncil: { id: "tc_01M9C1ZA44F0WP2T0ZAC8XXNN7", number: 1 },
     },
   ],
+  returns: [],
 } as const;
 
 const S1_EP2_MEDEVAC_DETAIL = {
@@ -92,6 +93,7 @@ const S1_EP2_MEDEVAC_DETAIL = {
       tribalCouncil: null,
     },
   ],
+  returns: [],
 } as const;
 
 const S2_EP4_DOUBLE_BOOT_DETAIL = {
@@ -141,6 +143,7 @@ const S2_EP4_DOUBLE_BOOT_DETAIL = {
       tribalCouncil: { id: "tc_01M9C1ZAEWSC7J0P8PEWE1C9B4", number: 5 },
     },
   ],
+  returns: [],
 } as const;
 
 const S2_EP6_RECAP_DETAIL = {
@@ -152,6 +155,54 @@ const S2_EP6_RECAP_DETAIL = {
   airDate: "2025-11-19",
   tribalCouncils: [],
   exits: [],
+  returns: [],
+} as const;
+
+const S3_EP4_COMEBACK_DETAIL = {
+  id: "epi_01M9C1Z742GG7CEF18DD43ZQJS",
+  season: SEASON_3_SUMMARY,
+  number: 4,
+  kind: "regular",
+  title: "Squall Line",
+  airDate: null,
+  tribalCouncils: [],
+  exits: [
+    {
+      id: "ext_01M9G0A9BFP9BGCEETPV70NW08",
+      appearance: {
+        id: "apr_01M9C1Z6C29J59BJEJY42B40B8",
+        castawayId: "cst_01M9C1Z58F1AZX938GFMS4JJCF",
+        billedName: "Zoe Beaumont",
+      },
+      kind: "duel",
+      order: 6,
+      day: 11,
+      episode: {
+        id: "epi_01M9C1Z742GG7CEF18DD43ZQJS",
+        number: 4,
+        title: "Squall Line",
+      },
+      tribalCouncil: null,
+    },
+  ],
+  returns: [
+    {
+      id: "ret_01M9G0A960MP9MF4SMY92ZJN3W",
+      appearance: {
+        id: "apr_01M9C1Z60NAWYB5WCWVSRV2W4P",
+        castawayId: "cst_01M9C1Z4VBRQ216VA8E6NYF7BE",
+        billedName: "Cole Whitaker",
+      },
+      kind: "duel",
+      order: 5,
+      day: 11,
+      episode: {
+        id: "epi_01M9C1Z742GG7CEF18DD43ZQJS",
+        number: 4,
+        title: "Squall Line",
+      },
+    },
+  ],
 } as const;
 
 const S3_EP5_AIRING_DETAIL = {
@@ -163,6 +214,7 @@ const S3_EP5_AIRING_DETAIL = {
   airDate: null,
   tribalCouncils: [],
   exits: [],
+  returns: [],
 } as const;
 
 const notFound = (detail: string) => ({
@@ -306,11 +358,8 @@ describe("GET /api/v1/seasons/{id}/episodes", () => {
       expect(ep3?.tribalCouncils).toEqual([{ id: "tc_01M9C1ZAS62PZ8QN1E2PS4HQNK", number: 3 }]);
       expect(ep3?.exits[0]?.day).toBeNull();
 
-      // Ep 4: known title, unknown airDate.
-      const ep4 = listBody.data[3];
-
-      expect(ep4?.title).toBe("Squall Line");
-      expect(ep4?.airDate).toBeNull();
+      // Ep 4: known title, unknown airDate, embeds Return and duel-loss Exit.
+      expect(listBody.data[3]).toEqual(S3_EP4_COMEBACK_DETAIL);
 
       // Ep 5 & Ep 6: title and airDate both null.
       expect(listBody.data[4]).toEqual(S3_EP5_AIRING_DETAIL);
@@ -457,8 +506,19 @@ describe("GET /api/v1/episodes/{id}", () => {
               tribalCouncil: { id: "tc_01M9C1ZAVKNJSATJPY0VKA64JW", number: 1 },
             },
           ],
+          returns: [],
         });
       }),
+  );
+
+  it.effect("comeback Episode (S3 Ep 4) embeds its Return alongside its duel-loss Exit", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/episodes/${S3_EP4_COMEBACK_DETAIL.id}`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      expect(yield* json(response)).toEqual(S3_EP4_COMEBACK_DETAIL);
+    }),
   );
 
   it.effect("airing Season 3 Episode returns null airDate and title", () =>

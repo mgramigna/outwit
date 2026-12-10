@@ -4,6 +4,8 @@ import {
   ExitId,
   ExitKind,
   PositiveInt,
+  ReturnId,
+  ReturnKind,
   TribeMembershipId,
 } from "@outwit/domain";
 import { Schema } from "effect";
@@ -34,6 +36,16 @@ export const AppearanceExit = Schema.Struct({
 
 export interface AppearanceExit extends Schema.Schema.Type<typeof AppearanceExit> {}
 
+export const AppearanceReturn = Schema.Struct({
+  id: ReturnId,
+  kind: ReturnKind,
+  order: PositiveInt,
+  day: Schema.NullOr(PositiveInt),
+  episode: EpisodeSummary,
+}).annotate({ identifier: "AppearanceReturn" });
+
+export interface AppearanceReturn extends Schema.Schema.Type<typeof AppearanceReturn> {}
+
 export const AppearanceTribeMembership = Schema.Struct({
   id: TribeMembershipId,
   phase: PhaseSummary,
@@ -61,7 +73,8 @@ export const AppearanceDetail = Schema.Struct({
   isWinner: Schema.Boolean,
   isJuror: Schema.Boolean,
   isReturnee: Schema.Boolean,
-  exit: Schema.NullOr(AppearanceExit),
+  exits: Schema.Array(AppearanceExit),
+  returns: Schema.Array(AppearanceReturn),
   tribeMemberships: Schema.Array(AppearanceTribeMembership),
 }).annotate({ identifier: "AppearanceDetail" });
 

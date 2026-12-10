@@ -233,6 +233,13 @@
       "phaseId": "phs_01M9C1Z7YAMSNCPVCJVB1AT15R",
       "tribeId": "trb_01M9C1Z7H3XCSTR4QR0QSH7CD2",
       "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9G0A9H0BBFJGRWG1Z8A8YEJ",
+      "appearanceId": "apr_01M9C1Z60NAWYB5WCWVSRV2W4P",
+      "phaseId": "phs_01M9C1Z7YAMSNCPVCJVB1AT15R",
+      "tribeId": "trb_01M9C1Z7H3XCSTR4QR0QSH7CD2",
+      "startEpisodeId": "epi_01M9C1Z742GG7CEF18DD43ZQJS"
     }
   ],
   "tribalCouncils": [
@@ -398,6 +405,25 @@
       "episodeId": "epi_01M9C1Z71N8HGJP28AK4GKVN6B",
       "day": null,
       "tribalCouncilId": "tc_01M9C1ZAS62PZ8QN1E2PS4HQNK"
+    },
+    {
+      "id": "ext_01M9G0A9BFP9BGCEETPV70NW08",
+      "appearanceId": "apr_01M9C1Z6C29J59BJEJY42B40B8",
+      "order": 6,
+      "kind": "duel",
+      "episodeId": "epi_01M9C1Z742GG7CEF18DD43ZQJS",
+      "day": 11,
+      "tribalCouncilId": null
+    }
+  ],
+  "returns": [
+    {
+      "id": "ret_01M9G0A960MP9MF4SMY92ZJN3W",
+      "appearanceId": "apr_01M9C1Z60NAWYB5WCWVSRV2W4P",
+      "order": 5,
+      "kind": "duel",
+      "episodeId": "epi_01M9C1Z742GG7CEF18DD43ZQJS",
+      "day": 11
     }
   ],
   "finalTribalCouncil": null

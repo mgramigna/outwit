@@ -5,20 +5,23 @@ import type { Dataset } from "./dataset.ts";
 import { SeasonDataset } from "./dataset.ts";
 import type { AppearanceId, CastawayId, PhaseId, TribeId } from "./ids.ts";
 import { PositiveInt } from "./primitives.ts";
-import type { Exit } from "./tribal-council.ts";
+import type { Exit, Return } from "./tribal-council.ts";
 import { Tribe } from "./tribes.ts";
 
 // Derived facts computed at import and stored as columns (ADR 0004). Never authored.
 //
 // Appearance:
-// - placement: Exits fill places from last up (`castSize - exit.order + 1`). Finalists (no Exit, Season has a
-//   Final Tribal Council) are placed by Jury Vote count: `1 + number of Finalists with strictly more Jury
-//   Votes`, so the Winner is 1 and equal counts share a Placement. No Exit and no Final Tribal Council
-//   (still in the game in an airing Season) → `null`.
-// - bootOrder: 1…castSize, unique per Season. Exited Appearances first, by Exit order; then Finalists by
-//   Placement descending (worst first), Winner last, ties by billedName then id; or, in a Season with no
-//   Final Tribal Council, the Appearances still in the game by billedName then id.
-// - isFinalist: the Season has a Final Tribal Council and the Appearance has no Exit.
+// - placement: Exited Appearances (not in the game at the end) fill places from last up in the order
+//   of their last Exit from the game, ignoring later Exits from RI/EoE (ADR 0006): `castSize - rank`,
+//   where `rank` is 0-based position among exited Appearances sorted by last game-Exit order. Finalists
+//   (in the game at the end in a Season with a Final Tribal Council) are placed by Jury Vote count:
+//   `1 + number of Finalists with strictly more Jury Votes`, so the Winner is 1 and equal counts share
+//   a Placement. In the game with no Final Tribal Council (airing Season) → `null`.
+// - bootOrder: 1…castSize, unique per Season. Exited Appearances first, by last game-Exit order; then
+//   Finalists by Placement descending (worst first), Winner last, ties by billedName then id; or, in a
+//   Season with no Final Tribal Council, the Appearances still in the game by billedName then id.
+// - isFinalist: the Season has a Final Tribal Council and the Appearance is in the game at the end
+//   (no Exit, or none after its last Return).
 // - isWinner: it is the Final Tribal Council's Winner.
 // - isJuror: it cast a Jury Vote (a tie-breaking Finalist included).
 // - isReturnee: the Castaway has an Appearance in a Season with a lower number.
@@ -73,6 +76,71 @@ const byBilledNameThenId = Order.combine(
   byId,
 );
 
+type AppearanceTimelineEvent =
+  | { readonly type: "exit"; readonly exit: Exit }
+  | { readonly type: "return"; readonly entry: Return };
+
+function eventOrder(event: AppearanceTimelineEvent): number {
+  return event.type === "exit" ? event.exit.order : event.entry.order;
+}
+
+// Replays each Appearance's Exits and Returns in chronological order to find who is out of the game
+// at the end and which Exit was their last Exit from the game (ignoring later RI/EoE Exits, ADR 0006).
+function lastGameExitByAppearance(
+  exits: ReadonlyArray<Exit>,
+  returns: ReadonlyArray<Return>,
+): ReadonlyMap<AppearanceId, Exit> {
+  const timelineByAppearance = new Map<AppearanceId, Array<AppearanceTimelineEvent>>();
+
+  for (const exit of exits) {
+    const existing = timelineByAppearance.get(exit.appearanceId);
+    const event: AppearanceTimelineEvent = { type: "exit", exit };
+
+    if (existing === undefined) {
+      timelineByAppearance.set(exit.appearanceId, [event]);
+    } else {
+      existing.push(event);
+    }
+  }
+
+  for (const entry of returns) {
+    const existing = timelineByAppearance.get(entry.appearanceId);
+    const event: AppearanceTimelineEvent = { type: "return", entry };
+
+    if (existing === undefined) {
+      timelineByAppearance.set(entry.appearanceId, [event]);
+    } else {
+      existing.push(event);
+    }
+  }
+
+  const result = new Map<AppearanceId, Exit>();
+
+  for (const [appearanceId, events] of timelineByAppearance) {
+    events.sort((a, b) => eventOrder(a) - eventOrder(b));
+
+    let inGame = true;
+    let lastGameExit: Exit | undefined;
+
+    for (const event of events) {
+      if (event.type === "exit") {
+        if (inGame) {
+          lastGameExit = event.exit;
+          inGame = false;
+        }
+      } else if (!inGame) {
+        inGame = true;
+      }
+    }
+
+    if (!inGame && lastGameExit !== undefined) {
+      result.set(appearanceId, lastGameExit);
+    }
+  }
+
+  return result;
+}
+
 function deriveSeason(
   season: Dataset["seasons"][number],
   seenCastaways: ReadonlySet<CastawayId>,
@@ -105,11 +173,7 @@ function deriveSeason(
   }));
 
   const castSize = season.appearances.length;
-  const exitByAppearanceId = new Map<AppearanceId, Exit>();
-
-  for (const exit of season.exits) {
-    exitByAppearanceId.set(exit.appearanceId, exit);
-  }
+  const lastExitByAppearanceId = lastGameExitByAppearance(season.exits, season.returns);
 
   const ftc = season.finalTribalCouncil;
   const jurorIds = new Set<AppearanceId>();
@@ -125,26 +189,41 @@ function deriveSeason(
     }
   }
 
-  const finalistIds: Array<AppearanceId> = [];
+  const exitedAppearances: Array<Appearance> = [];
+  const remainingAppearances: Array<Appearance> = [];
 
-  if (ftc !== null) {
-    for (const appearance of season.appearances) {
-      if (!exitByAppearanceId.has(appearance.id)) {
-        finalistIds.push(appearance.id);
-      }
+  for (const appearance of season.appearances) {
+    if (lastExitByAppearanceId.has(appearance.id)) {
+      exitedAppearances.push(appearance);
+    } else {
+      remainingAppearances.push(appearance);
     }
   }
 
+  const orderedExited = exitedAppearances.toSorted(
+    Order.combine(
+      Order.mapInput(
+        Order.Number,
+        (appearance: Appearance) => lastExitByAppearanceId.get(appearance.id)?.order ?? 0,
+      ),
+      byId,
+    ),
+  );
+
+  const finalistIds: ReadonlyArray<AppearanceId> =
+    ftc === null ? [] : remainingAppearances.map((appearance) => appearance.id);
+
   const placementByAppearanceId = new Map<AppearanceId, number | null>();
 
-  for (const appearance of season.appearances) {
-    const exit = exitByAppearanceId.get(appearance.id);
+  for (let index = 0; index < orderedExited.length; index++) {
+    const appearance = orderedExited[index];
 
-    if (exit !== undefined) {
-      placementByAppearanceId.set(appearance.id, castSize - exit.order + 1);
-      continue;
+    if (appearance !== undefined) {
+      placementByAppearanceId.set(appearance.id, castSize - index);
     }
+  }
 
+  for (const appearance of remainingAppearances) {
     if (ftc === null) {
       placementByAppearanceId.set(appearance.id, null);
       continue;
@@ -161,27 +240,6 @@ function deriveSeason(
 
     placementByAppearanceId.set(appearance.id, 1 + strictlyMoreVotes);
   }
-
-  const exitedAppearances: Array<Appearance> = [];
-  const remainingAppearances: Array<Appearance> = [];
-
-  for (const appearance of season.appearances) {
-    if (exitByAppearanceId.has(appearance.id)) {
-      exitedAppearances.push(appearance);
-    } else {
-      remainingAppearances.push(appearance);
-    }
-  }
-
-  const orderedExited = exitedAppearances.toSorted(
-    Order.combine(
-      Order.mapInput(
-        Order.Number,
-        (appearance: Appearance) => exitByAppearanceId.get(appearance.id)?.order ?? 0,
-      ),
-      byId,
-    ),
-  );
 
   // With a Final Tribal Council: the Winner sorts last, then higher placements before lower ones.
   const orderedRemaining = remainingAppearances.toSorted(
@@ -214,7 +272,7 @@ function deriveSeason(
     ...appearance,
     placement: placementByAppearanceId.get(appearance.id) ?? null,
     bootOrder: bootOrderByAppearanceId.get(appearance.id) ?? 1,
-    isFinalist: ftc !== null && !exitByAppearanceId.has(appearance.id),
+    isFinalist: ftc !== null && !lastExitByAppearanceId.has(appearance.id),
     isWinner: ftc !== null && ftc.winnerId === appearance.id,
     isJuror: jurorIds.has(appearance.id),
     isReturnee: seenCastaways.has(appearance.castawayId),
