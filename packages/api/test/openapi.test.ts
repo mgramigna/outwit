@@ -130,6 +130,29 @@ describe("GET /api/openapi.json", () => {
         }
       }),
   );
+
+  it.effect(
+    "declares the CC BY-SA 4.0 data license and documents attribution and personal-data removal",
+    () =>
+      Effect.gen(function* () {
+        const spec = yield* fetchOpenApiSpec;
+        const description = spec.info.description ?? "";
+        const slugs = extractHeadingSlugs(description);
+
+        expect(spec.info.license).toEqual({
+          name: "CC BY-SA 4.0",
+          url: "https://creativecommons.org/licenses/by-sa/4.0/",
+        });
+        expect(slugs).toContain("data-sources-and-license");
+        expect(description).toContain("https://survivor.fandom.com/");
+        expect(description).toContain("https://creativecommons.org/licenses/by-sa/4.0/");
+        expect(description).toContain("https://github.com/mgramigna/outwit/tree/main/data/sources");
+        expect(description).toContain("https://github.com/mgramigna/outwit/issues/new");
+        expect(description).toContain(
+          "unofficial fan project, not affiliated with or endorsed by CBS, Fandom, or the Survivor Wiki",
+        );
+      }),
+  );
 });
 
 describe("query parameters", () => {
