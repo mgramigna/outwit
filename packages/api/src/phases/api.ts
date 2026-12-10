@@ -14,7 +14,6 @@ export const PhaseTribeMembership = Schema.Struct({
   appearance: AppearanceSummary,
   tribe: TribeSummary,
   startEpisode: Schema.NullOr(EpisodeSummary),
-  startDay: Schema.NullOr(PositiveInt),
 }).annotate({ identifier: "PhaseTribeMembership" });
 
 export interface PhaseTribeMembership extends Schema.Schema.Type<typeof PhaseTribeMembership> {}
@@ -24,7 +23,6 @@ export const PhaseDetail = Schema.Struct({
   sequence: PositiveInt,
   kind: PhaseKind,
   startEpisode: EpisodeSummary,
-  startDay: Schema.NullOr(PositiveInt),
   tribeMemberships: Schema.Array(PhaseTribeMembership),
 }).annotate({ identifier: "PhaseDetail" });
 

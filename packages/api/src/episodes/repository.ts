@@ -83,9 +83,7 @@ const EpisodeRepositoryLayer = Layer.effect(
             id,
             number,
             title,
-            air_date AS airDate,
-            first_day AS firstDay,
-            last_day AS lastDay
+            air_date AS airDate
           FROM episode
           WHERE ${sql.and(filters)}
           ORDER BY number, id
@@ -117,8 +115,6 @@ const EpisodeRepositoryLayer = Layer.effect(
           e.number AS number,
           e.title AS title,
           e.air_date AS airDate,
-          e.first_day AS firstDay,
-          e.last_day AS lastDay,
           s.id AS seasonId,
           s.number AS seasonNumber,
           s.title AS seasonTitle
@@ -176,8 +172,6 @@ const EpisodeRepositoryLayer = Layer.effect(
           number: row.number,
           title: row.title,
           airDate: row.airDate,
-          firstDay: row.firstDay,
-          lastDay: row.lastDay,
           tribalCouncils: councils,
           exits: episodeExits,
         });
@@ -213,8 +207,6 @@ const EpisodeRepositoryLayer = Layer.effect(
           number: row.number,
           title: row.title,
           airDate: row.airDate,
-          firstDay: row.firstDay,
-          lastDay: row.lastDay,
           tribalCouncils,
           exits,
         }),

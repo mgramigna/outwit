@@ -160,53 +160,13 @@
                 "type": "null"
               }
             ]
-          },
-          "firstDay": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "an integer",
-                "allOf": [
-                  {
-                    "minimum": 1,
-                    "description": "a value greater than or equal to 1"
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "lastDay": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "an integer",
-                "allOf": [
-                  {
-                    "minimum": 1,
-                    "description": "a value greater than or equal to 1"
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
           "id",
           "number",
           "title",
-          "airDate",
-          "firstDay",
-          "lastDay"
+          "airDate"
         ],
         "additionalProperties": false
       }
@@ -281,33 +241,13 @@
             "type": "string",
             "pattern": "^epi_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
             "description": "a epi_ ID (epi_ followed by an uppercase ULID)"
-          },
-          "startDay": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "an integer",
-                "allOf": [
-                  {
-                    "minimum": 1,
-                    "description": "a value greater than or equal to 1"
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
           "id",
           "ordinal",
           "kind",
-          "startEpisodeId",
-          "startDay"
+          "startEpisodeId"
         ],
         "additionalProperties": false
       }
@@ -423,25 +363,6 @@
                 "type": "null"
               }
             ]
-          },
-          "startDay": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991,
-                "description": "an integer",
-                "allOf": [
-                  {
-                    "minimum": 1,
-                    "description": "a value greater than or equal to 1"
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
@@ -449,8 +370,7 @@
           "appearanceId",
           "phaseId",
           "tribeId",
-          "startEpisodeId",
-          "startDay"
+          "startEpisodeId"
         ],
         "additionalProperties": false
       }

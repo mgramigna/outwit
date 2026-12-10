@@ -161,6 +161,19 @@ describe("GET /api/openapi.json", () => {
       expect(JSON.stringify(spec)).not.toContain("wikiPageId");
     }),
   );
+
+  it.effect(
+    "omits unsourced Day fields (firstDay, lastDay, startDay) from the OpenAPI schemas",
+    () =>
+      Effect.gen(function* () {
+        const spec = yield* fetchOpenApiSpec;
+        const serialized = JSON.stringify(spec);
+
+        expect(serialized).not.toContain("firstDay");
+        expect(serialized).not.toContain("lastDay");
+        expect(serialized).not.toContain("startDay");
+      }),
+  );
 });
 
 describe("query parameters", () => {

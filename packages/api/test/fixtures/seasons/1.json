@@ -14,57 +14,43 @@
       "id": "epi_01M9C1Z6FRXR1KCKDAQDS0JFWB",
       "number": 1,
       "title": "Marooned on the Reef",
-      "airDate": "2024-09-18",
-      "firstDay": 1,
-      "lastDay": 4
+      "airDate": "2024-09-18"
     },
     {
       "id": "epi_01M9C1Z6BDJVAZN2DRZ3GP8BEB",
       "number": 2,
       "title": "Salt and Fever",
-      "airDate": "2024-10-02",
-      "firstDay": 5,
-      "lastDay": 9
+      "airDate": "2024-10-02"
     },
     {
       "id": "epi_01M9C1Z6FVKDNAYT71NCEKE8CB",
       "number": 3,
       "title": "Breaking Point",
-      "airDate": "2024-10-16",
-      "firstDay": 10,
-      "lastDay": 15
+      "airDate": "2024-10-16"
     },
     {
       "id": "epi_01M9C1Z6KS8NDFCR41MQ3ZWXJM",
       "number": 4,
       "title": "Shadows at Camp",
-      "airDate": "2024-10-30",
-      "firstDay": 16,
-      "lastDay": 21
+      "airDate": "2024-10-30"
     },
     {
       "id": "epi_01M9C1Z6HCTKENV0YVFE7ED83N",
       "number": 5,
       "title": "Dead Reckoning",
-      "airDate": "2024-11-13",
-      "firstDay": 22,
-      "lastDay": 27
+      "airDate": "2024-11-13"
     },
     {
       "id": "epi_01M9C1Z6KF1TV1WZ2KYDBC925M",
       "number": 6,
       "title": "High Water Mark",
-      "airDate": "2024-11-27",
-      "firstDay": 28,
-      "lastDay": 33
+      "airDate": "2024-11-27"
     },
     {
       "id": "epi_01M9C1Z6KWCG7T933WRBAWSZRE",
       "number": 7,
       "title": "The Final Tide",
-      "airDate": "2024-12-11",
-      "firstDay": 34,
-      "lastDay": 39
+      "airDate": "2024-12-11"
     }
   ],
   "tribes": [
@@ -89,15 +75,13 @@
       "id": "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
       "ordinal": 1,
       "kind": "original",
-      "startEpisodeId": "epi_01M9C1Z6FRXR1KCKDAQDS0JFWB",
-      "startDay": 1
+      "startEpisodeId": "epi_01M9C1Z6FRXR1KCKDAQDS0JFWB"
     },
     {
       "id": "phs_01M9C1Z7KRFRNVEPWMXYBS5556",
       "ordinal": 2,
       "kind": "merged",
-      "startEpisodeId": "epi_01M9C1Z6FVKDNAYT71NCEKE8CB",
-      "startDay": 10
+      "startEpisodeId": "epi_01M9C1Z6FVKDNAYT71NCEKE8CB"
     }
   ],
   "appearances": [
@@ -188,144 +172,126 @@
       "appearanceId": "apr_01M9C1Z5BMQKG58253Y59JV505",
       "phaseId": "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
       "tribeId": "trb_01M9C1Z762KDB10APE25KKQY21",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z809374M3804W81XWJQ8",
       "appearanceId": "apr_01M9C1Z54519ZSVWFZDGWZFKFM",
       "phaseId": "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
       "tribeId": "trb_01M9C1Z762KDB10APE25KKQY21",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z7SFBGJV0NM0WMYH1ZN5",
       "appearanceId": "apr_01M9C1Z5563X4ZJB1W3A985T4F",
       "phaseId": "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
       "tribeId": "trb_01M9C1Z762KDB10APE25KKQY21",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z82AMDFQQQWZTJQJ533G",
       "appearanceId": "apr_01M9C1Z59NGKJWB128VD7KYS09",
       "phaseId": "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
       "tribeId": "trb_01M9C1Z762KDB10APE25KKQY21",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z7XYVYMMDJTQ6H6XZSRW",
       "appearanceId": "apr_01M9C1Z59EBZDD4VAJFMYT7JR4",
       "phaseId": "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
       "tribeId": "trb_01M9C1Z762KDB10APE25KKQY21",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z80810HMNHCZSKVR2GN2",
       "appearanceId": "apr_01M9C1Z5B5YKYC548CPH7AVX9E",
       "phaseId": "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
       "tribeId": "trb_01M9C1Z799MCVDB6ND7RHR2WJ6",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z7ZVRM67H4V4ZB5BWB2W",
       "appearanceId": "apr_01M9C1Z5GBERAV1ZA6TMN8T67N",
       "phaseId": "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
       "tribeId": "trb_01M9C1Z799MCVDB6ND7RHR2WJ6",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z814S239HDB5ZSJT796B",
       "appearanceId": "apr_01M9C1Z5EJ3PBFBJ8H5QYXJJNM",
       "phaseId": "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
       "tribeId": "trb_01M9C1Z799MCVDB6ND7RHR2WJ6",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z84QW8HTX8ZZVMDXYQCV",
       "appearanceId": "apr_01M9C1Z5EY5YCJZ3VX8XN5XERP",
       "phaseId": "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
       "tribeId": "trb_01M9C1Z799MCVDB6ND7RHR2WJ6",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z89Z18EQ4ZP5ZD3ZWTBT",
       "appearanceId": "apr_01M9C1Z5GT89RV22AAWYKVEX3S",
       "phaseId": "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
       "tribeId": "trb_01M9C1Z799MCVDB6ND7RHR2WJ6",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z87ZE739VCAHEJWHZG33",
       "appearanceId": "apr_01M9C1Z5BMQKG58253Y59JV505",
       "phaseId": "phs_01M9C1Z7KRFRNVEPWMXYBS5556",
       "tribeId": "trb_01M9C1Z7EBNXNRE0CBDHFMGZ76",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z8866WPR4J4MCYBQZHGW",
       "appearanceId": "apr_01M9C1Z54519ZSVWFZDGWZFKFM",
       "phaseId": "phs_01M9C1Z7KRFRNVEPWMXYBS5556",
       "tribeId": "trb_01M9C1Z7EBNXNRE0CBDHFMGZ76",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z8BXBFQ4AT8T9RV1Z250",
       "appearanceId": "apr_01M9C1Z5563X4ZJB1W3A985T4F",
       "phaseId": "phs_01M9C1Z7KRFRNVEPWMXYBS5556",
       "tribeId": "trb_01M9C1Z7EBNXNRE0CBDHFMGZ76",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z8DCDX7H027B7GPJYJE3",
       "appearanceId": "apr_01M9C1Z59EBZDD4VAJFMYT7JR4",
       "phaseId": "phs_01M9C1Z7KRFRNVEPWMXYBS5556",
       "tribeId": "trb_01M9C1Z7EBNXNRE0CBDHFMGZ76",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z89DWQG0TMDSECBPNRYQ",
       "appearanceId": "apr_01M9C1Z5B5YKYC548CPH7AVX9E",
       "phaseId": "phs_01M9C1Z7KRFRNVEPWMXYBS5556",
       "tribeId": "trb_01M9C1Z7EBNXNRE0CBDHFMGZ76",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z8CPEK6HC7S5K1R0PG5N",
       "appearanceId": "apr_01M9C1Z5GBERAV1ZA6TMN8T67N",
       "phaseId": "phs_01M9C1Z7KRFRNVEPWMXYBS5556",
       "tribeId": "trb_01M9C1Z7EBNXNRE0CBDHFMGZ76",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z8EYY02NRF7ZZZY8M5A4",
       "appearanceId": "apr_01M9C1Z5EJ3PBFBJ8H5QYXJJNM",
       "phaseId": "phs_01M9C1Z7KRFRNVEPWMXYBS5556",
       "tribeId": "trb_01M9C1Z7EBNXNRE0CBDHFMGZ76",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     },
     {
       "id": "mbr_01M9C1Z8H6QHEEVJWV04WXW7VA",
       "appearanceId": "apr_01M9C1Z5EY5YCJZ3VX8XN5XERP",
       "phaseId": "phs_01M9C1Z7KRFRNVEPWMXYBS5556",
       "tribeId": "trb_01M9C1Z7EBNXNRE0CBDHFMGZ76",
-      "startEpisodeId": null,
-      "startDay": null
+      "startEpisodeId": null
     }
   ],
   "tribalCouncils": [

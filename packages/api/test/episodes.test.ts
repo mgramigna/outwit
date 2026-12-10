@@ -42,8 +42,6 @@ const S1_EP1_DETAIL = {
   number: 1,
   title: "Marooned on the Reef",
   airDate: "2024-09-18",
-  firstDay: 1,
-  lastDay: 4,
   tribalCouncils: [{ id: "tc_01M9C1ZA44F0WP2T0ZAC8XXNN7", number: 1 }],
   exits: [
     {
@@ -72,8 +70,6 @@ const S1_EP2_MEDEVAC_DETAIL = {
   number: 2,
   title: "Salt and Fever",
   airDate: "2024-10-02",
-  firstDay: 5,
-  lastDay: 9,
   tribalCouncils: [],
   exits: [
     {
@@ -102,8 +98,6 @@ const S2_EP4_DOUBLE_BOOT_DETAIL = {
   number: 4,
   title: "Mutiny in the Squall",
   airDate: "2025-10-29",
-  firstDay: 11,
-  lastDay: 14,
   tribalCouncils: [
     { id: "tc_01M9C1ZAHFY0DF24MPQNP66AV7", number: 4 },
     { id: "tc_01M9C1ZAEWSC7J0P8PEWE1C9B4", number: 5 },
@@ -152,8 +146,6 @@ const S3_EP5_AIRING_DETAIL = {
   number: 5,
   title: null,
   airDate: null,
-  firstDay: null,
-  lastDay: null,
   tribalCouncils: [],
   exits: [],
 } as const;
@@ -215,16 +207,21 @@ describe("GET /api/v1/seasons/{id}/episodes", () => {
         expect(listResponse.status).toBe(200);
         expect(listResponse.headers.get("content-type")).toBe("application/json");
 
-        const listBody = yield* decodeEpisodeList(yield* json(listResponse));
+        const rawListBody = yield* json(listResponse);
+        const listBody = yield* decodeEpisodeList(rawListBody);
 
         expect(listBody.nextCursor).toBeNull();
         expect(listBody.data.map((episode) => episode.number)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+        expect(JSON.stringify(rawListBody)).not.toContain("firstDay");
+        expect(JSON.stringify(rawListBody)).not.toContain("lastDay");
         expect(listBody.data[0]).toEqual(S1_EP1_DETAIL);
         expect(listBody.data[1]).toEqual(S1_EP2_MEDEVAC_DETAIL);
 
         const detailResponse = yield* get(web, `/api/v1/episodes/${S1_EP1_DETAIL.id}`);
-        const detailBody = yield* decodeEpisodeDetail(yield* json(detailResponse));
+        const rawDetailBody = yield* json(detailResponse);
+        const detailBody = yield* decodeEpisodeDetail(rawDetailBody);
 
+        expect(rawDetailBody).toEqual(S1_EP1_DETAIL);
         expect(listBody.data[0]).toEqual(detailBody);
       }),
   );
@@ -250,42 +247,34 @@ describe("GET /api/v1/seasons/{id}/episodes", () => {
     }),
   );
 
-  it.effect(
-    "returns airing Season 3 Episodes with null airDate, firstDay, lastDay, and title",
-    () =>
-      Effect.gen(function* () {
-        const response = yield* get(web, `/api/v1/seasons/${SEASON_3_ID}/episodes`);
+  it.effect("returns airing Season 3 Episodes with null airDate and title", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/seasons/${SEASON_3_ID}/episodes`);
 
-        expect(response.status).toBe(200);
+      expect(response.status).toBe(200);
 
-        const listBody = yield* decodeEpisodeList(yield* json(response));
+      const listBody = yield* decodeEpisodeList(yield* json(response));
 
-        expect(listBody.data.map((episode) => episode.number)).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(listBody.data.map((episode) => episode.number)).toEqual([1, 2, 3, 4, 5, 6]);
 
-        // Ep 3: known airDate, unknown firstDay/lastDay, has TC #3 and Exit #3 (both day null).
-        const ep3 = listBody.data[2];
+      // Ep 3: known airDate, has TC #3 and Exit #3 (both day null).
+      const ep3 = listBody.data[2];
 
-        expect(ep3?.airDate).toBe("2026-09-30");
-        expect(ep3?.firstDay).toBeNull();
-        expect(ep3?.lastDay).toBeNull();
-        expect(ep3?.tribalCouncils).toEqual([{ id: "tc_01M9C1ZAS62PZ8QN1E2PS4HQNK", number: 3 }]);
-        expect(ep3?.exits[0]?.day).toBeNull();
+      expect(ep3?.airDate).toBe("2026-09-30");
+      expect(ep3?.tribalCouncils).toEqual([{ id: "tc_01M9C1ZAS62PZ8QN1E2PS4HQNK", number: 3 }]);
+      expect(ep3?.exits[0]?.day).toBeNull();
 
-        // Ep 4: known title, unknown airDate/firstDay/lastDay.
-        const ep4 = listBody.data[3];
+      // Ep 4: known title, unknown airDate.
+      const ep4 = listBody.data[3];
 
-        expect(ep4?.title).toBe("Squall Line");
-        expect(ep4?.airDate).toBeNull();
-        expect(ep4?.firstDay).toBeNull();
-        expect(ep4?.lastDay).toBeNull();
+      expect(ep4?.title).toBe("Squall Line");
+      expect(ep4?.airDate).toBeNull();
 
-        // Ep 5 & Ep 6: title, airDate, firstDay, lastDay all null.
-        expect(listBody.data[4]).toEqual(S3_EP5_AIRING_DETAIL);
-        expect(listBody.data[5]?.title).toBeNull();
-        expect(listBody.data[5]?.airDate).toBeNull();
-        expect(listBody.data[5]?.firstDay).toBeNull();
-        expect(listBody.data[5]?.lastDay).toBeNull();
-      }),
+      // Ep 5 & Ep 6: title and airDate both null.
+      expect(listBody.data[4]).toEqual(S3_EP5_AIRING_DETAIL);
+      expect(listBody.data[5]?.title).toBeNull();
+      expect(listBody.data[5]?.airDate).toBeNull();
+    }),
   );
 
   it.effect.each(["0", "-1", "101", "abc", ""])(
@@ -364,7 +353,7 @@ describe("GET /api/v1/episodes/{id}", () => {
       }),
   );
 
-  it.effect("airing Season 3 Episode returns null airDate, firstDay, lastDay, and title", () =>
+  it.effect("airing Season 3 Episode returns null airDate and title", () =>
     Effect.gen(function* () {
       const response = yield* get(web, `/api/v1/episodes/${S3_EP5_AIRING_DETAIL.id}`);
 

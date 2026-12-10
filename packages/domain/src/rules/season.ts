@@ -594,22 +594,6 @@ function validateEpisodes(entry: DecodedSeasonFile, violations: Array<DatasetVio
     },
     violations,
   );
-
-  for (let i = 0; i < season.episodes.length; i++) {
-    const episode = season.episodes[i];
-
-    if (
-      episode !== undefined &&
-      episode.firstDay !== null &&
-      episode.lastDay !== null &&
-      episode.firstDay > episode.lastDay
-    ) {
-      violations.push({
-        path: formatViolationPath(path, `episodes[${i}].lastDay`),
-        message: `Episode ${episode.number} lastDay (${episode.lastDay}) cannot be earlier than firstDay (${episode.firstDay})`,
-      });
-    }
-  }
 }
 
 function validatePhases(
@@ -843,7 +827,7 @@ function validateTribeMemberships(
 
     const phase = index.phaseById.get(membership.phaseId);
 
-    // Move within a Phase (startEpisodeId non-null) must start inside that Phase.
+    // A membership starting after its Phase began (startEpisodeId non-null: a move or late join) must start inside that Phase.
     if (membership.startEpisodeId !== null && phase !== undefined) {
       const moveEpisode = index.episodeById.get(membership.startEpisodeId);
 
@@ -891,15 +875,11 @@ function validateTribeMemberships(
 
     const exitEpisode = index.episodeById.get(exit.episodeId);
 
-    let episodeViolated = false;
-
     if (
       startEpisode !== undefined &&
       exitEpisode !== undefined &&
       startEpisode.number > exitEpisode.number
     ) {
-      episodeViolated = true;
-
       const field =
         membership.startEpisodeId !== null
           ? `tribeMemberships[${i}].startEpisodeId`
@@ -908,28 +888,6 @@ function validateTribeMemberships(
       violations.push({
         path: formatViolationPath(path, field),
         message: `Tribe Membership "${membership.id}" for Appearance "${membership.appearanceId}" starts at Episode ${startEpisode.number}, after its Exit in Episode ${exitEpisode.number}`,
-      });
-    }
-
-    const effectiveStartDay =
-      membership.startEpisodeId === null
-        ? (membership.startDay ?? phase?.startDay ?? null)
-        : membership.startDay;
-
-    if (
-      !episodeViolated &&
-      effectiveStartDay !== null &&
-      exit.day !== null &&
-      effectiveStartDay > exit.day
-    ) {
-      const field =
-        membership.startDay !== null
-          ? `tribeMemberships[${i}].startDay`
-          : `tribeMemberships[${i}].phaseId`;
-
-      violations.push({
-        path: formatViolationPath(path, field),
-        message: `Tribe Membership "${membership.id}" for Appearance "${membership.appearanceId}" starts on Day ${effectiveStartDay}, after its Exit on Day ${exit.day}`,
       });
     }
   }

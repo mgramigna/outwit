@@ -8,8 +8,6 @@ export const Episode = Schema.Struct({
   number: PositiveInt,
   title: Schema.NullOr(Schema.NonEmptyString),
   airDate: Schema.NullOr(CalendarDate),
-  firstDay: Schema.NullOr(PositiveInt),
-  lastDay: Schema.NullOr(PositiveInt),
 });
 
 export interface Episode extends Schema.Schema.Type<typeof Episode> {}

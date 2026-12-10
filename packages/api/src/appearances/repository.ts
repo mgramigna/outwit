@@ -110,8 +110,7 @@ const TRIBE_MEMBERSHIP_COLUMNS = `
   t.name AS tribeName,
   se.id AS startEpisodeId,
   se.number AS startEpisodeNumber,
-  se.title AS startEpisodeTitle,
-  tm.start_day AS startDay
+  se.title AS startEpisodeTitle
 `;
 
 const ParentIdRow = Schema.Struct({
@@ -177,7 +176,6 @@ const TribeMembershipRow = Schema.Struct({
   startEpisodeId: Schema.NullOr(EpisodeId),
   startEpisodeNumber: Schema.NullOr(PositiveInt),
   startEpisodeTitle: Schema.NullOr(Schema.String),
-  startDay: Schema.NullOr(PositiveInt),
 });
 
 interface TribeMembershipRow extends Schema.Schema.Type<typeof TribeMembershipRow> {}
@@ -222,7 +220,6 @@ const toAppearanceTribeMembership = (row: TribeMembershipRow): AppearanceTribeMe
             title: row.startEpisodeTitle,
           })
         : null,
-    startDay: row.startDay,
   });
 
 const toAppearanceDetail = (

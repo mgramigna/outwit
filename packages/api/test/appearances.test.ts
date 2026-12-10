@@ -82,7 +82,6 @@ const EXPECTED_PRIYA_S1 = {
         name: "Marea",
       },
       startEpisode: null,
-      startDay: null,
     },
     {
       id: "mbr_01M9C1Z8BXBFQ4AT8T9RV1Z250",
@@ -96,7 +95,6 @@ const EXPECTED_PRIYA_S1 = {
         name: "Arrecife",
       },
       startEpisode: null,
-      startDay: null,
     },
   ],
 } as const;
@@ -136,7 +134,6 @@ const EXPECTED_PRIYA_S2 = {
         name: "Vatu",
       },
       startEpisode: null,
-      startDay: null,
     },
     {
       id: "mbr_01M9C1Z8YVP2PDJZHY3VFCV201",
@@ -150,7 +147,6 @@ const EXPECTED_PRIYA_S2 = {
         name: "Vatu",
       },
       startEpisode: null,
-      startDay: null,
     },
     {
       id: "mbr_01M9C1Z9ENKCG95P1HWN7NJ29Z",
@@ -164,7 +160,6 @@ const EXPECTED_PRIYA_S2 = {
         name: "Cagi",
       },
       startEpisode: null,
-      startDay: null,
     },
   ],
 } as const;
@@ -215,7 +210,6 @@ const EXPECTED_BRIELLE_S1 = {
         name: "Sirocco",
       },
       startEpisode: null,
-      startDay: null,
     },
   ],
 } as const;
@@ -269,7 +263,6 @@ const EXPECTED_SORA_S2 = {
         name: "Kava",
       },
       startEpisode: null,
-      startDay: null,
     },
     {
       id: "mbr_01M9C1Z990PR1P5RH3NFEF7AVW",
@@ -283,7 +276,6 @@ const EXPECTED_SORA_S2 = {
         name: "Tanoa",
       },
       startEpisode: null,
-      startDay: null,
     },
     {
       id: "mbr_01M9C1Z9DXKMKGHRNFPS30TJ86",
@@ -301,7 +293,6 @@ const EXPECTED_SORA_S2 = {
         number: 4,
         title: "Mutiny in the Squall",
       },
-      startDay: 12,
     },
     {
       id: "mbr_01M9C1Z9HN87KBKYV9DJM8VXWD",
@@ -315,7 +306,6 @@ const EXPECTED_SORA_S2 = {
         name: "Cagi",
       },
       startEpisode: null,
-      startDay: null,
     },
   ],
 } as const;

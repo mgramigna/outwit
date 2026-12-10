@@ -15,8 +15,6 @@ export const EpisodeDetail = Schema.Struct({
   number: Episode.fields.number,
   title: Episode.fields.title,
   airDate: Episode.fields.airDate,
-  firstDay: Episode.fields.firstDay,
-  lastDay: Episode.fields.lastDay,
   tribalCouncils: Schema.Array(TribalCouncilSummary),
   exits: Schema.Array(ExitSummary),
 }).annotate({ identifier: "EpisodeDetail" });

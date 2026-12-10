@@ -30,20 +30,20 @@ export const Phase = Schema.Struct({
   ordinal: PositiveInt,
   kind: PhaseKind,
   startEpisodeId: EpisodeId,
-  startDay: Schema.NullOr(PositiveInt),
 });
 
 export interface Phase extends Schema.Schema.Type<typeof Phase> {}
 
-// An Appearance on a Tribe during a Phase. `startEpisodeId`/`startDay` are `null` for a membership that
-// starts with its Phase, and set for a move within a Phase (e.g. a mutiny), which starts a second membership.
+// An Appearance on a Tribe during a Phase. `startEpisodeId` is `null` when the membership starts with
+// its Phase, and non-null when it starts after its Phase began — either a move within the Phase (e.g. a
+// mutiny) or a late join (e.g. sitting out on Exile at the start or at a Swap). A non-null
+// `startEpisodeId` does not imply a second membership.
 export const TribeMembership = Schema.Struct({
   id: TribeMembershipId,
   appearanceId: AppearanceId,
   phaseId: PhaseId,
   tribeId: TribeId,
   startEpisodeId: Schema.NullOr(EpisodeId),
-  startDay: Schema.NullOr(PositiveInt),
 });
 
 export interface TribeMembership extends Schema.Schema.Type<typeof TribeMembership> {}

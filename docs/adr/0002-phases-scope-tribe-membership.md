@@ -1,6 +1,6 @@
 # Phases scope tribe membership
 
-A Tribe is identified by its name within a Season and keeps that identity through every Swap. Whether a tribe is "starting", "swapped" or "merged" is a property of a **Phase**: an ordered stretch of the Season (`original`, one `swap` per Swap, `merged`) with a start Episode and optional Day. A Tribe Membership links an Appearance, a Phase and a Tribe. This mirrors the Survivor wiki's cast tables, which have one tribe column per Phase (e.g. Original / Expanded / Switched / Merged), so the scraper maps them one-to-one.
+A Tribe is identified by its name within a Season and keeps that identity through every Swap. Whether a tribe is "starting", "swapped" or "merged" is a property of a **Phase**: an ordered stretch of the Season (`original`, one `swap` per Swap, `merged`) with a start Episode. A Tribe Membership links an Appearance, a Phase and a Tribe. This mirrors the Survivor wiki's cast tables, which have one tribe column per Phase (e.g. Original / Expanded / Switched / Merged), so the scraper maps them one-to-one.
 
 ## Considered Options
 
@@ -10,5 +10,5 @@ A Tribe is identified by its name within a Season and keeps that identity throug
 ## Consequences
 
 - The Merge is the `merged` Phase. It is never stored as a separate event.
-- A move within a Phase that isn't a Swap (e.g. the Season 13 mutiny) adds a second Tribe Membership in the same Phase, with its own start Episode and Day. It does not create a new Phase.
+- A move within a Phase that isn't a Swap (e.g. the Season 13 mutiny) adds a second Tribe Membership in the same Phase, with its own start Episode. It does not create a new Phase.
 - Exile Island, Redemption Island, Edge of Extinction and Season 7's Outcasts are not Tribes and have no Tribe Memberships. The Outcasts are castaways out of the game (ADR 0006), even though they competed in a challenge, so the wiki's "Outcasts Twist" column is not a Phase.

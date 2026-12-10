@@ -38,8 +38,6 @@ export interface MutableEpisode {
   number: number;
   title: string | null;
   airDate: string | null;
-  firstDay: number | null;
-  lastDay: number | null;
 }
 
 export interface MutableTribe {
@@ -53,7 +51,6 @@ export interface MutablePhase {
   ordinal: number;
   kind: "original" | "swap" | "merged";
   startEpisodeId: string;
-  startDay: number | null;
 }
 
 export interface MutableAppearance {
@@ -71,7 +68,6 @@ export interface MutableTribeMembership {
   phaseId: string;
   tribeId: string;
   startEpisodeId: string | null;
-  startDay: number | null;
 }
 
 export interface MutableVote {
@@ -222,32 +218,24 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         number: 1,
         title: "Marooned",
         airDate: "2024-09-18",
-        firstDay: 1,
-        lastDay: 3,
       },
       {
         id: s1Ep2,
         number: 2,
         title: "Shifting Tides",
         airDate: "2024-09-25",
-        firstDay: 4,
-        lastDay: 6,
       },
       {
         id: s1Ep3,
         number: 3,
         title: "One Beach",
         airDate: "2024-10-02",
-        firstDay: 7,
-        lastDay: 10,
       },
       {
         id: s1Ep4,
         number: 4,
         title: "Final Plea",
         airDate: "2024-10-09",
-        firstDay: 11,
-        lastDay: 12,
       },
     ],
     tribes: [
@@ -257,9 +245,9 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
       { id: s1TrbAtoll, name: "Atoll", color: "#1A535C" },
     ],
     phases: [
-      { id: s1PhsOrig, ordinal: 1, kind: "original", startEpisodeId: s1Ep1, startDay: 1 },
-      { id: s1PhsSwap, ordinal: 2, kind: "swap", startEpisodeId: s1Ep2, startDay: 4 },
-      { id: s1PhsMerge, ordinal: 3, kind: "merged", startEpisodeId: s1Ep3, startDay: 7 },
+      { id: s1PhsOrig, ordinal: 1, kind: "original", startEpisodeId: s1Ep1 },
+      { id: s1PhsSwap, ordinal: 2, kind: "swap", startEpisodeId: s1Ep2 },
+      { id: s1PhsMerge, ordinal: 3, kind: "merged", startEpisodeId: s1Ep3 },
     ],
     appearances: [
       {
@@ -319,7 +307,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsOrig,
         tribeId: s1TrbCoral,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 102),
@@ -327,7 +314,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsOrig,
         tribeId: s1TrbCoral,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 103),
@@ -335,7 +321,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsOrig,
         tribeId: s1TrbCoral,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 104),
@@ -343,7 +328,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsOrig,
         tribeId: s1TrbReef,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 105),
@@ -351,7 +335,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsOrig,
         tribeId: s1TrbReef,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 106),
@@ -359,7 +342,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsOrig,
         tribeId: s1TrbReef,
         startEpisodeId: null,
-        startDay: null,
       },
       // Phase 2 (swap, Ep 2): 5 remaining appearances (Zara exited in Ep 1)
       {
@@ -368,7 +350,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsSwap,
         tribeId: s1TrbCoral,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 108),
@@ -376,7 +357,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsSwap,
         tribeId: s1TrbCoral,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 109),
@@ -384,7 +364,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsSwap,
         tribeId: s1TrbTide,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 110),
@@ -392,7 +371,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsSwap,
         tribeId: s1TrbTide,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 111),
@@ -400,16 +378,14 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsSwap,
         tribeId: s1TrbTide,
         startEpisodeId: null,
-        startDay: null,
       },
-      // Within-phase move: Alice mutinies to Tide in Ep 2 Day 5
+      // Within-phase move: Alice mutinies to Tide in Ep 2
       {
         id: makeId("mbr", 112),
         appearanceId: s1Apr1,
         phaseId: s1PhsSwap,
         tribeId: s1TrbTide,
         startEpisodeId: s1Ep2,
-        startDay: 5,
       },
       // Phase 3 (merged, Ep 3): 4 remaining appearances (Eli medevac'd in Ep 2)
       {
@@ -418,7 +394,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsMerge,
         tribeId: s1TrbAtoll,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 114),
@@ -426,7 +401,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsMerge,
         tribeId: s1TrbAtoll,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 115),
@@ -434,7 +408,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsMerge,
         tribeId: s1TrbAtoll,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 116),
@@ -442,7 +415,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s1PhsMerge,
         tribeId: s1TrbAtoll,
         startEpisodeId: null,
-        startDay: null,
       },
     ],
     tribalCouncils: [
@@ -548,23 +520,19 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         number: 1,
         title: "New Dawn",
         airDate: "2025-09-17",
-        firstDay: 1,
-        lastDay: 2,
       },
       {
         id: s2Ep2,
         number: 2,
         title: "Double Trouble",
         airDate: "2025-09-24",
-        firstDay: 3,
-        lastDay: 5,
       },
     ],
     tribes: [
       { id: s2TrbNorth, name: "North", color: "#264653" },
       { id: s2TrbSouth, name: "South", color: "#E76F51" },
     ],
-    phases: [{ id: s2PhsOrig, ordinal: 1, kind: "original", startEpisodeId: s2Ep1, startDay: 1 }],
+    phases: [{ id: s2PhsOrig, ordinal: 1, kind: "original", startEpisodeId: s2Ep1 }],
     appearances: [
       {
         id: s2Apr1,
@@ -606,7 +574,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s2PhsOrig,
         tribeId: s2TrbNorth,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 202),
@@ -614,7 +581,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s2PhsOrig,
         tribeId: s2TrbNorth,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 203),
@@ -622,7 +588,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s2PhsOrig,
         tribeId: s2TrbSouth,
         startEpisodeId: null,
-        startDay: null,
       },
       {
         id: makeId("mbr", 204),
@@ -630,7 +595,6 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         phaseId: s2PhsOrig,
         tribeId: s2TrbSouth,
         startEpisodeId: null,
-        startDay: null,
       },
     ],
     tribalCouncils: [

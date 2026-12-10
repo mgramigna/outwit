@@ -96,11 +96,9 @@ function episodeInsert(seasonId: SeasonId, episode: Episode): string {
     String(episode.number),
     sqlNullableString(episode.title),
     sqlNullableString(episode.airDate),
-    sqlNullableInt(episode.firstDay),
-    sqlNullableInt(episode.lastDay),
   ];
 
-  return `INSERT INTO episode (id, season_id, number, title, air_date, first_day, last_day) VALUES (${values.join(", ")});`;
+  return `INSERT INTO episode (id, season_id, number, title, air_date) VALUES (${values.join(", ")});`;
 }
 
 function tribeInsert(seasonId: SeasonId, tribe: DerivedTribe): string {
@@ -122,10 +120,9 @@ function phaseInsert(seasonId: SeasonId, phase: Phase): string {
     String(phase.ordinal),
     sqlString(phase.kind),
     sqlString(phase.startEpisodeId),
-    sqlNullableInt(phase.startDay),
   ];
 
-  return `INSERT INTO phase (id, season_id, ordinal, kind, start_episode_id, start_day) VALUES (${values.join(", ")});`;
+  return `INSERT INTO phase (id, season_id, ordinal, kind, start_episode_id) VALUES (${values.join(", ")});`;
 }
 
 function appearanceInsert(seasonId: SeasonId, appearance: DerivedAppearance): string {
@@ -156,10 +153,9 @@ function tribeMembershipInsert(seasonId: SeasonId, membership: TribeMembership):
     sqlString(membership.phaseId),
     sqlString(membership.tribeId),
     sqlNullableString(membership.startEpisodeId),
-    sqlNullableInt(membership.startDay),
   ];
 
-  return `INSERT INTO tribe_membership (id, season_id, appearance_id, phase_id, tribe_id, start_episode_id, start_day) VALUES (${values.join(", ")});`;
+  return `INSERT INTO tribe_membership (id, season_id, appearance_id, phase_id, tribe_id, start_episode_id) VALUES (${values.join(", ")});`;
 }
 
 function tribalCouncilInsert(seasonId: SeasonId, council: TribalCouncil): string {
