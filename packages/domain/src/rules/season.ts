@@ -10,7 +10,7 @@ import type {
   TribeId,
 } from "../ids.ts";
 import type { Exit, TribalCouncil } from "../tribal-council.ts";
-import type { Phase, Tribe } from "../tribes.ts";
+import type { Phase, Tribe, TribeMembership } from "../tribes.ts";
 import type { DatasetViolation } from "../validate.ts";
 import {
   collectDuplicateViolations,
@@ -967,6 +967,37 @@ function validateTribeMemberships(
   }
 }
 
+// The Tribe an Appearance is on at an Episode within a Phase: its latest membership in that Phase that has
+// started by then. A membership with a null startEpisodeId starts with its Phase.
+function tribeAtEpisode(
+  memberships: ReadonlyArray<TribeMembership>,
+  phase: Phase,
+  episodeNumber: number,
+  index: SeasonIndex,
+): TribeId | undefined {
+  const phaseStart = index.episodeById.get(phase.startEpisodeId);
+  let tribeId: TribeId | undefined;
+  let latestStart = -1;
+
+  for (const membership of memberships) {
+    if (membership.phaseId !== phase.id) {
+      continue;
+    }
+
+    const start =
+      membership.startEpisodeId === null
+        ? phaseStart
+        : index.episodeById.get(membership.startEpisodeId);
+
+    if (start !== undefined && start.number <= episodeNumber && start.number >= latestStart) {
+      tribeId = membership.tribeId;
+      latestStart = start.number;
+    }
+  }
+
+  return tribeId;
+}
+
 function findPhaseForEpisode(index: SeasonIndex, episodeNumber: number): Phase | undefined {
   let matchedPhase: Phase | undefined;
   let matchedStartEpisodeNumber = -1;
@@ -1037,6 +1068,15 @@ function validateTribalCouncilsAndVotes(
 ): void {
   const { path, season } = entry;
 
+  const membershipsByAppearanceId = new Map<AppearanceId, Array<TribeMembership>>();
+
+  for (const membership of season.tribeMemberships) {
+    const memberships = membershipsByAppearanceId.get(membership.appearanceId) ?? [];
+
+    memberships.push(membership);
+    membershipsByAppearanceId.set(membership.appearanceId, memberships);
+  }
+
   validateContiguousSequence(
     {
       items: season.tribalCouncils,
@@ -1071,9 +1111,10 @@ function validateTribalCouncilsAndVotes(
 
     const councilEpisode = index.episodeById.get(council.episodeId);
 
-    if (councilEpisode !== undefined) {
-      const activePhase = findPhaseForEpisode(index, councilEpisode.number);
+    const activePhase =
+      councilEpisode === undefined ? undefined : findPhaseForEpisode(index, councilEpisode.number);
 
+    if (councilEpisode !== undefined) {
       if (activePhase !== undefined) {
         const activePhaseTribes = index.tribesInPhase.get(activePhase.id);
 
@@ -1102,7 +1143,8 @@ function validateTribalCouncilsAndVotes(
       violations,
     );
 
-    // Votes: voter (nullable) and every target have not left before this council.
+    // Votes: voter (nullable) and every target have not left before this council, and every target is on
+    // an attending Tribe. A split council seats part of a Tribe, so attending is checked per Tribe only.
     if (councilEpisode !== undefined) {
       for (let j = 0; j < council.votes.length; j++) {
         const vote = council.votes[j];
@@ -1133,6 +1175,23 @@ function validateTribalCouncilsAndVotes(
             violations.push({
               path: formatViolationPath(path, `tribalCouncils[${i}].votes[${j}].targetIds[${k}]`),
               message: `Target "${targetId}" already exited before Tribal Council ${council.number} (Episode ${councilEpisode.number})`,
+            });
+          }
+
+          const targetTribeId =
+            targetId === undefined || activePhase === undefined
+              ? undefined
+              : tribeAtEpisode(
+                  membershipsByAppearanceId.get(targetId) ?? [],
+                  activePhase,
+                  councilEpisode.number,
+                  index,
+                );
+
+          if (targetTribeId !== undefined && !council.tribeIds.includes(targetTribeId)) {
+            violations.push({
+              path: formatViolationPath(path, `tribalCouncils[${i}].votes[${j}].targetIds[${k}]`),
+              message: `Target "${targetId}" is on Tribe "${targetTribeId}", which did not attend Tribal Council ${council.number} (Episode ${councilEpisode.number})`,
             });
           }
         }

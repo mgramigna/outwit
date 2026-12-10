@@ -1279,6 +1279,38 @@ describe("validateDataset", () => {
         }),
       );
     });
+    it("rejects a target on a Tribe that did not attend the Tribal Council, in either slot", () => {
+      const fixture = createBaseDatasetFixture();
+      const coralZaraId = at(fixture.season1.appearances, 5).id;
+      const reefCaraId = at(fixture.season1.appearances, 2).id;
+      const reefDevonId = at(fixture.season1.appearances, 3).id;
+      const council = at(fixture.season1.tribalCouncils, 0); // Coral only, Episode 1
+
+      at(council.votes, 0).targetIds = [reefDevonId];
+      at(council.votes, 1).targetIds = [coralZaraId, reefCaraId];
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].votes[0].targetIds[0]",
+          message: expect.stringContaining("did not attend"),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].votes[1].targetIds[1]",
+          message: expect.stringContaining("did not attend"),
+        }),
+      );
+
+      expect(violations).not.toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].votes[1].targetIds[0]",
+        }),
+      );
+    });
   });
 
   describe("exit rules", () => {
