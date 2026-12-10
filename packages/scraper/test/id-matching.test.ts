@@ -2766,4 +2766,79 @@ describe("ADR 0007 ID stability for Revotes and multi-Exit councils at the Seaso
         expect(afterDrop.season.exits.map((e) => e.id)).not.toContain(readdedTessaExit.id);
       }),
   );
+
+  it.effect(
+    "matches recap and surrounding Episode IDs by (Season, number) across re-scrapes (ADR 0007)",
+    () =>
+      Effect.gen(function* () {
+        const makeRecapSeasonInput = (opts: {
+          readonly ledger?: IdLedger | undefined;
+          readonly recapTitle: string;
+        }): AssembleSeasonInput => {
+          const base = makePlainSeasonInput();
+          const [ep1, ep2, ep3, ep4] = base.tables.episodes;
+
+          const episodes: ReadonlyArray<EpisodeRow> = [
+            ep1!,
+            ep2!,
+            EpisodeRow.make({
+              number: 3,
+              title: opts.recapTitle,
+              airDate: "May 15, 2025",
+              kind: "recap",
+              departures: [],
+              sideDepartures: [],
+            }),
+            EpisodeRow.make({ ...ep3!, number: 4, airDate: "May 22, 2025" }),
+            EpisodeRow.make({ ...ep4!, number: 5, airDate: "May 29, 2025" }),
+          ];
+
+          const shiftedColumns = base.tables.voteTable.columns.map((col) =>
+            VoteColumn.make({
+              ...col,
+              episode: col.episode >= 3 ? col.episode + 1 : col.episode,
+            }),
+          );
+
+          return makePlainSeasonInput({
+            episodes,
+            voteTable: VoteTable.make({
+              columns: shiftedColumns,
+              voters: base.tables.voteTable.voters,
+            }),
+            ledger: opts.ledger,
+          });
+        };
+
+        const initial = yield* runPublished(makeRecapSeasonInput({ recapTitle: "Closer Look" }));
+
+        const ledger = makeIdLedger({
+          castaways: initial.castaways,
+          seasons: [initial.season],
+        });
+
+        const rescraped = yield* runPublished(
+          makeRecapSeasonInput({ ledger, recapTitle: "The First 12 Days" }),
+        );
+
+        // Every Episode — including recap Episode 3 — keeps its committed ID by (Season, number).
+        expect(rescraped.season.episodes.map((ep) => [ep.number, ep.id, ep.kind])).toEqual(
+          initial.season.episodes.map((ep) => [ep.number, ep.id, ep.kind]),
+        );
+        expect(rescraped.season.episodes[2]?.title).toBe("The First 12 Days");
+        expect(rescraped.season.episodes[2]?.kind).toBe("recap");
+
+        // Phases, Tribal Councils, Exits, and FTC keep their committed IDs too.
+        expect(rescraped.season.phases.map((p) => p.id)).toEqual(
+          initial.season.phases.map((p) => p.id),
+        );
+        expect(rescraped.season.tribalCouncils.map((tc) => tc.id)).toEqual(
+          initial.season.tribalCouncils.map((tc) => tc.id),
+        );
+        expect(rescraped.season.exits.map((e) => e.id)).toEqual(
+          initial.season.exits.map((e) => e.id),
+        );
+        expect(rescraped.season.finalTribalCouncil?.id).toBe(initial.season.finalTribalCouncil?.id);
+      }),
+  );
 });

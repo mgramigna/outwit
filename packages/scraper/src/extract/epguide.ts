@@ -1,3 +1,4 @@
+import type { EpisodeKind } from "@outwit/domain";
 import { Effect } from "effect";
 import { ExtractError } from "../errors.ts";
 import { type HtmlDocument, type HtmlElement, HtmlParser } from "../html/parser.ts";
@@ -8,7 +9,7 @@ import { EpisodeDeparture, EpisodeRow, type PageSource } from "./schema.ts";
 const KNOWN_TRIBE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribebox3", "tribeboxcolspan"]);
 const FILLER_DEP_TEXT = new Set(["None", "Jury Vote"]);
 
-const IGNORED_EPGUIDE_HEADERS = new Set([
+const IGNORED_BODY_EPGUIDE_HEADERS = new Set([
   "Challenges",
   "Challenges › Reward",
   "Challenges › Immunity",
@@ -19,6 +20,10 @@ const IGNORED_EPGUIDE_HEADERS = new Set([
   "Kidnapped",
   "Observer",
   "Journey",
+  "Medallion of Power",
+]);
+
+const IGNORED_METRICS_EPGUIDE_HEADERS = new Set([
   "Viewers (in millions)",
   "U.S. viewers (millions)",
   "U.S. Viewers (millions)",
@@ -32,16 +37,18 @@ const IGNORED_EPGUIDE_HEADERS = new Set([
   "Ratings",
 ]);
 
-const isIgnoredEpguideHeader = (label: string): boolean =>
-  IGNORED_EPGUIDE_HEADERS.has(label) ||
-  /^Ratings?\/[Ss]hare(?:\s*\(18[-–]49\))?$/.test(label) ||
+const isIgnoredBodyEpguideHeader = (label: string): boolean =>
+  IGNORED_BODY_EPGUIDE_HEADERS.has(label) ||
   label.startsWith("Challenges › ") ||
   label.startsWith("Exiled › ") ||
   label.startsWith("Kidnapped › ") ||
   label.startsWith("Observer › ") ||
   label.startsWith("Journey › ") ||
-  label === "Medallion of Power" ||
   label.startsWith("Medallion of Power › ");
+
+const isIgnoredMetricsEpguideHeader = (label: string): boolean =>
+  IGNORED_METRICS_EPGUIDE_HEADERS.has(label) ||
+  /^Ratings?\/[Ss]hare(?:\s*\(18[-–]49\))?$/.test(label);
 
 const isUnsupportedEpguideHeader = (label: string): boolean =>
   label === "Bequeathed Fire Token Recipient" ||
@@ -49,7 +56,7 @@ const isUnsupportedEpguideHeader = (label: string): boolean =>
   label.startsWith("Edge of Extinction");
 
 const isReunionLink = (title: string): boolean =>
-  title === "Survivor: The Reunion" || /^Reunion \(.+\)$/.test(title);
+  title === "Survivor: The Reunion" || /^Reunion \(\S.*\)$/.test(title);
 
 const locateEpisodeGuideTable = Effect.fn("Extract.locateEpisodeGuideTable")(function* (
   doc: HtmlDocument,
@@ -79,6 +86,8 @@ interface EpguideColumnMap {
   readonly airDateCol: number;
   readonly departureCol: number;
   readonly finishCol: number;
+  readonly bodyCols: ReadonlyArray<number>;
+  readonly metricsCols: ReadonlyArray<number>;
 }
 
 const mapEpguideColumns = Effect.fn("Extract.mapEpguideColumns")(function* (
@@ -86,6 +95,8 @@ const mapEpguideColumns = Effect.fn("Extract.mapEpguideColumns")(function* (
   source: PageSource,
 ): Effect.fn.Return<EpguideColumnMap, ExtractError> {
   const episodeCols: Array<number> = [];
+  const bodyCols: Array<number> = [];
+  const metricsCols: Array<number> = [];
   let airDateCol: number | null = null;
   let departureCol: number | null = null;
   let finishCol: number | null = null;
@@ -127,6 +138,7 @@ const mapEpguideColumns = Effect.fn("Extract.mapEpguideColumns")(function* (
       }
 
       departureCol = col;
+      bodyCols.push(col);
       continue;
     }
 
@@ -143,10 +155,17 @@ const mapEpguideColumns = Effect.fn("Extract.mapEpguideColumns")(function* (
       }
 
       finishCol = col;
+      bodyCols.push(col);
       continue;
     }
 
-    if (isIgnoredEpguideHeader(label)) {
+    if (isIgnoredBodyEpguideHeader(label)) {
+      bodyCols.push(col);
+      continue;
+    }
+
+    if (isIgnoredMetricsEpguideHeader(label)) {
+      metricsCols.push(col);
       continue;
     }
 
@@ -200,6 +219,8 @@ const mapEpguideColumns = Effect.fn("Extract.mapEpguideColumns")(function* (
     airDateCol,
     departureCol,
     finishCol,
+    bodyCols,
+    metricsCols,
   };
 });
 
@@ -233,17 +254,6 @@ const parseDepartureCell = Effect.fn("Extract.parseDepartureCell")(function* (
   }
 
   const text = depCell.text.replace(/\n/g, " ").trim();
-
-  if (text === "Recap Episode") {
-    return yield* new ExtractError({
-      kind: "unsupported_shape",
-      table: "epguide",
-      page: source.page,
-      revId: source.revId,
-      cell: cellLabel,
-      detail: "Recap Episode rows are not supported in plain Seasons",
-    });
-  }
 
   if (FILLER_DEP_TEXT.has(text)) {
     if (depCell.template !== null && !KNOWN_TRIBE_TEMPLATES.has(depCell.template.name)) {
@@ -447,11 +457,29 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
     readonly number: number;
     readonly title: string;
     readonly airDate: string;
+    readonly kind: EpisodeKind;
     readonly departures: Array<EpisodeDeparture>;
     readonly seenDepartures: Set<string>;
   }
 
+  interface DroppedReunion {
+    readonly rowIndex: number;
+    readonly cell: string;
+    readonly label: string;
+  }
+
+  const finalizeEpisode = (builder: MutableEpisodeBuilder): EpisodeRow =>
+    EpisodeRow.make({
+      number: builder.number,
+      title: builder.title,
+      airDate: builder.airDate,
+      kind: builder.kind,
+      departures: builder.departures,
+      sideDepartures: [],
+    });
+
   let current: MutableEpisodeBuilder | null = null;
+  let droppedReunion: DroppedReunion | null = null;
 
   for (let rowIndex = 2; rowIndex < expanded.rows.length; rowIndex++) {
     const row = expanded.rows[rowIndex]!;
@@ -461,7 +489,54 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
       continue;
     }
 
+    // Reunion rows are dropped and allowed only as the last entry in the episode guide (#50, #72).
+    if (droppedReunion !== null) {
+      if (row[cols.titleCol]?.origin.row === droppedReunion.rowIndex) {
+        continue;
+      }
+
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: droppedReunion.cell,
+        detail: `Reunion row (${droppedReunion.label}) must be the last row in the episode guide, but row ${rowIndex} follows it`,
+      });
+    }
+
     const numCell = row[cols.numberCol];
+    const titleCell = row[cols.titleCol];
+
+    // Reunion rows are identified strictly by their title link ("Reunion (<Season>)" or
+    // "Survivor: The Reunion" for Season 1); titles are never used to guess (#50, #72).
+    if (
+      titleCell !== undefined &&
+      titleCell.origin.row === rowIndex &&
+      titleCell.links.some(isReunionLink)
+    ) {
+      if (current !== null) {
+        episodes.push(finalizeEpisode(current));
+        current = null;
+      }
+
+      const hasEpisodeNumber =
+        numCell !== undefined && numCell !== titleCell && /^[1-9]\d*$/.test(numCell.text);
+
+      const episodeLabel = hasEpisodeNumber
+        ? `ep ${Number.parseInt(numCell.text, 10)}`
+        : `row ${rowIndex}`;
+
+      droppedReunion = {
+        rowIndex,
+        cell: `row ${rowIndex} (${episodeLabel}) col ${cols.titleCol}`,
+        label: hasEpisodeNumber
+          ? `Episode ${Number.parseInt(numCell.text, 10)}`
+          : `row ${rowIndex}`,
+      };
+
+      continue;
+    }
 
     if (numCell === undefined) {
       return yield* new ExtractError({
@@ -486,22 +561,12 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
     }
 
     const episodeNumber = Number.parseInt(numCell.text, 10);
+    const isEpisodeStart = numCell.origin.row === rowIndex;
 
-    if (numCell.origin.row === rowIndex) {
+    if (isEpisodeStart) {
       if (current !== null) {
-        episodes.push(
-          EpisodeRow.make({
-            number: current.number,
-            title: current.title,
-            airDate: current.airDate,
-            kind: "regular",
-            departures: current.departures,
-            sideDepartures: [],
-          }),
-        );
+        episodes.push(finalizeEpisode(current));
       }
-
-      const titleCell = row[cols.titleCol];
 
       if (titleCell === undefined) {
         return yield* new ExtractError({
@@ -511,17 +576,6 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
           revId: source.revId,
           cell: `row ${rowIndex} col ${cols.titleCol}`,
           detail: `Episode ${episodeNumber} is missing its title cell`,
-        });
-      }
-
-      if (titleCell.links.some(isReunionLink)) {
-        return yield* new ExtractError({
-          kind: "unsupported_shape",
-          table: "epguide",
-          page: source.page,
-          revId: source.revId,
-          cell: `row ${rowIndex} col ${cols.titleCol}`,
-          detail: `Reunion row (Episode ${episodeNumber}) is not supported in plain Seasons`,
         });
       }
 
@@ -556,6 +610,7 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
         number: episodeNumber,
         title,
         airDate,
+        kind: "regular",
         departures: [],
         seenDepartures: new Set(),
       };
@@ -572,20 +627,99 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
       });
     }
 
-    if (row.some((cell) => cell?.text.replace(/\s+/g, " ").trim() === "Recap Episode")) {
+    if (!isEpisodeStart && current.kind === "recap") {
       return yield* new ExtractError({
-        kind: "unsupported_shape",
+        kind: "invalid_cell",
         table: "epguide",
         page: source.page,
         revId: source.revId,
         cell: `row ${rowIndex} (ep ${current.number})`,
-        detail: "Recap Episode rows are not supported in plain Seasons",
+        detail: `Recap Episode ${current.number} cannot have continuation sub-rows`,
       });
     }
 
     // Final Tribal Council summary sub-rows put "Jury Vote" in the Challenges cell (or departure cell).
-    if (row.some((cell) => /^Jury Vote$/i.test(cell?.text.replace(/\s+/g, " ").trim() ?? ""))) {
+    if (
+      !isEpisodeStart &&
+      row.some((cell) => /^Jury Vote$/i.test(cell?.text.replace(/\s+/g, " ").trim() ?? ""))
+    ) {
       continue;
+    }
+
+    // A row whose body is one spanning cell is either a recap Episode (exact text "Recap Episode")
+    // or an unrecognized row shape that must fail loudly (#50, #72).
+    const firstBodyCol = cols.bodyCols[0]!;
+    const firstBodyCell = row[firstBodyCol];
+
+    const isSingleSpanningBodyCell =
+      firstBodyCell !== undefined &&
+      firstBodyCell !== row[cols.numberCol] &&
+      firstBodyCell !== row[cols.titleCol] &&
+      firstBodyCell !== row[cols.airDateCol] &&
+      cols.bodyCols.every((col) => row[col] === firstBodyCell);
+
+    if (isSingleSpanningBodyCell) {
+      const spansBodyOnly = firstBodyCell.colspan === cols.bodyCols.length;
+
+      const spansBodyAndMetrics =
+        cols.metricsCols.length > 0 &&
+        firstBodyCell.colspan === cols.bodyCols.length + cols.metricsCols.length &&
+        cols.metricsCols.every((col) => row[col] === firstBodyCell);
+
+      const cellLabel = `row ${rowIndex} (ep ${current.number}) col ${firstBodyCell.origin.col}`;
+
+      if (
+        isEpisodeStart &&
+        firstBodyCell.origin.row === rowIndex &&
+        firstBodyCell.rowspan === 1 &&
+        (spansBodyOnly || spansBodyAndMetrics) &&
+        firstBodyCell.blocks.length === 1 &&
+        firstBodyCell.text === "Recap Episode"
+      ) {
+        if (
+          firstBodyCell.template !== null &&
+          !KNOWN_TRIBE_TEMPLATES.has(firstBodyCell.template.name)
+        ) {
+          return yield* new ExtractError({
+            kind: "unknown_template",
+            table: "epguide",
+            page: source.page,
+            revId: source.revId,
+            cell: cellLabel,
+            detail: `Unknown template "{{${firstBodyCell.template.name}}}" in episode guide recap cell`,
+          });
+        }
+
+        current = {
+          ...current,
+          kind: "recap",
+        };
+        continue;
+      }
+
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: cellLabel,
+        detail: `Spanning body cell "${firstBodyCell.text}" is neither a regular Episode, a "Recap Episode", nor a Reunion row`,
+      });
+    }
+
+    const strayRecapCol = cols.bodyCols.find(
+      (col) => row[col]?.text.replace(/\s+/g, " ").trim() === "Recap Episode",
+    );
+
+    if (strayRecapCol !== undefined) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${rowIndex} (ep ${current.number}) col ${strayRecapCol}`,
+        detail: `"Recap Episode" cell must span the entire row body (${cols.bodyCols.length} columns)`,
+      });
     }
 
     const depCell = row[cols.departureCol];
@@ -598,6 +732,25 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
         revId: source.revId,
         cell: `row ${rowIndex} (ep ${current.number}) col ${cols.departureCol}`,
         detail: `Episode ${current.number} is missing its departure cell`,
+      });
+    }
+
+    const depSpansUnexpectedCol =
+      depCell === row[cols.numberCol] ||
+      depCell === row[cols.titleCol] ||
+      depCell === row[cols.airDateCol] ||
+      cols.bodyCols.some(
+        (col) => col !== cols.departureCol && col !== cols.finishCol && row[col] === depCell,
+      );
+
+    if (depSpansUnexpectedCol) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${rowIndex} (ep ${current.number}) col ${depCell.origin.col}`,
+        detail: `Spanning cell "${depCell.text}" is neither a regular Episode, a "Recap Episode", nor a Reunion row`,
       });
     }
 
@@ -623,16 +776,7 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
   }
 
   if (current !== null) {
-    episodes.push(
-      EpisodeRow.make({
-        number: current.number,
-        title: current.title,
-        airDate: current.airDate,
-        kind: "regular",
-        departures: current.departures,
-        sideDepartures: [],
-      }),
-    );
+    episodes.push(finalizeEpisode(current));
   }
 
   return episodes;

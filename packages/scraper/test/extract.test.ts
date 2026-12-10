@@ -527,35 +527,375 @@ describe("extract: episode guide", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported Recap Episode row", () =>
+  it.effect(
+    "extracts Recap Episode rows across span widths (4, 5, 8, and body+metrics / reordered layouts)",
+    () =>
+      Effect.gen(function* () {
+        // Span width 4 without Viewers/Ratings columns.
+        const bareSpan4Html = yield* readFixture("epguide", "recap-unsupported.html");
+
+        const bareSpan4 = yield* extractEpisodeGuide(bareSpan4Html, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(bareSpan4).toEqual([
+          {
+            number: 2,
+            title: "Looking Back",
+            airDate: "May 8, 2025",
+            kind: "recap",
+            departures: [],
+            sideDepartures: [],
+          },
+        ]);
+
+        // Span width 4 with Viewers and Rating/Share (N/A) and surrounding regular Episodes.
+        const span4Html = yield* readFixture("epguide", "recap-span-4.html");
+
+        const span4 = yield* extractEpisodeGuide(span4Html, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(span4.map((ep) => [ep.number, ep.kind, ep.title, ep.departures.length])).toEqual([
+          [1, "regular", "First Tide", 1],
+          [2, "recap", "Closer Look", 0],
+          [3, "regular", "High Water", 1],
+        ]);
+        expect(span4[1]?.airDate).toBe("May 8, 2025");
+
+        // Span width 4+2 when the spanning cell also covers Viewers and Rating/Share.
+        const spanBodyAndMetricsHtml = span4Html.replace(
+          '<td colspan="4">Recap Episode</td>\n      <td>N/A</td>\n      <td>N/A</td>',
+          '<td colspan="6">Recap Episode</td>',
+        );
+
+        const spanBodyAndMetrics = yield* extractEpisodeGuide(
+          spanBodyAndMetricsHtml,
+          epguideSource,
+        ).pipe(Effect.provide(TestLayer));
+
+        expect(spanBodyAndMetrics[1]?.kind).toBe("recap");
+        expect(spanBodyAndMetrics[1]?.departures).toEqual([]);
+
+        // Span width 5 (Exiled / Medallion of Power era).
+        const span5Html = yield* readFixture("epguide", "recap-span-5.html");
+
+        const span5 = yield* extractEpisodeGuide(span5Html, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(span5.map((ep) => [ep.number, ep.kind, ep.title, ep.departures.length])).toEqual([
+          [1, "regular", "First Tide", 1],
+          [2, "recap", "The First 18 Days", 0],
+          [3, "regular", "High Water", 1],
+        ]);
+
+        const medallionSpan5 = yield* extractEpisodeGuide(
+          span5Html.replace(
+            '<th rowspan="2">Exiled</th>',
+            '<th rowspan="2">Medallion of Power</th>',
+          ),
+          epguideSource,
+        ).pipe(Effect.provide(TestLayer));
+
+        expect(medallionSpan5[1]?.kind).toBe("recap");
+
+        // Span width 8 (multi-column body layout).
+        const span8Html = yield* readFixture("epguide", "recap-span-8.html");
+
+        const span8 = yield* extractEpisodeGuide(span8Html, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(span8.map((ep) => [ep.number, ep.kind, ep.title, ep.departures.length])).toEqual([
+          [1, "regular", "First Tide", 1],
+          [2, "recap", "The Story So Far", 0],
+          [3, "regular", "High Water", 1],
+        ]);
+
+        // Reordered columns with a spanning Recap Episode body cell.
+        const reorderedRecapHtml = (yield* readFixture(
+          "epguide",
+          "reordered-columns.html",
+        )).replace(
+          "</tbody>",
+          '<tr><td>May 8, 2025</td><td>2</td><td>"Midseason Review"</td><td colspan="4">Recap Episode</td></tr></tbody>',
+        );
+
+        const reorderedRecap = yield* extractEpisodeGuide(reorderedRecapHtml, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(reorderedRecap.map((ep) => [ep.number, ep.kind, ep.title])).toEqual([
+          [1, "regular", "First Tide"],
+          [2, "recap", "Midseason Review"],
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "drops trailing Reunion rows for both Reunion (<Season>) and Survivor: The Reunion link forms",
+    () =>
+      Effect.gen(function* () {
+        // Standalone trailing Reunion row drops to an empty Episode list.
+        const bareReunionHtml = yield* readFixture("epguide", "reunion-unsupported.html");
+
+        const bareReunion = yield* extractEpisodeGuide(bareReunionHtml, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(bareReunion).toEqual([]);
+
+        // Reunion (<Season>) trailing row inheriting Air Date via rowspan, followed by Notes.
+        const seasonReunionHtml = yield* readFixture("epguide", "reunion-season-link.html");
+
+        const seasonReunion = yield* extractEpisodeGuide(seasonReunionHtml, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(seasonReunion.map((ep) => [ep.number, ep.kind, ep.title])).toEqual([
+          [1, "regular", "First Tide"],
+          [2, "regular", "Crestfall"],
+        ]);
+
+        // Season 1 link form: Survivor: The Reunion.
+        const s1ReunionHtml = yield* readFixture("epguide", "reunion-s1-link.html");
+
+        const s1Reunion = yield* extractEpisodeGuide(s1ReunionHtml, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(s1Reunion.map((ep) => [ep.number, ep.kind, ep.title])).toEqual([
+          [1, "regular", "First Tide"],
+          [2, "regular", "The Final Four"],
+        ]);
+
+        // Unnumbered colspan="2" Reunion row as the last row is also dropped.
+        const unnumberedReunionHtml = s1ReunionHtml.replace(
+          '<td>3</td>\n      <td>\n        "<a rel="mw:WikiLink" href="./Survivor:_The_Reunion" title="Survivor: The Reunion">Survivor: The Reunion</a>"\n      </td>',
+          '<td colspan="2">"<a rel="mw:WikiLink" href="./Survivor:_The_Reunion" title="Survivor: The Reunion">Survivor: The Reunion</a>"</td>',
+        );
+
+        const unnumberedReunion = yield* extractEpisodeGuide(
+          unnumberedReunionHtml,
+          epguideSource,
+        ).pipe(Effect.provide(TestLayer));
+
+        expect(unnumberedReunion.map((ep) => ep.number)).toEqual([1, 2]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("fails with page, revision and cell when a Reunion row is not last", () =>
     Effect.gen(function* () {
-      const html = yield* readFixture("epguide", "recap-unsupported.html");
+      const seasonReunionHtml = yield* readFixture("epguide", "reunion-season-link.html");
+
+      // Insert a regular Episode after the Reunion (<Season>) row (before trailing Notes).
+      const afterSeasonReunion = seasonReunionHtml.replace(
+        '<tr>\n      <td colspan="100%">Notes: Trailing notes row after Reunion.</td>\n    </tr>',
+        `<tr>
+      <td>4</td>
+      <td>"<a rel="mw:WikiLink" href="./Bonus_Episode" title="Bonus Episode">Bonus Episode</a>"</td>
+      <td>May 15, 2025</td>
+      <td>None</td>
+      <td>None</td>
+      <td>None</td>
+      <td>None</td>
+      <td>N/A</td>
+      <td>N/A</td>
+    </tr>`,
+      );
 
       yield* expectExtractError(
-        extractEpisodeGuide(html, epguideSource).pipe(Effect.provide(TestLayer)),
+        extractEpisodeGuide(afterSeasonReunion, epguideSource).pipe(Effect.provide(TestLayer)),
         {
-          kind: "unsupported_shape",
+          kind: "invalid_cell",
           table: "epguide",
           source: epguideSource,
-          cellIncludes: "ep 2",
+          cellIncludes: "ep 3",
+        },
+      );
+
+      // Season 1 Reunion link followed by another Episode also fails.
+      const s1ReunionHtml = yield* readFixture("epguide", "reunion-s1-link.html");
+
+      const afterS1Reunion = s1ReunionHtml.replace(
+        "</tbody>",
+        `<tr>
+      <td>4</td>
+      <td>"Aftermath"</td>
+      <td>August 30, 2000</td>
+      <td colspan="4">Recap Episode</td>
+      <td>N/A</td>
+      <td>N/A</td>
+    </tr>
+  </tbody>`,
+      );
+
+      yield* expectExtractError(
+        extractEpisodeGuide(afterS1Reunion, epguideSource).pipe(Effect.provide(TestLayer)),
+        {
+          kind: "invalid_cell",
+          table: "epguide",
+          source: epguideSource,
+          cellIncludes: "ep 3",
+        },
+      );
+
+      // Two consecutive Reunion rows fail because the first Reunion is not last.
+      const doubleReunion = s1ReunionHtml.replace(
+        "</tbody>",
+        `<tr>
+      <td>4</td>
+      <td>"<a rel="mw:WikiLink" href="./Reunion_(Borneo)" title="Reunion (Borneo)">Reunion</a>"</td>
+      <td>August 30, 2000</td>
+      <td colspan="4">None</td>
+      <td>N/A</td>
+      <td>N/A</td>
+    </tr>
+  </tbody>`,
+      );
+
+      yield* expectExtractError(
+        extractEpisodeGuide(doubleReunion, epguideSource).pipe(Effect.provide(TestLayer)),
+        {
+          kind: "invalid_cell",
+          table: "epguide",
+          source: epguideSource,
+          cellIncludes: "ep 3",
         },
       );
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported Reunion row", () =>
-    Effect.gen(function* () {
-      const html = yield* readFixture("epguide", "reunion-unsupported.html");
+  it.effect(
+    "never guesses from titles and fails with page, revision and cell on rows that are neither regular, recap nor Reunion",
+    () =>
+      Effect.gen(function* () {
+        const span4Html = yield* readFixture("epguide", "recap-span-4.html");
 
-      yield* expectExtractError(
-        extractEpisodeGuide(html, epguideSource).pipe(Effect.provide(TestLayer)),
-        {
-          kind: "unsupported_shape",
-          table: "epguide",
-          source: epguideSource,
-        },
-      );
-    }).pipe(Effect.provide(NodeServices.layer)),
+        // 1. Spanning body cell with text other than exact "Recap Episode" (even if titled "Reunion" or "Recap Episode").
+        for (const badBody of ["Special Broadcast", "Recap", "recap episode", "None"]) {
+          const badHtml = span4Html
+            .replace(
+              '"<a rel="mw:WikiLink" href="./Closer_Look" title="Closer Look">Closer Look</a>"',
+              badBody === "None" ? '"Reunion"' : '"Recap Episode"',
+            )
+            .replace('<td colspan="4">Recap Episode</td>', `<td colspan="4">${badBody}</td>`);
+
+          yield* expectExtractError(
+            extractEpisodeGuide(badHtml, epguideSource).pipe(Effect.provide(TestLayer)),
+            {
+              kind: "invalid_cell",
+              table: "epguide",
+              source: epguideSource,
+              cellIncludes: "ep 2",
+            },
+          );
+        }
+
+        // 2. "Recap Episode" with wrong span width (too narrow: colspan=3 leaving Finish separate).
+        const narrowRecapHtml = span4Html.replace(
+          '<td colspan="4">Recap Episode</td>',
+          '<td colspan="3">Recap Episode</td><td>None</td>',
+        );
+
+        yield* expectExtractError(
+          extractEpisodeGuide(narrowRecapHtml, epguideSource).pipe(Effect.provide(TestLayer)),
+          {
+            kind: "invalid_cell",
+            table: "epguide",
+            source: epguideSource,
+            cellIncludes: "ep 2",
+          },
+        );
+
+        // 3. "Recap Episode" spilling partially into metrics columns (colspan=5 of 4 body + 2 metrics).
+        const partialMetricsRecapHtml = span4Html.replace(
+          '<td colspan="4">Recap Episode</td>\n      <td>N/A</td>\n      <td>N/A</td>',
+          '<td colspan="5">Recap Episode</td>\n      <td>N/A</td>',
+        );
+
+        yield* expectExtractError(
+          extractEpisodeGuide(partialMetricsRecapHtml, epguideSource).pipe(
+            Effect.provide(TestLayer),
+          ),
+          {
+            kind: "invalid_cell",
+            table: "epguide",
+            source: epguideSource,
+            cellIncludes: "ep 2",
+          },
+        );
+
+        // 4. Partial spanning "None" across Challenges + Eliminated (neither regular nor recap).
+        const partialSpanNoneHtml = span4Html.replace(
+          '<td colspan="4">Recap Episode</td>',
+          '<td colspan="3">None</td><td>None</td>',
+        );
+
+        yield* expectExtractError(
+          extractEpisodeGuide(partialSpanNoneHtml, epguideSource).pipe(Effect.provide(TestLayer)),
+          {
+            kind: "invalid_cell",
+            table: "epguide",
+            source: epguideSource,
+            cellIncludes: "ep 2",
+          },
+        );
+
+        // 5. Recap Episode with a continuation sub-row fails loudly.
+        const recapWithSubRowHtml = span4Html.replace(
+          `<tr>
+      <td>2</td>
+      <td>"<a rel="mw:WikiLink" href="./Closer_Look" title="Closer Look">Closer Look</a>"</td>
+      <td>May 8, 2025</td>
+      <td colspan="4">Recap Episode</td>
+      <td>N/A</td>
+      <td>N/A</td>
+    </tr>`,
+          `<tr>
+      <td rowspan="2">2</td>
+      <td rowspan="2">"<a rel="mw:WikiLink" href="./Closer_Look" title="Closer Look">Closer Look</a>"</td>
+      <td rowspan="2">May 8, 2025</td>
+      <td colspan="4">Recap Episode</td>
+      <td rowspan="2">N/A</td>
+      <td rowspan="2">N/A</td>
+    </tr>
+    <tr>
+      <td>None</td>
+      <td>None</td>
+      <td>None</td>
+      <td>None</td>
+    </tr>`,
+        );
+
+        yield* expectExtractError(
+          extractEpisodeGuide(recapWithSubRowHtml, epguideSource).pipe(Effect.provide(TestLayer)),
+          {
+            kind: "invalid_cell",
+            table: "epguide",
+            source: epguideSource,
+            cellIncludes: "ep 2",
+          },
+        );
+
+        // 6. A regular Episode whose plain title happens to be "Reunion" (no Reunion link) is NOT dropped.
+        const plainTitleReunionHtml = span4Html.replace(
+          '"<a rel="mw:WikiLink" href="./High_Water" title="High Water">High Water</a>"',
+          '"Reunion"',
+        );
+
+        const plainTitleReunion = yield* extractEpisodeGuide(
+          plainTitleReunionHtml,
+          epguideSource,
+        ).pipe(Effect.provide(TestLayer));
+
+        expect(plainTitleReunion.map((ep) => [ep.number, ep.kind, ep.title])).toEqual([
+          [1, "regular", "First Tide"],
+          [2, "recap", "Closer Look"],
+          [3, "regular", "Reunion"],
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("extracts multi-round revote and tiebreaker tallies in episode guide", () =>
