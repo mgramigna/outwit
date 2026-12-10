@@ -1624,13 +1624,20 @@ describe("scraper CLI", () => {
           expect(reportMd).toContain("Season 1: Crestfall");
           expect(reportMd).toContain("**Published:** 1");
 
-          // A second build makes zero HTTP requests because every pinned revision is cached.
+          // A second build makes zero HTTP requests and produces zero data diff (ADR 0007).
           const secondBuild = yield* runWithTestClock(
             runScraperCli(["build"]).pipe(Effect.provide(env.layer)),
           );
 
           expect(Exit.isSuccess(secondBuild)).toBe(true);
           expect(yield* env.http.requests).toHaveLength(requestsAfterBuild);
+          expect(yield* fs.readFileString(path.join(env.dataDir, "castaways.json"))).toBe(
+            castawaysRaw,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            seasonRaw,
+          );
+          expect(yield* fs.readFileString(env.seedSqlPath)).toBe(writtenSeedSql);
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
   );
@@ -2003,6 +2010,488 @@ describe("scraper CLI", () => {
           expect(reportMd).toContain("Caleb Stone @ rev 301001");
           expect(reportMd).toContain("infobox birthdate");
           expect(Result.isSuccess(generateSeedSqlFromDir(env.dataDir))).toBe(true);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "build keeps Castaway IDs across a rename (same wikiPageId) and across Returnee Seasons when rebuilding against committed data/",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const seasonInfoboxProps = {
+            infoboxes: JSON.stringify([
+              {
+                type: "infobox",
+                data: [
+                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
+                  { type: "data", data: { source: "days", value: "16" } },
+                ],
+              },
+            ]),
+          };
+
+          const castawaysV1 = [
+            makeCastawayPage({ title: "Caleb Stone", pageId: 40101, revId: 401001 }),
+            makeCastawayPage({ title: "Nadia Reid", pageId: 40102, revId: 401002 }),
+            makeCastawayPage({ title: "Owen Brooks", pageId: 40103, revId: 401003 }),
+            makeCastawayPage({ title: "Tessa Cole", pageId: 40104, revId: 401004 }),
+            makeCastawayPage({ title: "Devon Park", pageId: 40105, revId: 401005 }),
+            makeCastawayPage({ title: "Maya Lin", pageId: 40106, revId: 401006 }),
+          ];
+
+          const s1Pages = [
+            {
+              title: "Survivor: Crestfall",
+              pageId: 41001,
+              ns: 0,
+              revId: 410001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "== Castaways ==\nS1",
+              parsoidHtml: castHtml,
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S1epguide",
+              pageId: 41002,
+              ns: 10,
+              revId: 410002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S1ep",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S1votetable",
+              pageId: 41003,
+              ns: 10,
+              revId: 410003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S1vt",
+              parsoidHtml: votetableHtml,
+            },
+          ];
+
+          const state = makeFakeWikiState({
+            pages: [...s1Pages, ...castawaysV1, makeTribecolorPage()],
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["add-season", "1", "Survivor: Crestfall"]).pipe(
+                  Effect.provide(env.layer),
+                ),
+              ),
+            ),
+          ).toBe(true);
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const castawaysBefore = yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "castaways.json")),
+          );
+
+          const season1Before = yield* Schema.decodeEffect(AuthoredSeasonFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json")),
+          );
+
+          const devonBefore = castawaysBefore.castaways.find((c) => c.wikiPageId === 40105)!;
+
+          // Now rename Devon Park -> Devon Park-Chen (same wikiPageId 40105, new revision)
+          // and add Season 2 with the same Returnee cast.
+          const renamedDevon = makeCastawayPage({
+            title: "Devon Park-Chen",
+            pageId: 40105,
+            revId: 401505,
+            birthDateHtml: "1994-11-03",
+          });
+
+          const s2Pages = [
+            {
+              title: "Survivor: Tidebreak",
+              pageId: 42001,
+              ns: 0,
+              revId: 420001,
+              revTimestamp: "2026-11-16T12:00:00Z",
+              wikitext: "== Castaways ==\nS2",
+              parsoidHtml: castHtml.replaceAll("Devon Park", "Devon Park-Chen"),
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S2epguide",
+              pageId: 42002,
+              ns: 10,
+              revId: 420002,
+              revTimestamp: "2026-11-16T12:05:00Z",
+              wikitext: "S2ep",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S2votetable",
+              pageId: 42003,
+              ns: 10,
+              revId: 420003,
+              revTimestamp: "2026-11-16T12:10:00Z",
+              wikitext: "S2vt",
+              parsoidHtml: votetableHtml.replaceAll("Devon Park", "Devon Park-Chen"),
+            },
+          ];
+
+          const stateAfterRename = makeFakeWikiState({
+            pages: [
+              ...s1Pages,
+              ...s2Pages,
+              ...castawaysV1.filter((p) => p.pageId !== 40105),
+              renamedDevon,
+              makeTribecolorPage(),
+            ],
+            redirects: {
+              "Devon Park": "Devon Park-Chen",
+            },
+          });
+
+          // Point the shared responder at the updated wiki state by updating shared.json + adding S2.
+          const env2 = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(stateAfterRename, req, url)),
+          });
+
+          // Copy committed data/ and manifests from env -> env2 so env2 rebuilds against env's ledger.
+          yield* fs.makeDirectory(path.join(env2.dataDir, "seasons"), { recursive: true });
+          yield* fs.makeDirectory(path.join(env2.sourcesDir, "seasons"), { recursive: true });
+          yield* fs.writeFileString(
+            path.join(env2.dataDir, "castaways.json"),
+            yield* fs.readFileString(path.join(env.dataDir, "castaways.json")),
+          );
+          yield* fs.writeFileString(
+            path.join(env2.dataDir, "seasons", "1.json"),
+            yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json")),
+          );
+          yield* fs.writeFileString(
+            path.join(env2.sourcesDir, "seasons", "1.json"),
+            yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "1.json")),
+          );
+
+          const oldShared = yield* Schema.decodeEffect(SharedManifestFromJson)(
+            yield* fs.readFileString(path.join(env.sourcesDir, "shared.json")),
+          );
+
+          const updatedShared = SharedManifest.make({
+            castaways: oldShared.castaways.map((entry) =>
+              entry.pageId === 40105
+                ? {
+                    ...entry,
+                    title: "Devon Park-Chen",
+                    revId: 401505,
+                    sha1: sha1Hex(renamedDevon.wikitext),
+                  }
+                : entry,
+            ),
+            templates: oldShared.templates,
+          });
+
+          yield* fs.writeFileString(
+            path.join(env2.sourcesDir, "shared.json"),
+            `${JSON.stringify(updatedShared, null, 2)}\n`,
+          );
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["add-season", "2", "Survivor: Tidebreak"]).pipe(
+                  Effect.provide(env2.layer),
+                ),
+              ),
+            ),
+          ).toBe(true);
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env2.layer))),
+            ),
+          ).toBe(true);
+
+          const castawaysAfter = yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(
+            yield* fs.readFileString(path.join(env2.dataDir, "castaways.json")),
+          );
+
+          const season1After = yield* Schema.decodeEffect(AuthoredSeasonFromJson)(
+            yield* fs.readFileString(path.join(env2.dataDir, "seasons", "1.json")),
+          );
+
+          const season2After = yield* Schema.decodeEffect(AuthoredSeasonFromJson)(
+            yield* fs.readFileString(path.join(env2.dataDir, "seasons", "2.json")),
+          );
+
+          // Renamed Castaway kept the exact same CastawayId and updated its name.
+          const devonAfter = castawaysAfter.castaways.find((c) => c.wikiPageId === 40105)!;
+
+          expect(devonAfter.id).toBe(devonBefore.id);
+          expect(devonAfter.name).toBe("Devon Park-Chen");
+
+          // Season 1 kept every single entity ID byte-for-byte.
+          expect(season1After).toEqual(season1Before);
+
+          // Season 2 shares the exact same CastawayId for Devon and mints a fresh AppearanceId.
+          const s1DevonApr = season1After.appearances.find((a) => a.castawayId === devonAfter.id)!;
+          const s2DevonApr = season2After.appearances.find((a) => a.castawayId === devonAfter.id)!;
+
+          expect(s2DevonApr.id).not.toBe(s1DevonApr.id);
+          expect(Result.isSuccess(generateSeedSqlFromDir(env2.dataDir))).toBe(true);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "build blocks a published Season whose cast loses a known wikiPageId and gains an unknown one, and recovers after a reviewed wikiPageId edit",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const seasonInfoboxProps = {
+            infoboxes: JSON.stringify([
+              {
+                type: "infobox",
+                data: [
+                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
+                  { type: "data", data: { source: "days", value: "16" } },
+                ],
+              },
+            ]),
+          };
+
+          const castawaysV1 = [
+            makeCastawayPage({ title: "Caleb Stone", pageId: 50101, revId: 501001 }),
+            makeCastawayPage({ title: "Nadia Reid", pageId: 50102, revId: 501002 }),
+            makeCastawayPage({ title: "Owen Brooks", pageId: 50103, revId: 501003 }),
+            makeCastawayPage({ title: "Tessa Cole", pageId: 50104, revId: 501004 }),
+            makeCastawayPage({ title: "Devon Park", pageId: 50105, revId: 501005 }),
+            makeCastawayPage({ title: "Maya Lin", pageId: 50106, revId: 501006 }),
+          ];
+
+          const s1Pages = [
+            {
+              title: "Survivor: Crestfall",
+              pageId: 51001,
+              ns: 0,
+              revId: 510001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "== Castaways ==\nS1",
+              parsoidHtml: castHtml,
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S1epguide",
+              pageId: 51002,
+              ns: 10,
+              revId: 510002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S1ep",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S1votetable",
+              pageId: 51003,
+              ns: 10,
+              revId: 510003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S1vt",
+              parsoidHtml: votetableHtml,
+            },
+          ];
+
+          const stateV1 = makeFakeWikiState({
+            pages: [...s1Pages, ...castawaysV1, makeTribecolorPage()],
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(stateV1, req, url)),
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["add-season", "1", "Survivor: Crestfall"]).pipe(
+                  Effect.provide(env.layer),
+                ),
+              ),
+            ),
+          ).toBe(true);
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const castawaysBeforeRaw = yield* fs.readFileString(
+            path.join(env.dataDir, "castaways.json"),
+          );
+
+          const season1BeforeRaw = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "1.json"),
+          );
+
+          const castawaysBefore =
+            yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(castawaysBeforeRaw);
+
+          const season1Before =
+            yield* Schema.decodeEffect(AuthoredSeasonFromJson)(season1BeforeRaw);
+
+          const calebBefore = castawaysBefore.castaways.find((c) => c.wikiPageId === 50101)!;
+
+          // Simulate Caleb Stone's wiki page being deleted and recreated as pageId 59999.
+          const recreatedCaleb = makeCastawayPage({
+            title: "Caleb Stone",
+            pageId: 59999,
+            revId: 599991,
+          });
+
+          const stateV2 = makeFakeWikiState({
+            pages: [
+              ...s1Pages,
+              ...castawaysV1.filter((p) => p.pageId !== 50101),
+              recreatedCaleb,
+              makeTribecolorPage(),
+            ],
+          });
+
+          const env2 = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(stateV2, req, url)),
+          });
+
+          yield* fs.makeDirectory(path.join(env2.dataDir, "seasons"), { recursive: true });
+          yield* fs.makeDirectory(path.join(env2.sourcesDir, "seasons"), { recursive: true });
+          yield* fs.writeFileString(path.join(env2.dataDir, "castaways.json"), castawaysBeforeRaw);
+          yield* fs.writeFileString(path.join(env2.dataDir, "seasons", "1.json"), season1BeforeRaw);
+          yield* fs.writeFileString(
+            path.join(env2.sourcesDir, "seasons", "1.json"),
+            yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "1.json")),
+          );
+
+          const oldShared = yield* Schema.decodeEffect(SharedManifestFromJson)(
+            yield* fs.readFileString(path.join(env.sourcesDir, "shared.json")),
+          );
+
+          const sharedWithRecreated = SharedManifest.make({
+            castaways: oldShared.castaways.map((entry) =>
+              entry.pageId === 50101
+                ? {
+                    ...entry,
+                    pageId: 59999,
+                    revId: 599991,
+                    sha1: sha1Hex(recreatedCaleb.wikitext),
+                  }
+                : entry,
+            ),
+            templates: oldShared.templates,
+          });
+
+          yield* fs.writeFileString(
+            path.join(env2.sourcesDir, "shared.json"),
+            `${JSON.stringify(sharedWithRecreated, null, 2)}\n`,
+          );
+
+          // First rebuild without editing data/castaways.json: Season 1 MUST be blocked with fix guidance.
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env2.layer))),
+            ),
+          ).toBe(true);
+
+          const blockedReport = yield* fs.readFileString(env2.reportPath);
+
+          expect(blockedReport).toContain("**Blocked:** 1");
+          expect(blockedReport).toContain("castaway_page_id_changed");
+          expect(blockedReport).toContain("50101");
+          expect(blockedReport).toContain("59999");
+          expect(blockedReport).toContain(calebBefore.id);
+          expect(blockedReport).toMatch(/reviewed edit.*wikiPageId/i);
+
+          // The blocked build leaves the committed ledger untouched, so an unedited retry is blocked
+          // again instead of publishing fresh IDs.
+          for (let retry = 0; retry < 2; retry++) {
+            expect(yield* fs.readFileString(path.join(env2.dataDir, "castaways.json"))).toBe(
+              castawaysBeforeRaw,
+            );
+            expect(yield* fs.readFileString(path.join(env2.dataDir, "seasons", "1.json"))).toBe(
+              season1BeforeRaw,
+            );
+
+            if (retry === 0) {
+              expect(
+                Exit.isSuccess(
+                  yield* runWithTestClock(
+                    runScraperCli(["build"]).pipe(Effect.provide(env2.layer)),
+                  ),
+                ),
+              ).toBe(true);
+              expect(yield* fs.readFileString(env2.reportPath)).toContain(
+                "castaway_page_id_changed",
+              );
+            }
+          }
+
+          // Recovery: the reviewed edit of Caleb's committed wikiPageId, and nothing else.
+          const editedCastawaysRaw = castawaysBeforeRaw.replace("50101", "59999");
+
+          yield* fs.writeFileString(path.join(env2.dataDir, "castaways.json"), editedCastawaysRaw);
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env2.layer))),
+            ),
+          ).toBe(true);
+
+          const recoveredCastaways = yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(
+            yield* fs.readFileString(path.join(env2.dataDir, "castaways.json")),
+          );
+
+          const recoveredSeason1 = yield* Schema.decodeEffect(AuthoredSeasonFromJson)(
+            yield* fs.readFileString(path.join(env2.dataDir, "seasons", "1.json")),
+          );
+
+          expect(recoveredCastaways.castaways.find((c) => c.wikiPageId === 59999)?.id).toBe(
+            calebBefore.id,
+          );
+          expect(recoveredSeason1).toEqual(season1Before);
+          expect(Result.isSuccess(generateSeedSqlFromDir(env2.dataDir))).toBe(true);
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
   );

@@ -15,6 +15,7 @@ import {
   SourceIssue,
   violationToIssue,
 } from "../assemble/schema.ts";
+import { CASTAWAY_PAGE_ID_CHANGED } from "../assemble/ids.ts";
 import { deriveSeasonTitle, normalizeWikiTitle, runSeasonPipeline } from "../assemble/season.ts";
 import { RevisionCache } from "../cache.ts";
 import { ScraperConfig } from "../config.ts";
@@ -22,6 +23,7 @@ import {
   BuildIoError,
   type CacheError,
   type ExtractError,
+  type LedgerError,
   ManifestError,
   type Sha1MismatchError,
   type WikiClientError,
@@ -34,6 +36,7 @@ import { extractTribecolor } from "../extract/tribecolor.ts";
 import { extractVoteTable } from "../extract/votetable.ts";
 import { formatPrettyJson, writeFileAtomic } from "../fs-utils.ts";
 import type { HtmlParser } from "../html/parser.ts";
+import { Ledger } from "../ledger.ts";
 import { Manifests } from "../manifest.ts";
 import {
   BlockedSeasonSummary,
@@ -158,9 +161,10 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
   options?: BuildDatasetOptions,
 ): Effect.fn.Return<
   BuildReport,
-  ManifestError | CacheError | Sha1MismatchError | WikiClientError | BuildIoError,
+  ManifestError | CacheError | Sha1MismatchError | WikiClientError | LedgerError | BuildIoError,
   | ScraperConfig
   | Manifests
+  | Ledger
   | RevisionCache
   | WikiClient
   | HtmlParser
@@ -170,10 +174,18 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
 > {
   const config = yield* ScraperConfig;
   const manifests = yield* Manifests;
+  const ledgerService = yield* Ledger;
   const cache = yield* RevisionCache;
   const wikiClient = yield* WikiClient;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+
+  // Read the committed dataset before writing so every re-scraped entity reuses its ID (ADR 0007).
+  const committedLedger = yield* ledgerService.read();
+
+  const committedCastawaysById = new Map(
+    Array.from(committedLedger.castawaysByPageId.values(), (castaway) => [castaway.id, castaway]),
+  );
 
   const allManifests = yield* manifests.listSeasons();
   const sharedOption = yield* manifests.readShared();
@@ -525,6 +537,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
       pageIdByTitle,
       castawaysByPageId,
       tribeColors,
+      ledger: committedLedger,
       existingCastawaysByPageId: publishedCastawaysByPageId,
     });
 
@@ -536,6 +549,28 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
           issues: outcome.issues,
         }),
       );
+
+      // The committed Season is the only record of which Castaway lost its page ID. Writing it
+      // back unchanged keeps the guard in force until the reviewed `wikiPageId` edit lands; dropping
+      // it would let the next build mint fresh IDs. (General `kept` handling arrives in #70.)
+      const committedSeason = committedLedger.seasonsByNumber.get(manifest.season);
+
+      if (
+        committedSeason !== undefined &&
+        outcome.issues.some(
+          (issue) => issue.kind === "source" && issue.errorKind === CASTAWAY_PAGE_ID_CHANGED,
+        )
+      ) {
+        publishedSeasons.push(committedSeason);
+
+        for (const appearance of committedSeason.appearances) {
+          const castaway = committedCastawaysById.get(appearance.castawayId);
+
+          if (castaway !== undefined && !publishedCastawaysByPageId.has(castaway.wikiPageId)) {
+            publishedCastawaysByPageId.set(castaway.wikiPageId, castaway);
+          }
+        }
+      }
 
       continue;
     }

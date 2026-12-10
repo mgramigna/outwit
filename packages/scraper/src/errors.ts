@@ -263,3 +263,17 @@ export class BuildIoError extends Schema.TaggedError<
     return `Build ${this.operation} failed for ${this.path}: ${this.detail}`;
   }
 }
+
+export class LedgerError extends Schema.TaggedError<
+  LedgerError,
+  { readonly brand: unique symbol }
+>()("LedgerError", {
+  path: Schema.String,
+  operation: Schema.String,
+  detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get [CliError.userMessage](): string {
+    return `Ledger ${this.operation} failed for ${this.path}: ${this.detail}`;
+  }
+}
