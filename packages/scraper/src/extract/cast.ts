@@ -615,6 +615,7 @@ export const extractCastTable = Effect.fn("Extract.extractCastTable")(function* 
       });
     }
 
+    const printedName = lines[0]!;
     const age = Number.parseInt(bioMatch[1]!, 10);
     const hometown = bioMatch[2]!.trim();
     const occupation = lines[2] ?? null;
@@ -659,6 +660,7 @@ export const extractCastTable = Effect.fn("Extract.extractCastTable")(function* 
       CastRow.make({
         row: rowIndex,
         page,
+        name: printedName,
         age,
         hometown,
         occupation,

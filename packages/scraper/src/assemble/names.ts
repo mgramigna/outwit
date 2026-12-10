@@ -15,10 +15,10 @@ export const normalizeWikiTitle = (title: string): string => {
 
 export const normalizeShortName = (name: string): string => name.replace(/\s+/g, " ").trim();
 
-// Extracts Step 3 name-resolution keys from a cast-table name (ADR 0007): first name, plus
-// first name with last initial ("Laura B." / "Laura B") when the name has at least two words.
-export const extractCastNameCandidates = (castTablePage: string): ReadonlyArray<string> => {
-  const normalized = normalizeWikiTitle(castTablePage)
+// Extracts Step 3 name-resolution keys from a cast table's printed name (ADR 0007): first name,
+// plus first name with last initial ("Laura B." / "Laura B") when the name has at least two words.
+export const extractCastNameCandidates = (castTableName: string): ReadonlyArray<string> => {
+  const normalized = normalizeShortName(castTableName)
     .replace(TRAILING_DISAMBIGUATION_RE, "")
     .trim();
 

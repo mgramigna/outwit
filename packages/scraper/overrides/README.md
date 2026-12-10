@@ -28,3 +28,16 @@ Personal-data takedown requests (such as removing a Castaway's `birthDate`, `age
 `nullField` Supplement rather than a Correction so the removed value is never committed in git. By convention, a
 `nullField` override's `reason` states only that the field was removed at the Castaway's request (for example,
 `"Removed at the Castaway's request"`) and **never restates the removed value**.
+
+## Shared Castaway facts across Returnee Seasons
+
+A Returnee's `Castaway` record in `data/castaways.json` is shared across all of their Seasons (ADR 0009), so per-Season
+overrides targeting a shared Castaway fact (`birthDate` via `nullField` or `castaway` Correction) are reconciled across
+all published Seasons independently of Season build order:
+
+- A `nullField` takedown on `birthDate` in any published Season holds in `castaways.json` (`birthDate: null`). If
+  another Season supplies a non-null `castaway:birthDate` Correction for the same `wikiPageId`, that Season is blocked
+  with `override_conflict` while the takedown holds.
+- Otherwise, if one or more published Seasons supply a `castaway:birthDate` Correction and all agree on the same value,
+  that value holds in `castaways.json`. If two Seasons supply different values, all conflicting Seasons are blocked with
+  `override_conflict` so no override is silently overwritten.

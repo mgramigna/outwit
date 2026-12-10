@@ -77,6 +77,7 @@ export interface SeasonInfobox extends Schema.Schema.Type<typeof SeasonInfobox> 
 export const CastRow = Schema.Struct({
   row: PositiveInt,
   page: Schema.NonEmptyString,
+  name: Schema.NonEmptyString,
   age: Schema.NullOr(PositiveInt),
   hometown: Schema.NullOr(Schema.NonEmptyString),
   occupation: Schema.NullOr(Schema.NonEmptyString),
@@ -113,6 +114,7 @@ export const VoteCell = Schema.Union([
   Schema.Struct({
     kind: Schema.tag("vote"),
     target: Schema.NonEmptyString,
+    page: Schema.NullOr(Schema.NonEmptyString),
     nullified: Schema.Boolean,
     groupKey: Schema.NonEmptyString,
   }),
@@ -151,6 +153,7 @@ export interface VoteColumn extends Schema.Schema.Type<typeof VoteColumn> {}
 
 export const VoterRow = Schema.Struct({
   name: Schema.NonEmptyString,
+  page: Schema.NullOr(Schema.NonEmptyString),
   rows: Schema.NonEmptyArray(NonNegativeInt),
   cells: Schema.Array(Schema.Array(VoteCell)),
 });

@@ -69,6 +69,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 2,
       page: "Caleb Stone",
+      name: "Caleb Stone",
       age: 42,
       hometown: "Portland, Oregon",
       occupation: "Carpenter",
@@ -96,6 +97,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 3,
       page: "Nadia Reid",
+      name: "Nadia Reid",
       age: 29,
       hometown: "Austin, Texas",
       occupation: "Nurse",
@@ -123,6 +125,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 4,
       page: "Owen Brooks",
+      name: "Owen Brooks",
       age: 35,
       hometown: "Denver, Colorado",
       occupation: "Botanist",
@@ -155,6 +158,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 5,
       page: "Tessa Cole",
+      name: "Tessa Cole",
       age: 27,
       hometown: "Seattle, Washington",
       occupation: "Architect",
@@ -187,6 +191,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 6,
       page: "Devon Park",
+      name: "Devon Park",
       age: 31,
       hometown: "Chicago, Illinois",
       occupation: null,
@@ -219,6 +224,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 7,
       page: "Maya Lin",
+      name: "Maya Lin",
       age: 33,
       hometown: "Boston, Massachusetts",
       occupation: "Oceanographer",
@@ -405,54 +411,143 @@ const makePlainSeasonInput = (overrides?: {
       voters: [
         VoterRow.make({
           name: "Maya",
+          page: null,
           rows: [4],
           cells: [
-            [VoteCell.cases.vote.make({ target: "Caleb", nullified: false, groupKey: "kestrel" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Caleb",
+                page: null,
+                nullified: false,
+                groupKey: "kestrel",
+              }),
+            ],
             [VoteCell.cases.absent.make({})],
-            [VoteCell.cases.vote.make({ target: "Owen", nullified: false, groupKey: "vespera" })],
-            [VoteCell.cases.vote.make({ target: "Tessa", nullified: false, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Owen",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
+            [
+              VoteCell.cases.vote.make({
+                target: "Tessa",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
             [VoteCell.cases.jury_finalist.make({})],
             [VoteCell.cases.jury_finalist.make({})],
           ],
         }),
         VoterRow.make({
           name: "Devon",
+          page: null,
           rows: [5],
           cells: [
             [VoteCell.cases.absent.make({})],
             [VoteCell.cases.absent.make({})],
-            [VoteCell.cases.vote.make({ target: "Owen", nullified: false, groupKey: "vespera" })],
-            [VoteCell.cases.vote.make({ target: "Tessa", nullified: false, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Owen",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
+            [
+              VoteCell.cases.vote.make({
+                target: "Tessa",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
             [VoteCell.cases.jury_finalist.make({})],
             [VoteCell.cases.jury_finalist.make({})],
           ],
         }),
         VoterRow.make({
           name: "Tessa",
+          page: null,
           rows: [6],
           cells: [
             [VoteCell.cases.absent.make({})],
             [VoteCell.cases.absent.make({})],
-            [VoteCell.cases.vote.make({ target: "Owen", nullified: false, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Owen",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
             [VoteCell.cases.no_vote.make({})],
-            [VoteCell.cases.vote.make({ target: "Maya", nullified: false, groupKey: "vespera" })],
-            [VoteCell.cases.vote.make({ target: "Maya", nullified: false, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Maya",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
+            [
+              VoteCell.cases.vote.make({
+                target: "Maya",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
           ],
         }),
         VoterRow.make({
           name: "Owen",
+          page: null,
           rows: [7],
           cells: [
-            [VoteCell.cases.vote.make({ target: "Caleb", nullified: false, groupKey: "kestrel" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Caleb",
+                page: null,
+                nullified: false,
+                groupKey: "kestrel",
+              }),
+            ],
             [VoteCell.cases.absent.make({})],
-            [VoteCell.cases.vote.make({ target: "Maya", nullified: true, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Maya",
+                page: null,
+                nullified: true,
+                groupKey: "vespera",
+              }),
+            ],
             [VoteCell.cases.out.make({})],
-            [VoteCell.cases.vote.make({ target: "Maya", nullified: false, groupKey: "vespera" })],
-            [VoteCell.cases.vote.make({ target: "Maya", nullified: false, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Maya",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
+            [
+              VoteCell.cases.vote.make({
+                target: "Maya",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
           ],
         }),
         VoterRow.make({
           name: "Nadia",
+          page: null,
           rows: [8],
           cells: [
             [VoteCell.cases.absent.make({})],
@@ -465,9 +560,17 @@ const makePlainSeasonInput = (overrides?: {
         }),
         VoterRow.make({
           name: "Caleb",
+          page: null,
           rows: [9],
           cells: [
-            [VoteCell.cases.vote.make({ target: "Owen", nullified: false, groupKey: "kestrel" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Owen",
+                page: null,
+                nullified: false,
+                groupKey: "kestrel",
+              }),
+            ],
             [VoteCell.cases.out.make({})],
             [VoteCell.cases.out.make({})],
             [VoteCell.cases.out.make({})],
@@ -614,7 +717,13 @@ describe("Overrides file Schema decoding", () => {
             voterWikiPageId: 106,
             field: "cell",
             expected: { kind: "absent" },
-            value: { kind: "vote", target: "Caleb", nullified: false, groupKey: "kestrel" },
+            value: {
+              kind: "vote",
+              target: "Caleb",
+              page: null,
+              nullified: false,
+              groupKey: "kestrel",
+            },
           },
         },
         {
@@ -863,6 +972,7 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
                   ? [
                       VoteCell.cases.vote.make({
                         target: "Devon",
+                        page: null,
                         nullified: false,
                         groupKey: "vespera",
                       }),
@@ -969,6 +1079,7 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
                 expected: VoteCell.cases.absent.make({}),
                 value: VoteCell.cases.vote.make({
                   target: "Caleb",
+                  page: null,
                   nullified: false,
                   groupKey: "kestrel",
                 }),
@@ -981,11 +1092,13 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
                 voterWikiPageId: 104,
                 expected: VoteCell.cases.vote.make({
                   target: "Devon",
+                  page: null,
                   nullified: false,
                   groupKey: "vespera",
                 }),
                 value: VoteCell.cases.vote.make({
                   target: "Maya",
+                  page: null,
                   nullified: false,
                   groupKey: "vespera",
                 }),
@@ -1243,6 +1356,343 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
         }
       }),
   );
+
+  it.effect(
+    "validates Correction expected against original extracted values and rejects chained or duplicate Corrections on the same logical field",
+    () =>
+      Effect.gen(function* () {
+        // 1. Chained Corrections: source age is 42; 42 -> 43 then 43 -> 44 must fail rather than publish 44.
+        const chained = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                CorrectionOverride.make({
+                  revision: 990001,
+                  reason: "First age patch.",
+                  patch: CastCorrectionPatch.cases.age.make({
+                    wikiPageId: 101,
+                    expected: 42,
+                    value: 43,
+                  }),
+                }),
+                CorrectionOverride.make({
+                  revision: 990001,
+                  reason: "Chained age patch against patched value instead of source.",
+                  patch: CastCorrectionPatch.cases.age.make({
+                    wikiPageId: 101,
+                    expected: 43,
+                    value: 44,
+                  }),
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(chained.status).toBe("blocked");
+
+        if (chained.status === "blocked") {
+          expect(
+            chained.issues.some(
+              (i) =>
+                i.kind === "source" &&
+                i.stage === "override" &&
+                i.errorKind === "override_stale" &&
+                i.cell === "correction:cast:wikiPageId=101:age",
+            ),
+          ).toBe(true);
+          expect(
+            chained.issues.some(
+              (i) =>
+                i.kind === "source" &&
+                i.stage === "override" &&
+                i.errorKind === "override_conflict" &&
+                i.cell === "correction:cast:wikiPageId=101:age",
+            ),
+          ).toBe(true);
+        }
+
+        // 2. Two Corrections with the original expected writing the same logical field -> override_conflict.
+        const duplicate = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                CorrectionOverride.make({
+                  revision: 990001,
+                  reason: "First age patch.",
+                  patch: CastCorrectionPatch.cases.age.make({
+                    wikiPageId: 101,
+                    expected: 42,
+                    value: 43,
+                  }),
+                }),
+                CorrectionOverride.make({
+                  revision: 990001,
+                  reason: "Second age patch on same field.",
+                  patch: CastCorrectionPatch.cases.age.make({
+                    wikiPageId: 101,
+                    expected: 42,
+                    value: 44,
+                  }),
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(duplicate.status).toBe("blocked");
+
+        if (duplicate.status === "blocked") {
+          expect(
+            duplicate.issues.some(
+              (i) =>
+                i.kind === "source" &&
+                i.stage === "override" &&
+                i.errorKind === "override_conflict" &&
+                i.cell === "correction:cast:wikiPageId=101:age",
+            ),
+          ).toBe(true);
+        }
+
+        // 3. Duplicate vote-table cell Corrections targeting ballot 1 (omitted vs explicit ballotOrdinal: 1).
+        const duplicateBallot = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                CorrectionOverride.make({
+                  revision: 990003,
+                  reason: "First ballot patch (default ordinal 1).",
+                  patch: VoteTableCorrectionPatch.cases.cell.make({
+                    episode: 1,
+                    ordinal: 1,
+                    voterWikiPageId: 106,
+                    expected: VoteCell.cases.vote.make({
+                      target: "Caleb",
+                      page: null,
+                      nullified: false,
+                      groupKey: "kestrel",
+                    }),
+                    value: VoteCell.cases.vote.make({
+                      target: "Owen",
+                      page: null,
+                      nullified: false,
+                      groupKey: "kestrel",
+                    }),
+                  }),
+                }),
+                CorrectionOverride.make({
+                  revision: 990003,
+                  reason: "Second ballot patch (explicit ballotOrdinal 1).",
+                  patch: VoteTableCorrectionPatch.cases.cell.make({
+                    episode: 1,
+                    ordinal: 1,
+                    voterWikiPageId: 106,
+                    ballotOrdinal: 1,
+                    expected: VoteCell.cases.vote.make({
+                      target: "Caleb",
+                      page: null,
+                      nullified: false,
+                      groupKey: "kestrel",
+                    }),
+                    value: VoteCell.cases.no_vote.make({}),
+                  }),
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(duplicateBallot.status).toBe("blocked");
+
+        if (duplicateBallot.status === "blocked") {
+          expect(
+            duplicateBallot.issues.some(
+              (i) =>
+                i.kind === "source" &&
+                i.stage === "override" &&
+                i.errorKind === "override_conflict",
+            ),
+          ).toBe(true);
+        }
+      }),
+  );
+
+  it.effect(
+    "uses the same Tribal Council classification for override lookup and assembly so No vote columns do not receive or shift council ordinals",
+    () =>
+      Effect.gen(function* () {
+        const base = makePlainSeasonInput();
+
+        // 1. Episode 2 has only Nadia's "No vote" evacuation column and zero Tribal Councils:
+        //    (episode: 2, ordinal: 1) must fail as override_unmatched.
+        const noCouncilEp = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                CorrectionOverride.make({
+                  revision: 990003,
+                  reason: "Attempt to address non-council No vote column as council ordinal 1.",
+                  patch: VoteTableCorrectionPatch.cases.tally.make({
+                    episode: 2,
+                    ordinal: 1,
+                    expected: "No vote",
+                    value: "No vote (evac)",
+                  }),
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(noCouncilEp.status).toBe("blocked");
+
+        if (noCouncilEp.status === "blocked") {
+          expect(
+            noCouncilEp.issues.some(
+              (i) =>
+                i.kind === "source" &&
+                i.stage === "override" &&
+                i.errorKind === "override_unmatched" &&
+                i.cell === "correction:votetable:ep=2,ord=1:tally",
+            ),
+          ).toBe(true);
+        }
+
+        // 2. Place Nadia's "No vote" evacuation column (Day 2) in Episode 1 BEFORE Caleb's real "2-1"
+        //    Tribal Council (Day 3) in Episode 1. The real Tribal Council must still have key (ep=1, ord=1),
+        //    not shifted to (ep=1, ord=2).
+        const reorderedCast = base.tables.cast.map((row) =>
+          row.page === "Nadia Reid"
+            ? CastRow.make({
+                ...row,
+                finish: [
+                  FinishBlock.make({
+                    events: [FinishEvent.cases.evacuated.make({})],
+                    juryOrdinal: null,
+                    day: 2,
+                    raw: "Evacuated / Day 2",
+                  }),
+                ],
+              })
+            : row,
+        );
+
+        const reorderedColumns = [
+          VoteColumn.make({
+            ...base.tables.voteTable.columns[1]!,
+            col: 2,
+            episode: 1,
+            tallyId: "3:2",
+          }),
+          VoteColumn.make({
+            ...base.tables.voteTable.columns[0]!,
+            col: 3,
+            episode: 1,
+            tallyId: "3:3",
+          }),
+          ...base.tables.voteTable.columns.slice(2),
+        ];
+
+        const reorderedVoters = base.tables.voteTable.voters.map((voter) => {
+          const swappedCells = [voter.cells[1]!, voter.cells[0]!, ...voter.cells.slice(2)];
+
+          if (voter.name === "Maya") {
+            // Drop Maya's ballot in the real Episode 1 council (now index 1) so the Correction fills it.
+            swappedCells[1] = [VoteCell.cases.absent.make({})];
+          } else if (voter.name === "Caleb") {
+            // Caleb is still in the game during Nadia's Ep 1 evacuation before being voted out in col 3.
+            swappedCells[0] = [VoteCell.cases.absent.make({})];
+          } else if (voter.name === "Nadia") {
+            // Nadia is already out by the time Caleb's Ep 1 Tribal Council happens.
+            swappedCells[1] = [VoteCell.cases.out.make({})];
+          }
+
+          return VoterRow.make({ ...voter, cells: swappedCells });
+        });
+
+        const fixedCouncil = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            cast: reorderedCast,
+            voteTable: VoteTable.make({ columns: reorderedColumns, voters: reorderedVoters }),
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                CorrectionOverride.make({
+                  revision: 990003,
+                  reason:
+                    "Fill Maya's ballot at Episode 1's single real Tribal Council (ordinal 1).",
+                  patch: VoteTableCorrectionPatch.cases.cell.make({
+                    episode: 1,
+                    ordinal: 1,
+                    voterWikiPageId: 106,
+                    expected: VoteCell.cases.absent.make({}),
+                    value: VoteCell.cases.vote.make({
+                      target: "Caleb",
+                      page: null,
+                      nullified: false,
+                      groupKey: "kestrel",
+                    }),
+                  }),
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(fixedCouncil.status).toBe("published");
+
+        if (fixedCouncil.status === "published") {
+          expect(fixedCouncil.season.tribalCouncils[0]?.votes).toHaveLength(3);
+        }
+
+        // Targeting (ep=1, ord=2) must fail as override_unmatched because Episode 1 has only 1 council.
+        const shiftedOrdinal = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            cast: reorderedCast,
+            voteTable: VoteTable.make({ columns: reorderedColumns, voters: reorderedVoters }),
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                CorrectionOverride.make({
+                  revision: 990003,
+                  reason: "Wrongly shifted ordinal 2 for Episode 1's only Tribal Council.",
+                  patch: VoteTableCorrectionPatch.cases.cell.make({
+                    episode: 1,
+                    ordinal: 2,
+                    voterWikiPageId: 106,
+                    expected: VoteCell.cases.absent.make({}),
+                    value: VoteCell.cases.vote.make({
+                      target: "Caleb",
+                      page: null,
+                      nullified: false,
+                      groupKey: "kestrel",
+                    }),
+                  }),
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(shiftedOrdinal.status).toBe("blocked");
+
+        if (shiftedOrdinal.status === "blocked") {
+          expect(
+            shiftedOrdinal.issues.some(
+              (i) =>
+                i.kind === "source" &&
+                i.stage === "override" &&
+                i.errorKind === "override_unmatched" &&
+                i.cell === "correction:votetable:ep=1,ord=2:voter=106:cell",
+            ),
+          ).toBe(true);
+        }
+      }),
+  );
 });
 
 describe("Supplements at the Season pipeline seam (Seam 2)", () => {
@@ -1252,7 +1702,7 @@ describe("Supplements at the Season pipeline seam (Seam 2)", () => {
       Effect.gen(function* () {
         const base = makePlainSeasonInput();
 
-        // Make Nadia's Finish ambiguous ("1st Eliminated / Day 6").
+        // Make both Nadia's cast Finish and vote-table status ambiguous ("Eliminated").
         const ambiguousCast = base.tables.cast.map((row) =>
           row.page === "Nadia Reid"
             ? CastRow.make({
@@ -1269,9 +1719,24 @@ describe("Supplements at the Season pipeline seam (Seam 2)", () => {
             : row,
         );
 
+        const ambiguousVoters = base.tables.voteTable.voters.map((voter) =>
+          voter.name === "Nadia"
+            ? VoterRow.make({
+                ...voter,
+                cells: voter.cells.map((slot, idx) =>
+                  idx === 1 ? [VoteCell.cases.status.make({ status: "Eliminated" })] : slot,
+                ),
+              })
+            : voter,
+        );
+
         const resolved = yield* runSeasonPipeline(
           makePlainSeasonInput({
             cast: ambiguousCast,
+            voteTable: VoteTable.make({
+              columns: base.tables.voteTable.columns,
+              voters: ambiguousVoters,
+            }),
             seasonOverrides: SeasonOverrides.make({
               overrides: [
                 ExitKindSupplement.make({
@@ -1387,6 +1852,129 @@ describe("Supplements at the Season pipeline seam (Seam 2)", () => {
                 i.kind === "source" && i.stage === "override" && i.errorKind === "override_unused",
             ),
           ).toBe(true);
+        }
+      }),
+  );
+
+  it.effect(
+    "fails exitKind Supplement as redundant or conflicting with vote-table page and revision when vote table gives an explicit status",
+    () =>
+      Effect.gen(function* () {
+        const base = makePlainSeasonInput();
+
+        // Cast Finish is ambiguous ("1st Eliminated / Day 6"), while the vote table explicitly
+        // states "Evacuated" (medevac).
+        const ambiguousCast = base.tables.cast.map((row) =>
+          row.page === "Nadia Reid"
+            ? CastRow.make({
+                ...row,
+                finish: [
+                  FinishBlock.make({
+                    events: [FinishEvent.cases.eliminated.make({ ordinal: 1 })],
+                    juryOrdinal: null,
+                    day: 6,
+                    raw: "1st Eliminated / Day 6",
+                  }),
+                ],
+              })
+            : row,
+        );
+
+        // 1. Supplement naming the same kind ("medevac") -> override_redundant citing vote table.
+        const redundant = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            cast: ambiguousCast,
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                ExitKindSupplement.make({
+                  wikiPageId: 102,
+                  episode: 2,
+                  exitKind: "medevac",
+                  revision: 990003,
+                  reason: "Vote table already says Evacuated.",
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(redundant.status).toBe("blocked");
+
+        if (redundant.status === "blocked") {
+          const issue = redundant.issues.find(
+            (i) =>
+              i.kind === "source" &&
+              i.stage === "override" &&
+              i.errorKind === "override_redundant" &&
+              i.cell === "supplement:exitKind:wikiPageId=102:ep=2",
+          );
+
+          expect(issue).toBeDefined();
+
+          if (issue?.kind === "source") {
+            expect(issue.page).toBe(votetableSource.page);
+            expect(issue.revId).toBe(votetableSource.revId);
+          }
+        }
+
+        // 2. Supplement naming a different kind ("coin_flip") -> override_conflict citing vote table.
+        const conflicting = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            cast: ambiguousCast,
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                ExitKindSupplement.make({
+                  wikiPageId: 102,
+                  episode: 2,
+                  exitKind: "coin_flip",
+                  revision: 990003,
+                  reason: "Conflicts with Evacuated in vote table.",
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(conflicting.status).toBe("blocked");
+
+        if (conflicting.status === "blocked") {
+          const issue = conflicting.issues.find(
+            (i) =>
+              i.kind === "source" &&
+              i.stage === "override" &&
+              i.errorKind === "override_conflict" &&
+              i.cell === "supplement:exitKind:wikiPageId=102:ep=2",
+          );
+
+          expect(issue).toBeDefined();
+
+          if (issue?.kind === "source") {
+            expect(issue.page).toBe(votetableSource.page);
+            expect(issue.revId).toBe(votetableSource.revId);
+          }
+        }
+
+        // 3. With no Supplement, the explicit vote-table status supplies "medevac" cleanly.
+        const derivedFromVoteTable = yield* runSeasonPipeline(
+          makePlainSeasonInput({ cast: ambiguousCast }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(derivedFromVoteTable.status).toBe("published");
+
+        if (derivedFromVoteTable.status === "published") {
+          const nadia = derivedFromVoteTable.castaways.find((c) => c.wikiPageId === 102)!;
+
+          const nadiaApr = derivedFromVoteTable.season.appearances.find(
+            (a) => a.castawayId === nadia.id,
+          )!;
+
+          const nadiaExit = derivedFromVoteTable.season.exits.find(
+            (e) => e.appearanceId === nadiaApr.id,
+          );
+
+          expect(nadiaExit?.kind).toBe("medevac");
         }
       }),
   );
@@ -1524,11 +2112,11 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
         // - "Laura B." and "Laura M." resolve by Step 3 unique first name + last initial
         const cast = base.tables.cast.map((row) => {
           if (row.page === "Devon Park") {
-            return CastRow.make({ ...row, page: "Laura Boneham" });
+            return CastRow.make({ ...row, page: "Laura Boneham", name: "Laura Boneham" });
           }
 
           if (row.page === "Maya Lin") {
-            return CastRow.make({ ...row, page: "Laura Morett" });
+            return CastRow.make({ ...row, page: "Laura Morett", name: "Laura Morett" });
           }
 
           return row;
@@ -1640,11 +2228,11 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
         // Two castaways named Laura ("Laura Boneham" and "Laura Morett"), neither linked as "Laura".
         const cast = base.tables.cast.map((row) => {
           if (row.page === "Devon Park") {
-            return CastRow.make({ ...row, page: "Laura Boneham" });
+            return CastRow.make({ ...row, page: "Laura Boneham", name: "Laura Boneham" });
           }
 
           if (row.page === "Maya Lin") {
-            return CastRow.make({ ...row, page: "Laura Morett" });
+            return CastRow.make({ ...row, page: "Laura Morett", name: "Laura Morett" });
           }
 
           return row;
@@ -1797,6 +2385,7 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
                     ? [
                         VoteCell.cases.vote.make({
                           target: "Nobody",
+                          page: null,
                           nullified: false,
                           groupKey: "kestrel",
                         }),
@@ -1892,6 +2481,7 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
                     expected: VoteCell.cases.absent.make({}),
                     value: VoteCell.cases.vote.make({
                       target: "Caleb",
+                      page: null,
                       nullified: false,
                       groupKey: "kestrel",
                     }),
@@ -2074,6 +2664,219 @@ describe("Name resolution order at the Season pipeline seam (Seam 2)", () => {
               (i) =>
                 i.kind === "source" && i.stage === "override" && i.errorKind === "override_unused",
             ),
+          ).toBe(true);
+        }
+      }),
+  );
+
+  it.effect(
+    "resolves linked ballots, Jury Vote picks, and voter rows by link target (Step 1) over display text",
+    () =>
+      Effect.gen(function* () {
+        const base = makePlainSeasonInput();
+
+        // 1. In Ep 1, Caleb's ballot displays "Caleb" (which would otherwise resolve to Caleb Stone
+        //    via Step 2), but links to "Owen Brooks" -> must resolve to Owen Brooks by Step 1!
+        // 2. Tessa's voter row displays nickname "Tess" with link "Tessa Cole" -> resolves via Step 1.
+        // 3. Tessa's Jury Vote displays "Devon" (which would otherwise fail FTC validation as a 1-1 tie),
+        //    but links to "Maya Lin" -> must resolve to Maya Lin by Step 1!
+        const voters = base.tables.voteTable.voters.map((voter) => {
+          if (voter.name === "Caleb") {
+            return VoterRow.make({
+              ...voter,
+              cells: voter.cells.map((slot, idx) =>
+                idx === 0
+                  ? [
+                      VoteCell.cases.vote.make({
+                        target: "Caleb",
+                        page: "Owen Brooks",
+                        nullified: false,
+                        groupKey: "kestrel",
+                      }),
+                    ]
+                  : slot,
+              ),
+            });
+          }
+
+          if (voter.name === "Tessa") {
+            return VoterRow.make({
+              ...voter,
+              name: "Tess",
+              page: "Tessa Cole",
+              cells: voter.cells.map((slot, idx) =>
+                idx >= 4
+                  ? [
+                      VoteCell.cases.vote.make({
+                        target: "Devon",
+                        page: "Maya Lin",
+                        nullified: false,
+                        groupKey: "vespera",
+                      }),
+                    ]
+                  : slot,
+              ),
+            });
+          }
+
+          return voter;
+        });
+
+        const result = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            voteTable: VoteTable.make({ columns: base.tables.voteTable.columns, voters }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(result.status).toBe("published");
+
+        if (result.status !== "published") {
+          return;
+        }
+
+        const caleb = result.castaways.find((c) => c.wikiPageId === 101)!;
+        const owen = result.castaways.find((c) => c.wikiPageId === 103)!;
+        const maya = result.castaways.find((c) => c.wikiPageId === 106)!;
+        const calebApr = result.season.appearances.find((a) => a.castawayId === caleb.id)!;
+        const owenApr = result.season.appearances.find((a) => a.castawayId === owen.id)!;
+        const mayaApr = result.season.appearances.find((a) => a.castawayId === maya.id)!;
+
+        const calebVote = result.season.tribalCouncils[0]?.votes.find(
+          (v) => v.voterId === calebApr.id,
+        );
+
+        expect(calebVote?.targetIds).toEqual([owenApr.id]);
+        expect(
+          result.season.finalTribalCouncil?.juryVotes.every((jv) => jv.finalistId === mayaApr.id),
+        ).toBe(true);
+      }),
+  );
+
+  it.effect(
+    "resolves Step 3 unique first name and first name + last initial from the cast table's printed name rather than its page title",
+    () =>
+      Effect.gen(function* () {
+        const base = makePlainSeasonInput();
+
+        // Castaway 105 has page title "Amber Mariano" but cast table printed name "Amber Brkich";
+        // Castaway 106 has page title and printed name "Amber Smith". Neither is linked in the vote table.
+        // Step 3 must resolve "Amber B." from printed name "Amber Brkich" (and NOT "Amber M." from page title).
+        const cast = base.tables.cast.map((row) => {
+          if (row.page === "Devon Park") {
+            return CastRow.make({ ...row, page: "Amber Mariano", name: "Amber Brkich" });
+          }
+
+          if (row.page === "Maya Lin") {
+            return CastRow.make({ ...row, page: "Amber Smith", name: "Amber Smith" });
+          }
+
+          return row;
+        });
+
+        const columns = base.tables.voteTable.columns.map((col) => {
+          if (col.votedOut.text === "Devon") {
+            return VoteColumn.make({
+              ...col,
+              votedOut: VotedOutCell.make({ ...col.votedOut, text: "Amber B.", page: null }),
+            });
+          }
+
+          if (col.votedOut.text === "Maya") {
+            return VoteColumn.make({
+              ...col,
+              votedOut: VotedOutCell.make({ ...col.votedOut, text: "Amber S.", page: null }),
+            });
+          }
+
+          return col;
+        });
+
+        const renames = new Map<string, string>([
+          ["Devon", "Amber B."],
+          ["Maya", "Amber S."],
+        ]);
+
+        const voters = base.tables.voteTable.voters.map((voter) => {
+          const name = renames.get(voter.name) ?? voter.name;
+
+          return VoterRow.make({
+            ...voter,
+            name,
+            cells: voter.cells.map((slot) =>
+              slot.map((cell) =>
+                cell.kind === "vote" && cell.target === "Maya"
+                  ? VoteCell.cases.vote.make({ ...cell, target: "Amber S." })
+                  : cell,
+              ),
+            ),
+          });
+        });
+
+        const castawaysByPageId = new Map(base.castawaysByPageId);
+
+        castawaysByPageId.set(
+          105,
+          CastawayFact.make({
+            wikiPageId: 105,
+            name: "Amber Mariano",
+            birthDate: date("1994-11-03"),
+            revId: 1050,
+          }),
+        );
+        castawaysByPageId.set(
+          106,
+          CastawayFact.make({
+            wikiPageId: 106,
+            name: "Amber Smith",
+            birthDate: date("1992-08-30"),
+            revId: 1060,
+          }),
+        );
+
+        const pageIdByTitle = new Map(base.pageIdByTitle);
+
+        pageIdByTitle.delete("Devon Park");
+        pageIdByTitle.delete("Maya Lin");
+        pageIdByTitle.set("Amber Mariano", 105);
+        pageIdByTitle.set("Amber Smith", 106);
+
+        const resolved = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            cast,
+            voteTable: VoteTable.make({ columns, voters }),
+            castawaysByPageId,
+            pageIdByTitle,
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(resolved.status).toBe("published");
+
+        if (resolved.status === "published") {
+          const amberB = resolved.castaways.find((c) => c.wikiPageId === 105)!;
+          const amberBApr = resolved.season.appearances.find((a) => a.castawayId === amberB.id)!;
+
+          expect(amberBApr.billedName).toBe("Amber B.");
+        }
+
+        // Using "Amber M." (from page title "Amber Mariano", not printed name "Amber Brkich") must fail!
+        const pageTitleCandidateVoters = voters.map((voter) =>
+          voter.name === "Amber B." ? VoterRow.make({ ...voter, name: "Amber M." }) : voter,
+        );
+
+        const rejected = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            cast,
+            voteTable: VoteTable.make({ columns, voters: pageTitleCandidateVoters }),
+            castawaysByPageId,
+            pageIdByTitle,
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(rejected.status).toBe("blocked");
+
+        if (rejected.status === "blocked") {
+          expect(
+            rejected.issues.some((i) => i.kind === "source" && i.errorKind === "unresolved_name"),
           ).toBe(true);
         }
       }),
@@ -2328,6 +3131,498 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
           expect(secondReport).toContain("correction:infobox:location");
           expect(yield* fs.exists(path.join(env.dataDir, "seasons", "1.json"))).toBe(false);
           expect(yield* fs.exists(path.join(env.dataDir, "seasons", "2.json"))).toBe(true);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "reconciles Returnee birthDate takedowns and Corrections across publishing Seasons independently of Season build order",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const seasonInfoboxProps = {
+            infoboxes: JSON.stringify([
+              {
+                type: "infobox",
+                data: [
+                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
+                  { type: "data", data: { source: "days", value: "16" } },
+                ],
+              },
+            ]),
+          };
+
+          const castaways = [
+            makeCastawayPage({
+              title: "Caleb Stone",
+              pageId: 70101,
+              revId: 701001,
+              birthDateHtml:
+                'April 12, 1983 <span style="display:none"> (<span class="bday">1983-04-12</span>) </span>',
+            }),
+            makeCastawayPage({ title: "Nadia Reid", pageId: 70102, revId: 701002 }),
+            makeCastawayPage({ title: "Owen Brooks", pageId: 70103, revId: 701003 }),
+            makeCastawayPage({ title: "Tessa Cole", pageId: 70104, revId: 701004 }),
+            makeCastawayPage({ title: "Devon Park", pageId: 70105, revId: 701005 }),
+            makeCastawayPage({ title: "Maya Lin", pageId: 70106, revId: 701006 }),
+          ];
+
+          const s1Pages = [
+            {
+              title: "Survivor: Crestfall",
+              pageId: 71001,
+              ns: 0,
+              revId: 710001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "== Castaways ==\nS1",
+              parsoidHtml: castHtml,
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S1epguide",
+              pageId: 71002,
+              ns: 10,
+              revId: 710002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S1ep",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S1votetable",
+              pageId: 71003,
+              ns: 10,
+              revId: 710003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S1vt",
+              parsoidHtml: votetableHtml,
+            },
+          ];
+
+          const s2Pages = [
+            {
+              title: "Survivor: Meridian",
+              pageId: 72001,
+              ns: 0,
+              revId: 720001,
+              revTimestamp: "2026-11-15T13:00:00Z",
+              wikitext: "== Castaways ==\nS2",
+              parsoidHtml: castHtml,
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S2epguide",
+              pageId: 72002,
+              ns: 10,
+              revId: 720002,
+              revTimestamp: "2026-11-15T13:05:00Z",
+              wikitext: "S2ep",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S2votetable",
+              pageId: 72003,
+              ns: 10,
+              revId: 720003,
+              revTimestamp: "2026-11-15T13:10:00Z",
+              wikitext: "S2vt",
+              parsoidHtml: votetableHtml,
+            },
+          ];
+
+          const state = makeFakeWikiState({
+            pages: [...s1Pages, ...s2Pages, ...castaways, makeTribecolorPage()],
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["add-season", "1", "Survivor: Crestfall"]).pipe(
+                  Effect.provide(env.layer),
+                ),
+              ),
+            ),
+          ).toBe(true);
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["add-season", "2", "Survivor: Meridian"]).pipe(
+                  Effect.provide(env.layer),
+                ),
+              ),
+            ),
+          ).toBe(true);
+
+          yield* fs.makeDirectory(env.overridesDir, { recursive: true });
+
+          const s1OverridesPath = path.join(env.overridesDir, "1.json");
+          const s2OverridesPath = path.join(env.overridesDir, "2.json");
+
+          const takedownOverride = JSON.stringify(
+            {
+              overrides: [
+                {
+                  kind: "nullField",
+                  wikiPageId: 70101,
+                  field: "birthDate",
+                  revision: 701001,
+                  reason: "Removed at the Castaway's request.",
+                },
+              ],
+            },
+            null,
+            2,
+          );
+
+          const correctionOverrideA = JSON.stringify(
+            {
+              overrides: [
+                {
+                  kind: "correction",
+                  revision: 701001,
+                  reason: "Birth date corrected to April 11.",
+                  patch: {
+                    table: "castaway",
+                    wikiPageId: 70101,
+                    field: "birthDate",
+                    expected: "1983-04-12",
+                    value: "1983-04-11",
+                  },
+                },
+              ],
+            },
+            null,
+            2,
+          );
+
+          const correctionOverrideB = JSON.stringify(
+            {
+              overrides: [
+                {
+                  kind: "correction",
+                  revision: 701001,
+                  reason: "Birth date corrected to April 10.",
+                  patch: {
+                    table: "castaway",
+                    wikiPageId: 70101,
+                    field: "birthDate",
+                    expected: "1983-04-12",
+                    value: "1983-04-10",
+                  },
+                },
+              ],
+            },
+            null,
+            2,
+          );
+
+          const readCalebBirthDate = () =>
+            Effect.gen(function* () {
+              const out = yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(
+                yield* fs.readFileString(path.join(env.dataDir, "castaways.json")),
+              );
+
+              return out.castaways.find((c) => c.wikiPageId === 70101)?.birthDate;
+            });
+
+          // Order 1: takedown in earlier Season 1, no override in later Season 2 -> both publish, birthDate is null.
+          yield* fs.writeFileString(s1OverridesPath, takedownOverride);
+          yield* fs.remove(s2OverridesPath, { force: true });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+          expect(yield* fs.readFileString(env.reportPath)).toContain("**Published:** 2");
+          expect(yield* readCalebBirthDate()).toBeNull();
+
+          // Order 2: no override in earlier Season 1, takedown in later Season 2 -> both publish, birthDate is null.
+          yield* fs.remove(s1OverridesPath, { force: true });
+          yield* fs.writeFileString(s2OverridesPath, takedownOverride);
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+          expect(yield* fs.readFileString(env.reportPath)).toContain("**Published:** 2");
+          expect(yield* readCalebBirthDate()).toBeNull();
+
+          // Order 3: birthDate Correction in earlier Season 1, no override in later Season 2 -> both publish, 1983-04-11 holds.
+          yield* fs.writeFileString(s1OverridesPath, correctionOverrideA);
+          yield* fs.remove(s2OverridesPath, { force: true });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+          expect(yield* fs.readFileString(env.reportPath)).toContain("**Published:** 2");
+          expect(yield* readCalebBirthDate()).toBe("1983-04-11");
+
+          // Order 4: no override in earlier Season 1, birthDate Correction in later Season 2 -> both publish, 1983-04-11 holds.
+          yield* fs.remove(s1OverridesPath, { force: true });
+          yield* fs.writeFileString(s2OverridesPath, correctionOverrideA);
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+          expect(yield* fs.readFileString(env.reportPath)).toContain("**Published:** 2");
+          expect(yield* readCalebBirthDate()).toBe("1983-04-11");
+
+          // Conflict 1: takedown in Season 1 vs non-null Correction in Season 2 -> Season 2 blocked, takedown holds.
+          yield* fs.writeFileString(s1OverridesPath, takedownOverride);
+          yield* fs.writeFileString(s2OverridesPath, correctionOverrideA);
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const takedownVsCorrectionReport = yield* fs.readFileString(env.reportPath);
+
+          expect(takedownVsCorrectionReport).toContain("**Published:** 1");
+          expect(takedownVsCorrectionReport).toContain("**Blocked:** 1");
+          expect(takedownVsCorrectionReport).toContain("override:override_conflict");
+          expect(yield* readCalebBirthDate()).toBeNull();
+
+          // Conflict 2: disagreeing Corrections across Seasons 1 & 2 -> both blocked with override_conflict.
+          yield* fs.writeFileString(s1OverridesPath, correctionOverrideA);
+          yield* fs.writeFileString(s2OverridesPath, correctionOverrideB);
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const disagreeingReport = yield* fs.readFileString(env.reportPath);
+
+          expect(disagreeingReport).toContain("**Published:** 0");
+          expect(disagreeingReport).toContain("**Blocked:** 2");
+          expect(disagreeingReport).toContain("override:override_conflict");
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "applies Voted Out Corrections before link validation to repair a broken Voted Out link and still reports stale Correction keys",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const brokenVotetableHtml = (yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          )).replace(
+            '<a href="./Caleb_Stone" title="Caleb Stone">',
+            '<a href="./Broken_Caleb_Link" title="Broken Caleb Link">',
+          );
+
+          const seasonInfoboxProps = {
+            infoboxes: JSON.stringify([
+              {
+                type: "infobox",
+                data: [
+                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
+                  { type: "data", data: { source: "days", value: "16" } },
+                ],
+              },
+            ]),
+          };
+
+          const castaways = [
+            makeCastawayPage({ title: "Caleb Stone", pageId: 80101, revId: 801001 }),
+            makeCastawayPage({ title: "Nadia Reid", pageId: 80102, revId: 801002 }),
+            makeCastawayPage({ title: "Owen Brooks", pageId: 80103, revId: 801003 }),
+            makeCastawayPage({ title: "Tessa Cole", pageId: 80104, revId: 801004 }),
+            makeCastawayPage({ title: "Devon Park", pageId: 80105, revId: 801005 }),
+            makeCastawayPage({ title: "Maya Lin", pageId: 80106, revId: 801006 }),
+          ];
+
+          const s1Pages = [
+            {
+              title: "Survivor: Crestfall",
+              pageId: 81001,
+              ns: 0,
+              revId: 810001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "== Castaways ==\nS1",
+              parsoidHtml: castHtml,
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S1epguide",
+              pageId: 81002,
+              ns: 10,
+              revId: 810002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S1ep",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S1votetable",
+              pageId: 81003,
+              ns: 10,
+              revId: 810003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S1vt",
+              parsoidHtml: brokenVotetableHtml,
+            },
+          ];
+
+          const state = makeFakeWikiState({
+            pages: [...s1Pages, ...castaways, makeTribecolorPage()],
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["add-season", "1", "Survivor: Crestfall"]).pipe(
+                  Effect.provide(env.layer),
+                ),
+              ),
+            ),
+          ).toBe(true);
+
+          yield* fs.makeDirectory(env.overridesDir, { recursive: true });
+
+          const overridesPath = path.join(env.overridesDir, "1.json");
+
+          // 1. Exact Voted Out Correction repairs the broken link and allows Season 1 to publish.
+          yield* fs.writeFileString(
+            overridesPath,
+            JSON.stringify(
+              {
+                overrides: [
+                  {
+                    kind: "correction",
+                    revision: 810003,
+                    reason: "Fix broken Voted Out link for Caleb.",
+                    patch: {
+                      table: "votetable",
+                      episode: 1,
+                      ordinal: 1,
+                      field: "votedOut",
+                      expected: {
+                        text: "Caleb",
+                        page: "Broken Caleb Link",
+                        key: "kestrel",
+                        marker: false,
+                      },
+                      value: {
+                        text: "Caleb",
+                        page: "Caleb Stone",
+                        key: "kestrel",
+                        marker: false,
+                      },
+                    },
+                  },
+                ],
+              },
+              null,
+              2,
+            ),
+          );
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const repairedReport = yield* fs.readFileString(env.reportPath);
+
+          expect(repairedReport).toContain("**Published:** 1");
+          expect(repairedReport).toContain("**Blocked:** 0");
+          expect(yield* fs.exists(path.join(env.dataDir, "seasons", "1.json"))).toBe(true);
+
+          // 2. Stale Voted Out Correction blocks Season 1 and still reports its stale key.
+          yield* fs.writeFileString(
+            overridesPath,
+            JSON.stringify(
+              {
+                overrides: [
+                  {
+                    kind: "correction",
+                    revision: 810003,
+                    reason: "Stale expected page on broken Voted Out link.",
+                    patch: {
+                      table: "votetable",
+                      episode: 1,
+                      ordinal: 1,
+                      field: "votedOut",
+                      expected: {
+                        text: "Caleb",
+                        page: "Outdated Broken Link",
+                        key: "kestrel",
+                        marker: false,
+                      },
+                      value: {
+                        text: "Caleb",
+                        page: "Caleb Stone",
+                        key: "kestrel",
+                        marker: false,
+                      },
+                    },
+                  },
+                ],
+              },
+              null,
+              2,
+            ),
+          );
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const staleReport = yield* fs.readFileString(env.reportPath);
+
+          expect(staleReport).toContain("**Published:** 0");
+          expect(staleReport).toContain("**Blocked:** 1");
+          expect(staleReport).toContain("override:override_stale");
+          expect(staleReport).toContain("Template:S1votetable");
+          expect(staleReport).toContain("rev 810003");
+          expect(staleReport).toContain("correction:votetable:ep=1,ord=1:votedOut");
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
   );

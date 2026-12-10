@@ -44,6 +44,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 2,
       page: "Caleb Stone",
+      name: "Caleb Stone",
       age: 42,
       hometown: "Portland, Oregon",
       occupation: "Carpenter",
@@ -71,6 +72,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 3,
       page: "Nadia Reid",
+      name: "Nadia Reid",
       age: 29,
       hometown: "Austin, Texas",
       occupation: "Nurse",
@@ -98,6 +100,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 4,
       page: "Owen Brooks",
+      name: "Owen Brooks",
       age: 35,
       hometown: "Denver, Colorado",
       occupation: "Botanist",
@@ -130,6 +133,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 5,
       page: "Tessa Cole",
+      name: "Tessa Cole",
       age: 27,
       hometown: "Seattle, Washington",
       occupation: "Architect",
@@ -162,6 +166,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 6,
       page: "Devon Park",
+      name: "Devon Park",
       age: 31,
       hometown: "Chicago, Illinois",
       occupation: null,
@@ -194,6 +199,7 @@ const makePlainSeasonInput = (overrides?: {
     CastRow.make({
       row: 7,
       page: "Maya Lin",
+      name: "Maya Lin",
       age: 33,
       hometown: "Boston, Massachusetts",
       occupation: "Oceanographer",
@@ -380,54 +386,143 @@ const makePlainSeasonInput = (overrides?: {
       voters: [
         VoterRow.make({
           name: "Maya",
+          page: null,
           rows: [4],
           cells: [
-            [VoteCell.cases.vote.make({ target: "Caleb", nullified: false, groupKey: "kestrel" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Caleb",
+                page: null,
+                nullified: false,
+                groupKey: "kestrel",
+              }),
+            ],
             [VoteCell.cases.absent.make({})],
-            [VoteCell.cases.vote.make({ target: "Owen", nullified: false, groupKey: "vespera" })],
-            [VoteCell.cases.vote.make({ target: "Tessa", nullified: false, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Owen",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
+            [
+              VoteCell.cases.vote.make({
+                target: "Tessa",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
             [VoteCell.cases.jury_finalist.make({})],
             [VoteCell.cases.jury_finalist.make({})],
           ],
         }),
         VoterRow.make({
           name: "Devon",
+          page: null,
           rows: [5],
           cells: [
             [VoteCell.cases.absent.make({})],
             [VoteCell.cases.absent.make({})],
-            [VoteCell.cases.vote.make({ target: "Owen", nullified: false, groupKey: "vespera" })],
-            [VoteCell.cases.vote.make({ target: "Tessa", nullified: false, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Owen",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
+            [
+              VoteCell.cases.vote.make({
+                target: "Tessa",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
             [VoteCell.cases.jury_finalist.make({})],
             [VoteCell.cases.jury_finalist.make({})],
           ],
         }),
         VoterRow.make({
           name: "Tessa",
+          page: null,
           rows: [6],
           cells: [
             [VoteCell.cases.absent.make({})],
             [VoteCell.cases.absent.make({})],
-            [VoteCell.cases.vote.make({ target: "Owen", nullified: false, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Owen",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
             [VoteCell.cases.no_vote.make({})],
-            [VoteCell.cases.vote.make({ target: "Maya", nullified: false, groupKey: "vespera" })],
-            [VoteCell.cases.vote.make({ target: "Maya", nullified: false, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Maya",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
+            [
+              VoteCell.cases.vote.make({
+                target: "Maya",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
           ],
         }),
         VoterRow.make({
           name: "Owen",
+          page: null,
           rows: [7],
           cells: [
-            [VoteCell.cases.vote.make({ target: "Caleb", nullified: false, groupKey: "kestrel" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Caleb",
+                page: null,
+                nullified: false,
+                groupKey: "kestrel",
+              }),
+            ],
             [VoteCell.cases.absent.make({})],
-            [VoteCell.cases.vote.make({ target: "Maya", nullified: true, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Maya",
+                page: null,
+                nullified: true,
+                groupKey: "vespera",
+              }),
+            ],
             [VoteCell.cases.out.make({})],
-            [VoteCell.cases.vote.make({ target: "Maya", nullified: false, groupKey: "vespera" })],
-            [VoteCell.cases.vote.make({ target: "Maya", nullified: false, groupKey: "vespera" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Maya",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
+            [
+              VoteCell.cases.vote.make({
+                target: "Maya",
+                page: null,
+                nullified: false,
+                groupKey: "vespera",
+              }),
+            ],
           ],
         }),
         VoterRow.make({
           name: "Nadia",
+          page: null,
           rows: [8],
           cells: [
             [VoteCell.cases.absent.make({})],
@@ -440,9 +535,17 @@ const makePlainSeasonInput = (overrides?: {
         }),
         VoterRow.make({
           name: "Caleb",
+          page: null,
           rows: [9],
           cells: [
-            [VoteCell.cases.vote.make({ target: "Owen", nullified: false, groupKey: "kestrel" })],
+            [
+              VoteCell.cases.vote.make({
+                target: "Owen",
+                page: null,
+                nullified: false,
+                groupKey: "kestrel",
+              }),
+            ],
             [VoteCell.cases.out.make({})],
             [VoteCell.cases.out.make({})],
             [VoteCell.cases.out.make({})],
@@ -860,6 +963,7 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
                   ? [
                       VoteCell.cases.vote.make({
                         target: "Mystery",
+                        page: null,
                         nullified: false,
                         groupKey: "kestrel",
                       }),
@@ -1005,7 +1109,7 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
 
         expect(recapResult.status).toBe("blocked");
 
-        // 4. Ambiguous "Eliminated" Finish cell.
+        // 4. Ambiguous "Eliminated" Finish cell (and vote-table status also ambiguous).
         const ambiguousCast = base.tables.cast.map((row) =>
           row.page === "Nadia Reid"
             ? CastRow.make({
@@ -1022,8 +1126,25 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
             : row,
         );
 
+        const ambiguousVoters = base.tables.voteTable.voters.map((voter) =>
+          voter.name === "Nadia"
+            ? VoterRow.make({
+                ...voter,
+                cells: voter.cells.map((slot, idx) =>
+                  idx === 1 ? [VoteCell.cases.status.make({ status: "Eliminated" })] : slot,
+                ),
+              })
+            : voter,
+        );
+
         const ambiguousResult = yield* runSeasonPipeline(
-          makePlainSeasonInput({ cast: ambiguousCast }),
+          makePlainSeasonInput({
+            cast: ambiguousCast,
+            voteTable: VoteTable.make({
+              columns: base.tables.voteTable.columns,
+              voters: ambiguousVoters,
+            }),
+          }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
         expect(ambiguousResult.status).toBe("blocked");
@@ -1044,6 +1165,7 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
                   ? [
                       VoteCell.cases.vote.make({
                         target: "Devon",
+                        page: null,
                         nullified: false,
                         groupKey: "vespera",
                       }),

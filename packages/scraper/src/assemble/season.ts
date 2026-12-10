@@ -40,6 +40,7 @@ import type {
   VoteCell,
   VoteColumn,
 } from "../extract/schema.ts";
+import { isTribalCouncilColumn } from "../extract/votetable.ts";
 import { emptyIdLedger, type IdLedger } from "../ledger.ts";
 import { applyCorrections } from "../overrides/apply.ts";
 import {
@@ -84,7 +85,19 @@ export interface AssembleSeasonInput {
 const UNSUPPORTED_PHASE_RE =
   /swap|switch|shuffl|expand|dissolv|absorb|disband|mutiny|outcast|re-entry/i;
 
-const NO_VOTE_TALLY_RE = /^no\s+vote$/i;
+const mapVoteTableStatusToExitKind = (status: string): ExitKind | null => {
+  switch (status.trim().toLowerCase()) {
+    case "evacuated":
+      return "medevac";
+    case "quit":
+      return "quit";
+    case "ejected":
+      return "removed";
+    default:
+      // "Eliminated" (and any non-specific status) does not identify an Exit kind.
+      return null;
+  }
+};
 
 // Strips the "Survivor: " / "Survivor <n>: " prefix (#52); bare "Survivor <n>" has null title.
 export const deriveSeasonTitle = (pageTitle: string): string | null => {
@@ -187,6 +200,9 @@ const mapFinishToExitKind = (
   wikiPageId: number,
   episodeNumber: number,
   seasonSource: PageSource,
+  votetableSource: PageSource,
+  voteTableExitKind: ExitKind | null,
+  voteTableStatusCell: string | null,
   exitKindOverrideByKey: ReadonlyMap<string, ExitKindSupplement>,
   consumedExitKindKeys: Set<string>,
   flaggedExitKindKeys: Set<string>,
@@ -239,6 +255,36 @@ const mapFinishToExitKind = (
   const exitKindOverride = exitKindOverrideByKey.get(overrideKey);
 
   if (hasAmbiguousEliminated && exitKinds.length === 0) {
+    if (voteTableExitKind !== null) {
+      if (exitKindOverride !== undefined) {
+        flaggedExitKindKeys.add(overrideKey);
+
+        const key = formatSupplementKey(exitKindOverride);
+
+        if (exitKindOverride.exitKind === voteTableExitKind) {
+          issues.push(
+            makeOverrideIssue(
+              votetableSource,
+              "override_redundant",
+              key,
+              `exitKind Supplement is redundant (written against rev ${exitKindOverride.revision}): vote table already supplies exitKind "${voteTableExitKind}"`,
+            ),
+          );
+        } else {
+          issues.push(
+            makeOverrideIssue(
+              votetableSource,
+              "override_conflict",
+              key,
+              `exitKind Supplement conflicts with vote table (written against rev ${exitKindOverride.revision}): vote table supplies "${voteTableExitKind}", supplement specifies "${exitKindOverride.exitKind}"`,
+            ),
+          );
+        }
+      }
+
+      return { kind: voteTableExitKind, day: block.day };
+    }
+
     if (exitKindOverride !== undefined) {
       consumedExitKindKeys.add(overrideKey);
 
@@ -271,6 +317,17 @@ const mapFinishToExitKind = (
   }
 
   const derivedKind = exitKinds[0]!;
+
+  if (voteTableExitKind !== null && voteTableExitKind !== derivedKind) {
+    issues.push(
+      makeIssue(
+        votetableSource,
+        "inconsistent_data",
+        voteTableStatusCell ?? cell,
+        `Vote-table status implies exitKind "${voteTableExitKind}" while cast Finish "${block.raw}" implies "${derivedKind}"`,
+      ),
+    );
+  }
 
   if (exitKindOverride !== undefined) {
     flaggedExitKindKeys.add(overrideKey);
@@ -935,10 +992,29 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
   for (const entry of castEntries) {
     registerAlias(aliasMap, entry.castRow.page, entry.appearanceId);
     registerAlias(aliasMap, normalizeWikiTitle(entry.castRow.page), entry.appearanceId);
+    registerAlias(aliasMap, entry.castRow.name, entry.appearanceId);
     registerAlias(aliasMap, entry.castaway.name, entry.appearanceId);
 
-    for (const candidate of extractCastNameCandidates(entry.castRow.page)) {
+    for (const candidate of extractCastNameCandidates(entry.castRow.name)) {
       registerAlias(firstNameMap, candidate, entry.appearanceId);
+    }
+  }
+
+  for (const voterRow of voters) {
+    if (voterRow.page === null) {
+      continue;
+    }
+
+    const wikiPageId = normalizedPageIdByTitle.get(normalizeWikiTitle(voterRow.page));
+
+    if (wikiPageId === undefined) {
+      continue;
+    }
+
+    const entry = castEntryByPageId.get(wikiPageId);
+
+    if (entry !== undefined) {
+      registerAlias(aliasMap, voterRow.name, entry.appearanceId);
     }
   }
 
@@ -1107,6 +1183,40 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     });
   }
 
+  const resolveLinkedName = (page: string, cell: string): AppearanceId | null => {
+    const wikiPageId = normalizedPageIdByTitle.get(normalizeWikiTitle(page));
+
+    if (wikiPageId === undefined) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unknown_castaway",
+          cell,
+          `Link "${page}" could not be resolved to a wiki page ID`,
+        ),
+      );
+
+      return null;
+    }
+
+    const entry = castEntryByPageId.get(wikiPageId);
+
+    if (entry === undefined) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unknown_castaway",
+          cell,
+          `Link "${page}" (wikiPageId ${wikiPageId}) does not match any castaway in this Season`,
+        ),
+      );
+
+      return null;
+    }
+
+    return entry.appearanceId;
+  };
+
   const resolveShortName = (rawName: string, cell: string): AppearanceId | null => {
     const key = normalizeShortName(rawName);
     const aliasMatches = aliasMap.get(key);
@@ -1175,6 +1285,13 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     return null;
   };
 
+  const resolveCellName = (
+    rawName: string,
+    page: string | null,
+    cell: string,
+  ): AppearanceId | null =>
+    page !== null ? resolveLinkedName(page, cell) : resolveShortName(rawName, cell);
+
   // Resolve each VoterRow to an Appearance and validate single-row / single-slot plain shape.
   const resolvedVoters: Array<{
     readonly rowNumber: number;
@@ -1212,7 +1329,7 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
       );
     }
 
-    const appearanceId = resolveShortName(voterRow.name, rowCell);
+    const appearanceId = resolveCellName(voterRow.name, voterRow.page, rowCell);
 
     if (appearanceId !== null) {
       if (seenVoterAppearances.has(appearanceId)) {
@@ -1427,11 +1544,27 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
       continue;
     }
 
+    const exitedVoter = resolvedVoters.find((voter) => voter.appearanceId === exitedAppearanceId);
+    const exitedVoteCell = exitedVoter?.cells[colIndex] ?? null;
+
+    const voteTableExitKind =
+      exitedVoteCell?.kind === "status"
+        ? mapVoteTableStatusToExitKind(exitedVoteCell.status)
+        : null;
+
+    const voteTableStatusCell =
+      exitedVoter !== undefined
+        ? `row ${exitedVoter.rowNumber} (${exitedVoter.name}) ${colCell}`
+        : null;
+
     const { kind: exitKind, day: exitDay } = mapFinishToExitKind(
       exitedEntry.castRow,
       exitedEntry.castaway.wikiPageId,
       episode.number,
       seasonSource,
+      votetableSource,
+      voteTableExitKind,
+      voteTableStatusCell,
       exitKindOverrideByKey,
       consumedExitKindKeys,
       flaggedExitKindKeys,
@@ -1441,6 +1574,7 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     const voteEntries: Array<{
       readonly voterAppearanceId: AppearanceId;
       readonly targetName: string;
+      readonly targetPage: string | null;
       readonly nullified: boolean;
       readonly groupKey: string;
       readonly cellLabel: string;
@@ -1475,6 +1609,7 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
         voteEntries.push({
           voterAppearanceId: voter.appearanceId,
           targetName: cell.target,
+          targetPage: cell.page,
           nullified: cell.nullified,
           groupKey: cell.groupKey,
           cellLabel,
@@ -1482,10 +1617,9 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
       }
     }
 
-    const isNoVote = NO_VOTE_TALLY_RE.test(column.tally.trim());
     exitOrder += 1;
 
-    if (isNoVote) {
+    if (!isTribalCouncilColumn(column)) {
       if (voteEntries.length > 0) {
         issues.push(
           makeIssue(
@@ -1562,7 +1696,11 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
         );
       }
 
-      const targetId = resolveShortName(voteEntry.targetName, voteEntry.cellLabel);
+      const targetId = resolveCellName(
+        voteEntry.targetName,
+        voteEntry.targetPage,
+        voteEntry.cellLabel,
+      );
 
       if (targetId === null) {
         continue;
@@ -1733,13 +1871,20 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
       }
 
       // A Juror's ballot spans all Finalist columns via colspan; collapse to one JuryVote after
-      // verifying every spanned cell agrees on the same target and is never nullified.
+      // verifying every spanned cell agrees on the same target and link, and is never nullified.
       const distinctTargets = new Set<string>();
+      const distinctPages = new Set<string | null>();
+      let firstVoteCell: Extract<VoteCell, { readonly kind: "vote" }> | null = null;
       let hasNullifiedJuryVote = false;
 
       for (const { cell } of voteCells) {
         if (cell.kind === "vote") {
+          if (firstVoteCell === null) {
+            firstVoteCell = cell;
+          }
+
           distinctTargets.add(cell.target.replace(/\s+/g, " ").trim());
+          distinctPages.add(cell.page === null ? null : normalizeWikiTitle(cell.page));
 
           if (cell.nullified) {
             hasNullifiedJuryVote = true;
@@ -1760,7 +1905,7 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
         continue;
       }
 
-      if (distinctTargets.size !== 1) {
+      if (distinctTargets.size !== 1 || distinctPages.size !== 1 || firstVoteCell === null) {
         issues.push(
           makeIssue(
             votetableSource,
@@ -1777,8 +1922,11 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
         continue;
       }
 
-      const finalistName = Array.from(distinctTargets)[0]!;
-      const finalistId = resolveShortName(finalistName, voteCells[0]!.cellLabel);
+      const finalistId = resolveCellName(
+        firstVoteCell.target,
+        firstVoteCell.page,
+        voteCells[0]!.cellLabel,
+      );
 
       if (finalistId === null) {
         continue;

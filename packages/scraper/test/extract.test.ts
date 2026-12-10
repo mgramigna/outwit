@@ -75,6 +75,7 @@ describe("extract: cast table", () => {
         expect(rows[0]).toEqual({
           row: 2,
           page: "Caleb Stone",
+          name: "Caleb Stone",
           age: 42,
           hometown: "Portland, Oregon",
           occupation: "Carpenter",
@@ -98,6 +99,7 @@ describe("extract: cast table", () => {
         expect(rows[1]).toEqual({
           row: 3,
           page: "Nadia Reid",
+          name: "Nadia Reid",
           age: 29,
           hometown: "Austin, Texas",
           occupation: "Nurse",
@@ -131,6 +133,7 @@ describe("extract: cast table", () => {
         expect(rows[4]).toEqual({
           row: 6,
           page: "Devon Park",
+          name: "Devon Park",
           age: 31,
           hometown: "Chicago, Illinois",
           occupation: null,
@@ -186,6 +189,23 @@ describe("extract: cast table", () => {
         },
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "preserves cast table printed name separately from wiki link target when they differ",
+    () =>
+      Effect.gen(function* () {
+        const html = (yield* readFixture("cast", "cameos-after-cast.html")).replace(
+          'title="Maya Lin">Maya Lin</a>',
+          'title="Maya Lin-Park">Maya Lin</a>',
+        );
+
+        const rows = yield* extractCastTable(html, castSource).pipe(Effect.provide(TestLayer));
+
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.page).toBe("Maya Lin-Park");
+        expect(rows[0]?.name).toBe("Maya Lin");
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("locates the cast table before any h3 Cameos section", () =>
@@ -632,11 +652,12 @@ describe("extract: vote table", () => {
         ]);
 
         // Maya: col 5 (Tessa) inherited tribeboxcolspan via about="#mwt42", cols 6-7 are jury_finalist.
+        expect(voteTable.voters[0]?.page).toBeNull();
         expect(voteTable.voters[0]?.cells).toEqual([
-          [{ kind: "vote", target: "Caleb", nullified: false, groupKey: "kestrel" }],
+          [{ kind: "vote", target: "Caleb", page: null, nullified: false, groupKey: "kestrel" }],
           [{ kind: "absent" }],
-          [{ kind: "vote", target: "Owen", nullified: false, groupKey: "vespera" }],
-          [{ kind: "vote", target: "Tessa", nullified: false, groupKey: "vespera" }],
+          [{ kind: "vote", target: "Owen", page: null, nullified: false, groupKey: "vespera" }],
+          [{ kind: "vote", target: "Tessa", page: null, nullified: false, groupKey: "vespera" }],
           [{ kind: "jury_finalist" }],
           [{ kind: "jury_finalist" }],
         ]);
@@ -644,12 +665,12 @@ describe("extract: vote table", () => {
         // Tessa: italic None in ep 4 -> no_vote, jury vote -> Maya.
         expect(voteTable.voters[2]?.cells[3]).toEqual([{ kind: "no_vote" }]);
         expect(voteTable.voters[2]?.cells[4]).toEqual([
-          { kind: "vote", target: "Maya", nullified: false, groupKey: "vespera" },
+          { kind: "vote", target: "Maya", page: null, nullified: false, groupKey: "vespera" },
         ]);
 
         // Owen: struck-through <s>Maya</s> in ep 3 -> nullified: true, out in ep 4, jury vote -> Maya.
         expect(voteTable.voters[3]?.cells[2]).toEqual([
-          { kind: "vote", target: "Maya", nullified: true, groupKey: "vespera" },
+          { kind: "vote", target: "Maya", page: null, nullified: true, groupKey: "vespera" },
         ]);
         expect(voteTable.voters[3]?.cells[3]).toEqual([{ kind: "out" }]);
 
@@ -657,6 +678,43 @@ describe("extract: vote table", () => {
         expect(voteTable.voters[4]?.cells[1]).toEqual([{ kind: "status", status: "Evacuated" }]);
         expect(voteTable.voters[4]?.cells[2]).toEqual([{ kind: "out" }]);
       }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("preserves wiki link targets on voter names, ballots, and Jury Vote picks", () =>
+    Effect.gen(function* () {
+      const html = (yield* readFixture("votetable", "plain-season.html"))
+        .replace(
+          "<td>Maya</td>",
+          '<td><a rel="mw:WikiLink" href="./Maya_Lin" title="Maya Lin">Maya</a></td>',
+        )
+        .replace(
+          `data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"kestrel"},"2":{"wt":"Caleb"}}}}]}'\n      >\n        Caleb`,
+          `data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"kestrel"},"2":{"wt":"Caleb"}}}}]}'\n      >\n        <a rel="mw:WikiLink" href="./Owen_Brooks" title="Owen Brooks">Caleb</a>`,
+        )
+        .replace(
+          `colspan="2"\n        data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Maya"}}}}]}'\n      >\n        Maya`,
+          `colspan="2"\n        data-mw='{"parts":[{"template":{"target":{"wt":"tribebox"},"params":{"1":{"wt":"vespera"},"2":{"wt":"Maya"}}}}]}'\n      >\n        <a rel="mw:WikiLink" href="./Maya_Lin" title="Maya Lin">Maya</a>`,
+        );
+
+      const voteTable = yield* extractVoteTable(html, votetableSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(voteTable.voters[0]?.name).toBe("Maya");
+      expect(voteTable.voters[0]?.page).toBe("Maya Lin");
+      expect(voteTable.voters[0]?.cells[0]).toEqual([
+        {
+          kind: "vote",
+          target: "Caleb",
+          page: "Owen Brooks",
+          nullified: false,
+          groupKey: "kestrel",
+        },
+      ]);
+      expect(voteTable.voters[2]?.cells[4]).toEqual([
+        { kind: "vote", target: "Maya", page: "Maya Lin", nullified: false, groupKey: "vespera" },
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("accepts colon-suffixed Voted Out: and Vote: label rows", () =>

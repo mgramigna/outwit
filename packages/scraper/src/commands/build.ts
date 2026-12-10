@@ -2,7 +2,8 @@ import { generateSeedSqlFromDir } from "@outwit/api/generator";
 import {
   AuthoredCastawaysFile,
   AuthoredSeasonFile,
-  type Castaway,
+  type CalendarDate,
+  Castaway,
   PositiveInt,
   type SeasonDataset,
 } from "@outwit/domain";
@@ -12,6 +13,7 @@ import type { SecureRandom } from "effect/crypto";
 import {
   CastawayFact,
   type SeasonIssue,
+  type SeasonNotice,
   SourceIssue,
   violationToIssue,
 } from "../assemble/schema.ts";
@@ -40,7 +42,14 @@ import { formatPrettyJson, writeFileAtomic } from "../fs-utils.ts";
 import type { HtmlParser } from "../html/parser.ts";
 import { Ledger } from "../ledger.ts";
 import { Manifests } from "../manifest.ts";
-import { emptySeasonOverrides } from "../overrides/schema.ts";
+import { applyVoteCellCorrections, applyVotedOutCorrections } from "../overrides/apply.ts";
+import {
+  type AliasSupplement,
+  type CorrectionOverride,
+  emptySeasonOverrides,
+  formatCorrectionKey,
+  SeasonOverrides,
+} from "../overrides/schema.ts";
 import { Overrides } from "../overrides/service.ts";
 import {
   BlockedSeasonSummary,
@@ -174,6 +183,289 @@ interface ReferencedLink {
   readonly cell: string;
 }
 
+interface CandidatePublishedSeason {
+  readonly season: SeasonDataset;
+  readonly castaways: ReadonlyArray<Castaway>;
+  readonly notices: ReadonlyArray<SeasonNotice>;
+  readonly title: string | null;
+  readonly castawayFactsByPageId: ReadonlyMap<number, CastawayFact>;
+  readonly overrides: SeasonOverrides;
+}
+
+type BirthDateOverrideEntry =
+  | {
+      readonly kind: "takedown";
+      readonly seasonNumber: number;
+    }
+  | {
+      readonly kind: "correction";
+      readonly seasonNumber: number;
+      readonly value: CalendarDate | null;
+      readonly fact: CastawayFact;
+      readonly override: CorrectionOverride;
+    };
+
+interface ReconciledPublishedCastaways {
+  readonly published: ReadonlyArray<CandidatePublishedSeason>;
+  readonly blockedBySeason: ReadonlyMap<number, ReadonlyArray<SourceIssue>>;
+  readonly reconciledBirthDateByPageId: ReadonlyMap<number, CalendarDate | null>;
+}
+
+// Reconciles shared Castaway facts (currently `birthDate`) across all candidate published Seasons
+// independently of Season build order (ADR 0008, ADR 0009):
+// - A `nullField` takedown in any published Season holds in `castaways.json` (`birthDate: null`),
+//   and any other Season with a non-null `castaway:birthDate` Correction for that Castaway is
+//   blocked with `override_conflict`.
+// - Otherwise, if one or more Seasons apply a `castaway:birthDate` Correction and all agree on the
+//   same value, that value holds in `castaways.json`; if they disagree, all conflicting Seasons
+//   are blocked with `override_conflict` so no override is silently lost.
+const reconcilePublishedCastaways = (
+  candidates: ReadonlyArray<CandidatePublishedSeason>,
+): ReconciledPublishedCastaways => {
+  const blockedBySeason = new Map<number, Array<SourceIssue>>();
+
+  const addConflict = (seasonNumber: number, issue: SourceIssue): void => {
+    const existing = blockedBySeason.get(seasonNumber);
+
+    if (existing === undefined) {
+      blockedBySeason.set(seasonNumber, [issue]);
+    } else {
+      existing.push(issue);
+    }
+  };
+
+  let surviving = [...candidates];
+  let reconciledBirthDateByPageId = new Map<number, CalendarDate | null>();
+
+  // Fixed-point loop ensures a Season blocked for one Castaway conflict does not leave its
+  // other Castaway overrides applied to surviving Seasons.
+  while (true) {
+    const entriesByPageId = new Map<number, Array<BirthDateOverrideEntry>>();
+
+    for (const candidate of surviving) {
+      const seasonNumber = candidate.season.number;
+      const seasonPageIds = new Set(candidate.castaways.map((castaway) => castaway.wikiPageId));
+      const takedownPageIds = new Set<number>();
+      const correctionByPageId = new Map<number, CorrectionOverride>();
+
+      for (const override of candidate.overrides.overrides) {
+        if (override.kind === "nullField" && override.field === "birthDate") {
+          takedownPageIds.add(override.wikiPageId);
+        } else if (
+          override.kind === "correction" &&
+          override.patch.table === "castaway" &&
+          override.patch.field === "birthDate"
+        ) {
+          correctionByPageId.set(override.patch.wikiPageId, override);
+        }
+      }
+
+      for (const castaway of candidate.castaways) {
+        const pageId = castaway.wikiPageId;
+
+        if (!seasonPageIds.has(pageId)) {
+          continue;
+        }
+
+        const bucket = entriesByPageId.get(pageId) ?? [];
+
+        if (!entriesByPageId.has(pageId)) {
+          entriesByPageId.set(pageId, bucket);
+        }
+
+        if (takedownPageIds.has(pageId)) {
+          bucket.push({ kind: "takedown", seasonNumber });
+        } else {
+          const correction = correctionByPageId.get(pageId);
+          const fact = candidate.castawayFactsByPageId.get(pageId);
+
+          if (correction !== undefined && fact !== undefined) {
+            bucket.push({
+              kind: "correction",
+              seasonNumber,
+              value: castaway.birthDate,
+              fact,
+              override: correction,
+            });
+          }
+        }
+      }
+    }
+
+    const nextReconciled = new Map<number, CalendarDate | null>();
+    const newlyBlockedSeasons = new Set<number>();
+
+    for (const [pageId, entries] of entriesByPageId) {
+      const takedowns = entries
+        .filter(
+          (entry): entry is Extract<BirthDateOverrideEntry, { readonly kind: "takedown" }> =>
+            entry.kind === "takedown",
+        )
+        .toSorted((a, b) => a.seasonNumber - b.seasonNumber);
+
+      const corrections = entries
+        .filter(
+          (entry): entry is Extract<BirthDateOverrideEntry, { readonly kind: "correction" }> =>
+            entry.kind === "correction",
+        )
+        .toSorted((a, b) => a.seasonNumber - b.seasonNumber);
+
+      if (takedowns.length > 0) {
+        nextReconciled.set(pageId, null);
+
+        const takedownSeasonList = takedowns.map((entry) => entry.seasonNumber).join(", ");
+
+        for (const correction of corrections) {
+          if (correction.value !== null) {
+            newlyBlockedSeasons.add(correction.seasonNumber);
+            addConflict(
+              correction.seasonNumber,
+              SourceIssue.make({
+                stage: "override",
+                errorKind: "override_conflict",
+                page: correction.fact.name,
+                revId: correction.fact.revId,
+                cell: formatCorrectionKey(correction.override.patch),
+                detail: `birthDate Correction in Season ${correction.seasonNumber} (${JSON.stringify(correction.value)}) conflicts with birthDate nullField takedown in Season(s) ${takedownSeasonList}`,
+              }),
+            );
+          }
+        }
+
+        continue;
+      }
+
+      if (corrections.length > 0) {
+        const distinctValues = new Set(corrections.map((entry) => entry.value));
+
+        if (distinctValues.size === 1) {
+          nextReconciled.set(pageId, corrections[0]!.value);
+        } else {
+          const summary = corrections
+            .map((entry) => `Season ${entry.seasonNumber}=${JSON.stringify(entry.value)}`)
+            .join(", ");
+
+          for (const correction of corrections) {
+            newlyBlockedSeasons.add(correction.seasonNumber);
+            addConflict(
+              correction.seasonNumber,
+              SourceIssue.make({
+                stage: "override",
+                errorKind: "override_conflict",
+                page: correction.fact.name,
+                revId: correction.fact.revId,
+                cell: formatCorrectionKey(correction.override.patch),
+                detail: `birthDate Correction conflicts across Seasons (${summary})`,
+              }),
+            );
+          }
+        }
+      }
+    }
+
+    reconciledBirthDateByPageId = nextReconciled;
+
+    if (newlyBlockedSeasons.size === 0) {
+      break;
+    }
+
+    surviving = surviving.filter((candidate) => !newlyBlockedSeasons.has(candidate.season.number));
+  }
+
+  return {
+    published: surviving,
+    blockedBySeason,
+    reconciledBirthDateByPageId,
+  };
+};
+
+const resolveReferencedLinks = Effect.fn("Build.resolveReferencedLinks")(function* (
+  links: ReadonlyArray<ReferencedLink>,
+  castawayPageIdByNormalizedTitle: ReadonlyMap<string, number>,
+  castawayPinByPageId: ReadonlyMap<number, SharedManifestPage>,
+  pageIdByTitle: Map<string, number>,
+  seasonIssues: Array<SeasonIssue>,
+): Effect.fn.Return<void, WikiClientError, WikiClient> {
+  const wikiClient = yield* WikiClient;
+  const unresolvedByNormalized = new Map<string, ReferencedLink>();
+
+  for (const link of links) {
+    if (pageIdByTitle.has(link.normalizedTitle)) {
+      continue;
+    }
+
+    const directPageId = castawayPageIdByNormalizedTitle.get(link.normalizedTitle);
+
+    if (directPageId !== undefined) {
+      pageIdByTitle.set(link.normalizedTitle, directPageId);
+    } else if (!unresolvedByNormalized.has(link.normalizedTitle)) {
+      unresolvedByNormalized.set(link.normalizedTitle, link);
+    }
+  }
+
+  // Resolve any redirected link titles that did not directly match a canonical title in
+  // shared.json, without ever moving a manifest pin.
+  if (unresolvedByNormalized.size === 0) {
+    return;
+  }
+
+  const unresolvedLinks = Array.from(unresolvedByNormalized.values());
+
+  const resolvedPages = yield* wikiClient
+    .resolvePages(unresolvedLinks.map((link) => link.rawTitle))
+    .pipe(
+      Effect.map(Result.succeed),
+      Effect.catchTag("WikiPageNotFoundError", (error) => Effect.succeed(Result.fail(error))),
+    );
+
+  if (Result.isFailure(resolvedPages)) {
+    const error = resolvedPages.failure;
+
+    const matchedLink =
+      unresolvedByNormalized.get(normalizeWikiTitle(error.requestedTitle)) ?? unresolvedLinks[0]!;
+
+    seasonIssues.push(
+      SourceIssue.make({
+        stage: "link",
+        errorKind: "missing_page",
+        page: matchedLink.source.page,
+        revId: matchedLink.source.revId,
+        cell: matchedLink.cell,
+        detail: `Link "${error.requestedTitle}" could not be resolved: ${error.reason}`,
+      }),
+    );
+
+    return;
+  }
+
+  for (let i = 0; i < unresolvedLinks.length; i++) {
+    const link = unresolvedLinks[i]!;
+    const resolved = resolvedPages.success[i];
+
+    if (resolved === undefined) {
+      continue;
+    }
+
+    if (!castawayPinByPageId.has(resolved.pageId)) {
+      seasonIssues.push(
+        SourceIssue.make({
+          stage: "link",
+          errorKind: "unpinned_castaway",
+          page: link.source.page,
+          revId: link.source.revId,
+          cell: link.cell,
+          detail: `Link "${link.rawTitle}" resolved to "${resolved.title}" (pageId ${resolved.pageId}), which is not pinned in shared.json`,
+        }),
+      );
+
+      continue;
+    }
+
+    pageIdByTitle.set(link.normalizedTitle, resolved.pageId);
+    pageIdByTitle.set(normalizeWikiTitle(resolved.title), resolved.pageId);
+  }
+});
+
 export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
   options?: BuildDatasetOptions,
 ): Effect.fn.Return<
@@ -201,7 +493,6 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
   const ledgerService = yield* Ledger;
   const overridesService = yield* Overrides;
   const cache = yield* RevisionCache;
-  const wikiClient = yield* WikiClient;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
@@ -332,10 +623,11 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
     return outcome;
   });
 
-  // Track Castaways minted for published Seasons only, keyed by wikiPageId so Returnees share one
-  // CastawayId across Seasons while blocked-only Castaways stay out of castaways.json.
-  const publishedCastawaysByPageId = new Map<number, Castaway>();
-  const publishedSeasons: Array<SeasonDataset> = [];
+  // Track CastawayIds minted for candidate published Seasons so Returnees share one CastawayId
+  // across newly-published Seasons; shared Castaway facts reconcile after all Seasons run.
+  const runCastawaysByPageId = new Map<number, Castaway>();
+  const candidatePublished: Array<CandidatePublishedSeason> = [];
+  const keptBlockedSeasons: Array<SeasonDataset> = [];
   const seasonReports: Array<BuildSeasonSummary> = [...leftOutEntries];
 
   for (const manifest of attemptedManifests) {
@@ -403,14 +695,62 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
       seasonIssues.push(extractErrorToIssue(seasonInfoboxResult.failure));
     }
 
+    const decodedOverrides = Result.isSuccess(overridesResult)
+      ? Option.getOrElse(overridesResult.success, () => emptySeasonOverrides)
+      : emptySeasonOverrides;
+
+    const votedOutCorrections: Array<CorrectionOverride> = [];
+    const voteCellCorrections: Array<CorrectionOverride> = [];
+    const aliasSupplements: Array<AliasSupplement> = [];
+
+    for (const override of decodedOverrides.overrides) {
+      if (
+        override.kind === "correction" &&
+        override.patch.table === "votetable" &&
+        override.patch.field === "votedOut"
+      ) {
+        votedOutCorrections.push(override);
+      } else if (
+        override.kind === "correction" &&
+        override.patch.table === "votetable" &&
+        (override.patch.field === "cell" || override.patch.field === "juryCell")
+      ) {
+        voteCellCorrections.push(override);
+      } else if (override.kind === "alias") {
+        aliasSupplements.push(override);
+      }
+    }
+
+    let workingVoteTable = Result.isSuccess(votetableResult) ? votetableResult.success : null;
+    let appliedVotedOutCorrections = false;
+    let appliedVoteCellCorrections = false;
+
+    // Apply Voted Out Corrections before resolving Voted Out links so a valid Correction repairs
+    // a broken link and a stale Correction's key still appears in the build report.
+    if (
+      workingVoteTable !== null &&
+      Result.isSuccess(overridesResult) &&
+      votedOutCorrections.length > 0
+    ) {
+      const patched = applyVotedOutCorrections(
+        workingVoteTable,
+        votetableSource,
+        votedOutCorrections,
+      );
+
+      workingVoteTable = patched.voteTable;
+      seasonIssues.push(...patched.issues);
+      appliedVotedOutCorrections = true;
+    }
+
     const pageIdByTitle = new Map<string, number>();
     const castawaysByPageId = new Map<number, CastawayFact>();
 
     if (Result.isSuccess(castResult)) {
-      const referencedLinks: Array<ReferencedLink> = [];
+      const preCellLinks: Array<ReferencedLink> = [];
 
       for (const castRow of castResult.success) {
-        referencedLinks.push({
+        preCellLinks.push({
           rawTitle: castRow.page,
           normalizedTitle: normalizeWikiTitle(castRow.page),
           source: seasonSource,
@@ -418,10 +758,10 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
         });
       }
 
-      if (Result.isSuccess(votetableResult)) {
-        for (const column of votetableResult.success.columns) {
+      if (workingVoteTable !== null) {
+        for (const column of workingVoteTable.columns) {
           if (column.votedOut.page !== null && !column.votedOut.marker) {
-            referencedLinks.push({
+            preCellLinks.push({
               rawTitle: column.votedOut.page,
               normalizedTitle: normalizeWikiTitle(column.votedOut.page),
               source: votetableSource,
@@ -429,78 +769,26 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
             });
           }
         }
-      }
 
-      const unresolvedByNormalized = new Map<string, ReferencedLink>();
-
-      for (const link of referencedLinks) {
-        const directPageId = castawayPageIdByNormalizedTitle.get(link.normalizedTitle);
-
-        if (directPageId !== undefined) {
-          pageIdByTitle.set(link.normalizedTitle, directPageId);
-        } else if (!unresolvedByNormalized.has(link.normalizedTitle)) {
-          unresolvedByNormalized.set(link.normalizedTitle, link);
-        }
-      }
-
-      // Resolve any redirected link titles that did not directly match a canonical title in
-      // shared.json, without ever moving a manifest pin.
-      if (unresolvedByNormalized.size > 0) {
-        const unresolvedLinks = Array.from(unresolvedByNormalized.values());
-
-        const resolvedPages = yield* wikiClient
-          .resolvePages(unresolvedLinks.map((link) => link.rawTitle))
-          .pipe(
-            Effect.map(Result.succeed),
-            Effect.catchTag("WikiPageNotFoundError", (error) => Effect.succeed(Result.fail(error))),
-          );
-
-        if (Result.isFailure(resolvedPages)) {
-          const error = resolvedPages.failure;
-
-          const matchedLink =
-            unresolvedByNormalized.get(normalizeWikiTitle(error.requestedTitle)) ??
-            unresolvedLinks[0]!;
-
-          seasonIssues.push(
-            SourceIssue.make({
-              stage: "link",
-              errorKind: "missing_page",
-              page: matchedLink.source.page,
-              revId: matchedLink.source.revId,
-              cell: matchedLink.cell,
-              detail: `Link "${error.requestedTitle}" could not be resolved: ${error.reason}`,
-            }),
-          );
-        } else {
-          for (let i = 0; i < unresolvedLinks.length; i++) {
-            const link = unresolvedLinks[i]!;
-            const resolved = resolvedPages.success[i];
-
-            if (resolved === undefined) {
-              continue;
-            }
-
-            if (!castawayPinByPageId.has(resolved.pageId)) {
-              seasonIssues.push(
-                SourceIssue.make({
-                  stage: "link",
-                  errorKind: "unpinned_castaway",
-                  page: link.source.page,
-                  revId: link.source.revId,
-                  cell: link.cell,
-                  detail: `Link "${link.rawTitle}" resolved to "${resolved.title}" (pageId ${resolved.pageId}), which is not pinned in shared.json`,
-                }),
-              );
-
-              continue;
-            }
-
-            pageIdByTitle.set(link.normalizedTitle, resolved.pageId);
-            pageIdByTitle.set(normalizeWikiTitle(resolved.title), resolved.pageId);
+        for (const voterRow of workingVoteTable.voters) {
+          if (voterRow.page !== null) {
+            preCellLinks.push({
+              rawTitle: voterRow.page,
+              normalizedTitle: normalizeWikiTitle(voterRow.page),
+              source: votetableSource,
+              cell: `row ${voterRow.rows[0]!} (${voterRow.name})`,
+            });
           }
         }
       }
+
+      yield* resolveReferencedLinks(
+        preCellLinks,
+        castawayPageIdByNormalizedTitle,
+        castawayPinByPageId,
+        pageIdByTitle,
+        seasonIssues,
+      );
 
       const seasonCastPageIds = new Set<number>();
 
@@ -527,6 +815,63 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
           castawaysByPageId.set(pageId, factResult.success);
         }
       }
+
+      if (
+        workingVoteTable !== null &&
+        Result.isSuccess(overridesResult) &&
+        voteCellCorrections.length > 0 &&
+        seasonIssues.length === 0
+      ) {
+        const patchedCells = applyVoteCellCorrections({
+          cast: castResult.success,
+          voteTable: workingVoteTable,
+          votetableSource,
+          pageIdByTitle,
+          castawaysByPageId,
+          corrections: voteCellCorrections,
+          aliasSupplements,
+        });
+
+        workingVoteTable = patchedCells.voteTable;
+        seasonIssues.push(...patchedCells.issues);
+        appliedVoteCellCorrections = true;
+      }
+
+      if (workingVoteTable !== null) {
+        const ballotLinks: Array<ReferencedLink> = [];
+
+        for (const voterRow of workingVoteTable.voters) {
+          const rowNumber = voterRow.rows[0]!;
+
+          for (let colIndex = 0; colIndex < workingVoteTable.columns.length; colIndex++) {
+            const column = workingVoteTable.columns[colIndex]!;
+            const slot = voterRow.cells[colIndex];
+
+            if (slot === undefined) {
+              continue;
+            }
+
+            for (const cell of slot) {
+              if (cell.kind === "vote" && cell.page !== null) {
+                ballotLinks.push({
+                  rawTitle: cell.page,
+                  normalizedTitle: normalizeWikiTitle(cell.page),
+                  source: votetableSource,
+                  cell: `row ${rowNumber} (${voterRow.name}) col ${column.col} (ep ${column.episode})`,
+                });
+              }
+            }
+          }
+        }
+
+        yield* resolveReferencedLinks(
+          ballotLinks,
+          castawayPageIdByNormalizedTitle,
+          castawayPinByPageId,
+          pageIdByTitle,
+          seasonIssues,
+        );
+      }
     }
 
     if (
@@ -534,7 +879,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
       Result.isFailure(overridesResult) ||
       Result.isFailure(castResult) ||
       Result.isFailure(epguideResult) ||
-      Result.isFailure(votetableResult) ||
+      workingVoteTable === null ||
       Result.isFailure(seasonInfoboxResult)
     ) {
       const [firstIssue, ...restIssues] = seasonIssues;
@@ -554,6 +899,28 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
       continue;
     }
 
+    const pipelineOverrides = SeasonOverrides.make({
+      overrides: decodedOverrides.overrides.filter((override) => {
+        if (override.kind !== "correction" || override.patch.table !== "votetable") {
+          return true;
+        }
+
+        if (appliedVotedOutCorrections && override.patch.field === "votedOut") {
+          return false;
+        }
+
+        if (
+          appliedVoteCellCorrections &&
+          (override.patch.field === "cell" || override.patch.field === "juryCell")
+        ) {
+          return false;
+        }
+
+        return true;
+      }),
+      acknowledgements: decodedOverrides.acknowledgements,
+    });
+
     const tables = SeasonExtractedTables.make({
       season: manifest.season,
       pages: {
@@ -563,7 +930,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
       },
       cast: castResult.success,
       episodes: epguideResult.success,
-      voteTable: votetableResult.success,
+      voteTable: workingVoteTable,
     });
 
     const outcome = yield* runSeasonPipeline({
@@ -572,9 +939,9 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
       pageIdByTitle,
       castawaysByPageId,
       tribeColors,
-      overrides: Option.getOrElse(overridesResult.success, () => emptySeasonOverrides),
+      overrides: pipelineOverrides,
       ledger: committedLedger,
-      existingCastawaysByPageId: publishedCastawaysByPageId,
+      existingCastawaysByPageId: runCastawaysByPageId,
     });
 
     if (outcome.status === "blocked") {
@@ -597,13 +964,13 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
           (issue) => issue.kind === "source" && issue.errorKind === CASTAWAY_PAGE_ID_CHANGED,
         )
       ) {
-        publishedSeasons.push(committedSeason);
+        keptBlockedSeasons.push(committedSeason);
 
         for (const appearance of committedSeason.appearances) {
           const castaway = committedCastawaysById.get(appearance.castawayId);
 
-          if (castaway !== undefined && !publishedCastawaysByPageId.has(castaway.wikiPageId)) {
-            publishedCastawaysByPageId.set(castaway.wikiPageId, castaway);
+          if (castaway !== undefined && !runCastawaysByPageId.has(castaway.wikiPageId)) {
+            runCastawaysByPageId.set(castaway.wikiPageId, castaway);
           }
         }
       }
@@ -611,32 +978,95 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
       continue;
     }
 
-    publishedSeasons.push(outcome.season);
-
     for (const castaway of outcome.castaways) {
-      publishedCastawaysByPageId.set(castaway.wikiPageId, castaway);
+      if (!runCastawaysByPageId.has(castaway.wikiPageId)) {
+        runCastawaysByPageId.set(castaway.wikiPageId, castaway);
+      }
     }
 
-    const totalVotes = outcome.season.tribalCouncils.reduce(
+    candidatePublished.push({
+      season: outcome.season,
+      castaways: outcome.castaways,
+      notices: outcome.notices,
+      title: seasonTitle,
+      castawayFactsByPageId: castawaysByPageId,
+      overrides: decodedOverrides,
+    });
+  }
+
+  const reconciled = reconcilePublishedCastaways(candidatePublished);
+  const publishedSeasons: Array<SeasonDataset> = [];
+  const publishedCastawaysByPageId = new Map<number, Castaway>();
+
+  for (const candidate of candidatePublished) {
+    const conflictIssues = reconciled.blockedBySeason.get(candidate.season.number);
+
+    if (conflictIssues !== undefined && conflictIssues.length > 0) {
+      const [firstIssue, ...restIssues] = conflictIssues;
+
+      if (firstIssue !== undefined) {
+        seasonReports.push(
+          BlockedSeasonSummary.make({
+            season: candidate.season.number,
+            title: candidate.title,
+            issues: [firstIssue, ...restIssues],
+          }),
+        );
+      }
+
+      continue;
+    }
+
+    publishedSeasons.push(candidate.season);
+
+    for (const castaway of candidate.castaways) {
+      const birthDate = reconciled.reconciledBirthDateByPageId.has(castaway.wikiPageId)
+        ? reconciled.reconciledBirthDateByPageId.get(castaway.wikiPageId)!
+        : castaway.birthDate;
+
+      publishedCastawaysByPageId.set(
+        castaway.wikiPageId,
+        Castaway.make({
+          id: castaway.id,
+          name: castaway.name,
+          birthDate,
+          wikiPageId: castaway.wikiPageId,
+        }),
+      );
+    }
+
+    const totalVotes = candidate.season.tribalCouncils.reduce(
       (sum, council) => sum + council.votes.length,
       0,
     );
 
     seasonReports.push(
       PublishedSeasonSummary.make({
-        season: outcome.season.number,
-        title: outcome.season.title,
-        appearances: outcome.season.appearances.length,
-        episodes: outcome.season.episodes.length,
-        tribes: outcome.season.tribes.length,
-        phases: outcome.season.phases.length,
-        tribalCouncils: outcome.season.tribalCouncils.length,
+        season: candidate.season.number,
+        title: candidate.season.title,
+        appearances: candidate.season.appearances.length,
+        episodes: candidate.season.episodes.length,
+        tribes: candidate.season.tribes.length,
+        phases: candidate.season.phases.length,
+        tribalCouncils: candidate.season.tribalCouncils.length,
         votes: totalVotes,
-        exits: outcome.season.exits.length,
-        juryVotes: outcome.season.finalTribalCouncil?.juryVotes.length ?? 0,
-        notices: outcome.notices,
+        exits: candidate.season.exits.length,
+        juryVotes: candidate.season.finalTribalCouncil?.juryVotes.length ?? 0,
+        notices: candidate.notices,
       }),
     );
+  }
+
+  for (const committedSeason of keptBlockedSeasons) {
+    publishedSeasons.push(committedSeason);
+
+    for (const appearance of committedSeason.appearances) {
+      const castaway = committedCastawaysById.get(appearance.castawayId);
+
+      if (castaway !== undefined && !publishedCastawaysByPageId.has(castaway.wikiPageId)) {
+        publishedCastawaysByPageId.set(castaway.wikiPageId, castaway);
+      }
+    }
   }
 
   // Keep only Castaways that have at least one published Appearance.
