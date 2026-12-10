@@ -176,6 +176,7 @@ export function validateDataset(
   }
 
   const idsByValue = new Map<string, Array<string>>();
+  const wikiPageIds = new Map<number, Array<string>>();
   const castawayIds = new Set<CastawayId>();
 
   for (let index = 0; index < castaways.length; index++) {
@@ -190,6 +191,11 @@ export function validateDataset(
       idsByValue,
       castaway.id,
       formatViolationPath(CASTAWAYS_FILE_PATH, `castaways[${index}].id`),
+    );
+    recordOccurrence(
+      wikiPageIds,
+      castaway.wikiPageId,
+      formatViolationPath(CASTAWAYS_FILE_PATH, `castaways[${index}].wikiPageId`),
     );
   }
 
@@ -219,6 +225,13 @@ export function validateDataset(
   collectDuplicateViolations(
     idsByValue,
     (id, otherPaths) => `Duplicate ID "${id}" (also used at ${otherPaths.join(", ")})`,
+    violations,
+  );
+
+  collectDuplicateViolations(
+    wikiPageIds,
+    (wikiPageId, otherPaths) =>
+      `Duplicate wikiPageId ${wikiPageId} (also used at ${otherPaths.join(", ")})`,
     violations,
   );
 

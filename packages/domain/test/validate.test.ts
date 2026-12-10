@@ -51,6 +51,26 @@ describe("validateDataset", () => {
     expect(result.success.castaways).toHaveLength(9);
   });
 
+  it("accepts a valid empty dataset with no Castaways and no Seasons", () => {
+    const result = validateDataset([
+      {
+        path: "castaways.json",
+        content: {
+          $schema: "./schema/castaways.schema.json",
+          castaways: [],
+        },
+      },
+    ]);
+
+    expect(Result.isSuccess(result)).toBe(true);
+
+    if (Result.isFailure(result)) {
+      return;
+    }
+
+    expect(result.success).toEqual({ castaways: [], seasons: [] });
+  });
+
   describe("files and schema decoding", () => {
     it("reports missing castaways.json at path castaways.json", () => {
       const fixture = createBaseDatasetFixture();
@@ -150,6 +170,7 @@ describe("validateDataset", () => {
         id: makeId("cst", 999),
         name: "Orphan Player",
         birthDate: null,
+        wikiPageId: 10999,
       });
 
       const exitedInTc1 = at(fixture.season2.appearances, 2).id;
@@ -1027,6 +1048,7 @@ describe("validateDataset", () => {
         id: orphanId,
         name: "No Season",
         birthDate: null,
+        wikiPageId: 10777,
       });
 
       const violations = expectViolations(fixture.toFiles());
@@ -1037,6 +1059,64 @@ describe("validateDataset", () => {
           message: expect.stringContaining(orphanId),
         }),
       );
+    });
+
+    it("rejects two Castaways with the same wikiPageId", () => {
+      const fixture = createBaseDatasetFixture();
+      const duplicateWikiPageId = at(fixture.castawaysFile.castaways, 0).wikiPageId;
+
+      at(fixture.castawaysFile.castaways, 1).wikiPageId = duplicateWikiPageId;
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "castaways.json › castaways[0].wikiPageId",
+          message: expect.stringContaining(String(duplicateWikiPageId)),
+        }),
+      );
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "castaways.json › castaways[1].wikiPageId",
+          message: expect.stringContaining(String(duplicateWikiPageId)),
+        }),
+      );
+    });
+
+    it("rejects missing or non-positive-integer wikiPageId on a Castaway", () => {
+      const fixture = createBaseDatasetFixture();
+      const [first, second, third, fourth, ...rest] = fixture.castawaysFile.castaways;
+
+      if (
+        first === undefined ||
+        second === undefined ||
+        third === undefined ||
+        fourth === undefined
+      ) {
+        throw new Error("Expected at least four castaways in fixture");
+      }
+
+      const castawaysWithInvalidWikiPageIds = [
+        { id: first.id, name: first.name, birthDate: first.birthDate },
+        { ...second, wikiPageId: 0 },
+        { ...third, wikiPageId: -42 },
+        { ...fourth, wikiPageId: 12.5 },
+        ...rest,
+      ];
+
+      const violations = expectViolations([
+        { path: "castaways.json", content: { castaways: castawaysWithInvalidWikiPageIds } },
+        { path: "seasons/1.json", content: fixture.season1 },
+        { path: "seasons/2.json", content: fixture.season2 },
+      ]);
+
+      const paths = violations.map((violation) => violation.path);
+
+      expect(paths).toContain("castaways.json › castaways[0].wikiPageId");
+      expect(paths).toContain("castaways.json › castaways[1].wikiPageId");
+      expect(paths).toContain("castaways.json › castaways[2].wikiPageId");
+      expect(paths).toContain("castaways.json › castaways[3].wikiPageId");
     });
   });
 });
@@ -1074,5 +1154,18 @@ describe("JSON schema generators", () => {
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(schema.additionalProperties).toBe(false);
     expect(schema.required).toEqual(["castaways"]);
+    expect(schema.properties).toMatchObject({
+      castaways: {
+        items: {
+          required: ["id", "name", "birthDate", "wikiPageId"],
+          properties: {
+            wikiPageId: {
+              type: "integer",
+              allOf: [expect.objectContaining({ minimum: 1 })],
+            },
+          },
+        },
+      },
+    });
   });
 });

@@ -18,11 +18,13 @@ export const CastawayAppearance = AppearanceSummary.pipe(
 
 export interface CastawayAppearance extends Schema.Schema.Type<typeof CastawayAppearance> {}
 
-export const CastawayDetail = Castaway.pipe(
-  Schema.fieldsAssign({
-    appearances: Schema.Array(CastawayAppearance),
-  }),
-).annotate({ identifier: "CastawayDetail" });
+// `wikiPageId` is dataset-only (ADR 0007) and never exposed by the API.
+export const CastawayDetail = Schema.Struct({
+  id: Castaway.fields.id,
+  name: Castaway.fields.name,
+  birthDate: Castaway.fields.birthDate,
+  appearances: Schema.Array(CastawayAppearance),
+}).annotate({ identifier: "CastawayDetail" });
 
 export interface CastawayDetail extends Schema.Schema.Type<typeof CastawayDetail> {}
 

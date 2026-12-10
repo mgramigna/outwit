@@ -32,12 +32,25 @@
                 "type": "null"
               }
             ]
+          },
+          "wikiPageId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "an integer",
+            "allOf": [
+              {
+                "minimum": 1,
+                "description": "a value greater than or equal to 1"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "name",
-          "birthDate"
+          "birthDate",
+          "wikiPageId"
         ],
         "additionalProperties": false
       }

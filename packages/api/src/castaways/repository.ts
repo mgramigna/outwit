@@ -41,6 +41,12 @@ const CASTAWAY_APPEARANCE_COLUMNS = `
   s.title AS seasonTitle
 `;
 
+const CastawayRow = Schema.Struct({
+  id: Castaway.fields.id,
+  name: Castaway.fields.name,
+  birthDate: Castaway.fields.birthDate,
+});
+
 const CastawayListRequest = Schema.Struct({
   limit: PositiveInt,
   after: Schema.optional(Schema.Tuple([Schema.NonEmptyString, Schema.NonEmptyString])),
@@ -101,7 +107,7 @@ export const CastawayRepositoryLive = Layer.effect(
     // Ordered by (name, id), backed by the castaway_name_id index.
     const listCastaways = SqlSchema.findAll({
       Request: CastawayListRequest,
-      Result: Castaway,
+      Result: CastawayRow,
       execute: (request) => sql`
         SELECT ${sql.literal(CASTAWAY_COLUMNS)}
         FROM castaway
@@ -132,7 +138,7 @@ export const CastawayRepositoryLive = Layer.effect(
 
     const findCastawayById = SqlSchema.findOneOption({
       Request: CastawayId,
-      Result: Castaway,
+      Result: CastawayRow,
       execute: (id) => sql`
         SELECT ${sql.literal(CASTAWAY_COLUMNS)}
         FROM castaway
