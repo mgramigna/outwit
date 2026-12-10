@@ -270,6 +270,8 @@ const withSeasonInfobox = (
     readonly premiereDate: SeasonInfobox["premiereDate"];
     readonly finaleDate: SeasonInfobox["finaleDate"];
     readonly dayCount: SeasonInfobox["dayCount"];
+    readonly survivors: SeasonInfobox["survivors"];
+    readonly episodes: SeasonInfobox["episodes"];
   }>,
 ): SeasonInfobox =>
   SeasonInfobox.make({
@@ -279,6 +281,8 @@ const withSeasonInfobox = (
     premiereDate: update.premiereDate !== undefined ? update.premiereDate : infobox.premiereDate,
     finaleDate: update.finaleDate !== undefined ? update.finaleDate : infobox.finaleDate,
     dayCount: update.dayCount !== undefined ? update.dayCount : infobox.dayCount,
+    survivors: update.survivors !== undefined ? update.survivors : infobox.survivors,
+    episodes: update.episodes !== undefined ? update.episodes : infobox.episodes,
   });
 
 interface VoteTableColumnIndex {
@@ -1648,6 +1652,60 @@ export const applyCorrections = Effect.fn("Overrides.applyCorrections")(function
 
             if (targetClaimed && matched) {
               seasonInfobox = withSeasonInfobox(seasonInfobox, { dayCount: patch.value });
+            }
+
+            break;
+          }
+
+          case "survivors": {
+            const targetClaimed = claimCorrectionTarget(
+              seenTargets,
+              seasonSource,
+              override,
+              key,
+              issues,
+            );
+
+            const matched = checkCorrectionMatch(
+              seasonSource,
+              override,
+              key,
+              originalSeasonInfobox.survivors,
+              patch.expected,
+              patch.value,
+              eqStrict,
+              issues,
+            );
+
+            if (targetClaimed && matched) {
+              seasonInfobox = withSeasonInfobox(seasonInfobox, { survivors: patch.value });
+            }
+
+            break;
+          }
+
+          case "episodes": {
+            const targetClaimed = claimCorrectionTarget(
+              seenTargets,
+              seasonSource,
+              override,
+              key,
+              issues,
+            );
+
+            const matched = checkCorrectionMatch(
+              seasonSource,
+              override,
+              key,
+              originalSeasonInfobox.episodes,
+              patch.expected,
+              patch.value,
+              eqStrict,
+              issues,
+            );
+
+            if (targetClaimed && matched) {
+              seasonInfobox = withSeasonInfobox(seasonInfobox, { episodes: patch.value });
             }
 
             break;

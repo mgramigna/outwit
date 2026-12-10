@@ -21,6 +21,8 @@ the build report with page, revision, and key:
 - **Correction:** fails when the source no longer shows `expected`, when the source already shows `value`, or when its
   source keys match nothing.
 - **Supplement:** fails when the tables now supply its fact (agreeing or conflicting) or when it is never consumed.
+- **Acknowledgement:** silences a finding only while both literal values (`ours` and `other`) still match; fails as
+  stale when either value changes or the mismatch is gone, and as unmatched when its subject no longer exists.
 
 ## Personal data removal (`nullField`)
 

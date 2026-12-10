@@ -211,6 +211,18 @@ export const InfoboxCorrectionPatch = Schema.Union([
     expected: Schema.NullOr(PositiveInt),
     value: Schema.NullOr(PositiveInt),
   }),
+  Schema.Struct({
+    table: Schema.tag("infobox"),
+    field: Schema.tag("survivors"),
+    expected: Schema.NullOr(PositiveInt),
+    value: Schema.NullOr(PositiveInt),
+  }),
+  Schema.Struct({
+    table: Schema.tag("infobox"),
+    field: Schema.tag("episodes"),
+    expected: Schema.NullOr(PositiveInt),
+    value: Schema.NullOr(PositiveInt),
+  }),
 ]).pipe(Schema.toTaggedUnion("field"));
 
 export type InfoboxCorrectionPatch = typeof InfoboxCorrectionPatch.Type;
@@ -415,3 +427,31 @@ export const formatSupplementKey = (supplement: SupplementOverride): string => {
       return `supplement:nullField:wikiPageId=${supplement.wikiPageId}:${supplement.field}`;
   }
 };
+
+export const formatAcknowledgementSubject = (subject: AcknowledgementSubject): string => {
+  switch (subject.kind) {
+    case "season":
+      return "season";
+
+    case "castaway":
+      return `castaway:wikiPageId=${subject.wikiPageId}`;
+
+    case "episode":
+      return `episode:ep=${subject.episode}`;
+
+    case "tribalCouncil":
+      return `tribalCouncil:ep=${subject.episode},ord=${subject.ordinal}`;
+
+    case "phase":
+      return `phase:${JSON.stringify(subject.phaseLabel)}`;
+
+    case "tribe":
+      return `tribe:${JSON.stringify(subject.tribeLabel)}`;
+
+    case "membership":
+      return `membership:wikiPageId=${subject.wikiPageId}:phase=${JSON.stringify(subject.phaseLabel)}`;
+  }
+};
+
+export const formatAcknowledgementKey = (ack: Pick<Acknowledgement, "check" | "subject">): string =>
+  `acknowledgement:${ack.check}:${formatAcknowledgementSubject(ack.subject)}`;

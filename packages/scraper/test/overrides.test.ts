@@ -153,7 +153,7 @@ const makePlainSeasonInput = (overrides?: {
         }),
       ],
       returnStatus: null,
-      votesAgainst: 3,
+      votesAgainst: 4,
     }),
     CastRow.make({
       row: 5,
@@ -214,12 +214,12 @@ const makePlainSeasonInput = (overrides?: {
         FinishBlock.make({
           events: [FinishEvent.cases.runner_up.make({ place: 2 })],
           juryOrdinal: null,
-          day: null,
-          raw: "Runner-Up",
+          day: 16,
+          raw: "Runner-Up / Day 16",
         }),
       ],
       returnStatus: null,
-      votesAgainst: 1,
+      votesAgainst: 0,
     }),
     CastRow.make({
       row: 7,
@@ -247,8 +247,8 @@ const makePlainSeasonInput = (overrides?: {
         FinishBlock.make({
           events: [FinishEvent.cases.sole_survivor.make({})],
           juryOrdinal: null,
-          day: null,
-          raw: "Sole Survivor",
+          day: 16,
+          raw: "Sole Survivor / Day 16",
         }),
       ],
       returnStatus: null,
@@ -265,6 +265,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Caleb"],
+          pages: [null],
           rounds: ["2-1"],
           tribeKey: "kestrel",
           finish: [cast[0]!.finish[0]!],
@@ -280,6 +281,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Nadia"],
+          pages: [null],
           rounds: ["no vote"],
           tribeKey: "osprey",
           finish: [cast[1]!.finish[0]!],
@@ -295,6 +297,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Owen"],
+          pages: [null],
           rounds: ["3-0"],
           tribeKey: "vespera",
           finish: [cast[2]!.finish[0]!],
@@ -310,6 +313,7 @@ const makePlainSeasonInput = (overrides?: {
       departures: [
         EpisodeDeparture.make({
           names: ["Tessa"],
+          pages: [null],
           rounds: ["2-1"],
           tribeKey: "vespera",
           finish: [cast[3]!.finish[0]!],
@@ -666,6 +670,8 @@ const makePlainSeasonInput = (overrides?: {
       premiereDate: date("2025-05-01"),
       finaleDate: date("2025-05-22"),
       dayCount: 16,
+      survivors: cast.length,
+      episodes: episodes.length,
     });
 
   const tables = SeasonExtractedTables.make({
@@ -1004,6 +1010,8 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
           premiereDate: base.seasonInfobox.premiereDate,
           finaleDate: base.seasonInfobox.finaleDate,
           dayCount: 15,
+          survivors: base.seasonInfobox.survivors,
+          episodes: base.seasonInfobox.episodes,
         });
 
         // All Corrections carry an older context `revision` (e.g. 500001) to prove a revision bump
@@ -1122,16 +1130,7 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
               }),
             }),
           ],
-          acknowledgements: [
-            Acknowledgement.make({
-              check: "season_day_count",
-              subject: AcknowledgementSubject.cases.season.make({}),
-              ours: 16,
-              other: 15,
-              revision: 500001,
-              reason: "Decoded only here; consumed in #68.",
-            }),
-          ],
+          acknowledgements: [],
         });
 
         const result = yield* runSeasonPipeline(
@@ -1614,9 +1613,28 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
           return VoterRow.make({ ...voter, cells: swappedCells });
         });
 
+        const reorderedEpisodes = base.tables.episodes.map((ep) => {
+          if (ep.number === 1) {
+            return EpisodeRow.make({
+              ...ep,
+              departures: [...base.tables.episodes[1]!.departures, ...ep.departures],
+            });
+          }
+
+          if (ep.number === 2) {
+            return EpisodeRow.make({
+              ...ep,
+              departures: [],
+            });
+          }
+
+          return ep;
+        });
+
         const fixedCouncil = yield* runSeasonPipeline(
           makePlainSeasonInput({
             cast: reorderedCast,
+            episodes: reorderedEpisodes,
             voteTable: VoteTable.make({ columns: reorderedColumns, voters: reorderedVoters }),
             seasonOverrides: SeasonOverrides.make({
               overrides: [
@@ -1956,9 +1974,25 @@ describe("Supplements at the Season pipeline seam (Seam 2)", () => {
           }
         }
 
-        // 3. With no Supplement, the explicit vote-table status supplies "medevac" cleanly.
+        // 3. With no Supplement, the explicit vote-table status supplies "medevac"; acknowledging
+        //    the cast-Finish ("1st Eliminated") vs vote-table ("Evacuated") mismatch lets it publish.
         const derivedFromVoteTable = yield* runSeasonPipeline(
-          makePlainSeasonInput({ cast: ambiguousCast }),
+          makePlainSeasonInput({
+            cast: ambiguousCast,
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [],
+              acknowledgements: [
+                Acknowledgement.make({
+                  check: "cast_finish_vs_exits",
+                  subject: AcknowledgementSubject.cases.castaway.make({ wikiPageId: 102 }),
+                  ours: [{ kind: "evacuated", ordinals: [] }],
+                  other: [{ kind: "eliminated", ordinals: [1] }],
+                  revision: 990001,
+                  reason: "Vote table says Evacuated while cast table says 1st Eliminated.",
+                }),
+              ],
+            }),
+          }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
         expect(derivedFromVoteTable.status).toBe("published");

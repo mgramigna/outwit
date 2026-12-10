@@ -405,8 +405,41 @@ const parseDepartureCell = Effect.fn("Extract.parseDepartureCell")(function* (
     cell: finishCellLabel,
   });
 
+  // Match each departure name to its anchor link target in document order so mixed linked/unlinked
+  // double-boot cells and links inside the tally parenthetical never cross-assign pages.
+  const normalizeLinkText = (value: string): string =>
+    value.replace(/\s+/g, " ").trim().toLowerCase();
+
+  const normalizedFullText = normalizeLinkText(text);
+  const pages: Array<string | null> = [];
+  let linkCursor = 0;
+
+  for (const name of names) {
+    const normalizedName = normalizeLinkText(name);
+    let matchedPage: string | null = null;
+
+    for (let index = linkCursor; index < depCell.linkEntries.length; index++) {
+      const entry = depCell.linkEntries[index]!;
+      const entryText = normalizeLinkText(entry.text);
+
+      if (
+        entryText === normalizedName ||
+        (names.length === 1 && entryText === normalizedFullText)
+      ) {
+        matchedPage = entry.title;
+        linkCursor = index + 1;
+        break;
+      }
+    }
+
+    pages.push(matchedPage);
+  }
+
+  const [firstPage, ...restPages] = pages;
+
   return EpisodeDeparture.make({
     names: [firstName, ...restNames],
+    pages: [firstPage ?? null, ...restPages],
     rounds,
     tribeKey,
     finish,

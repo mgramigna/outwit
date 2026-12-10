@@ -70,6 +70,8 @@ export const SeasonInfobox = Schema.Struct({
   premiereDate: Schema.NullOr(CalendarDate),
   finaleDate: Schema.NullOr(CalendarDate),
   dayCount: Schema.NullOr(PositiveInt),
+  survivors: Schema.NullOr(PositiveInt),
+  episodes: Schema.NullOr(PositiveInt),
 });
 
 export interface SeasonInfobox extends Schema.Schema.Type<typeof SeasonInfobox> {}
@@ -92,6 +94,7 @@ export interface CastRow extends Schema.Schema.Type<typeof CastRow> {}
 
 export const EpisodeDeparture = Schema.Struct({
   names: Schema.NonEmptyArray(Schema.NonEmptyString),
+  pages: Schema.NonEmptyArray(Schema.NullOr(Schema.NonEmptyString)),
   rounds: Schema.Array(Schema.NonEmptyString),
   tribeKey: Schema.NullOr(Schema.NonEmptyString),
   finish: Schema.Array(FinishBlock),

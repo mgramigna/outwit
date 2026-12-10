@@ -14,6 +14,11 @@ export interface GridOrigin {
   readonly col: number;
 }
 
+export interface GridLink {
+  readonly text: string;
+  readonly title: string;
+}
+
 export interface GridCell {
   readonly tag: "th" | "td";
   readonly text: string;
@@ -23,6 +28,7 @@ export interface GridCell {
   readonly italic: boolean;
   readonly struck: boolean;
   readonly links: ReadonlyArray<string>;
+  readonly linkEntries: ReadonlyArray<GridLink>;
   readonly footnotes: ReadonlyArray<string>;
   readonly classes: ReadonlyArray<string>;
   readonly origin: GridOrigin;
@@ -341,12 +347,19 @@ const readGridCell = (
   const struck = struckNodes.some((node) => collapseInlineWhitespace(node.textContent).length > 0);
 
   const links: Array<string> = [];
+  const linkEntries: Array<GridLink> = [];
 
   for (const anchor of clone.querySelectorAll("a[title]")) {
     const title = anchor.getAttribute("title");
 
     if (title !== null && title.trim() !== "") {
-      links.push(title.trim());
+      const trimmedTitle = title.trim();
+
+      links.push(trimmedTitle);
+      linkEntries.push({
+        text: collapseInlineWhitespace(anchor.textContent),
+        title: trimmedTitle,
+      });
     }
   }
 
@@ -372,6 +385,7 @@ const readGridCell = (
     italic,
     struck,
     links,
+    linkEntries,
     footnotes,
     classes: el.classes,
     origin,

@@ -322,7 +322,15 @@ const decodeInfoboxList = Effect.fn("Extract.decodeInfoboxList")(function* (
 });
 
 const CASTAWAY_INFOBOX_SOURCES = new Set(["birthdate"]);
-const SEASON_INFOBOX_SOURCES = new Set(["location", "filmingdates", "seasonrun", "days"]);
+
+const SEASON_INFOBOX_SOURCES = new Set([
+  "location",
+  "filmingdates",
+  "seasonrun",
+  "days",
+  "survivors",
+  "episodes",
+]);
 
 export const extractCastawayInfobox = Effect.fn("Extract.extractCastawayInfobox")(function* (
   properties: PageProperties,
@@ -388,18 +396,22 @@ const decodeLocationHtml = Effect.fn("Extract.decodeLocationHtml")(function* (
   return text;
 });
 
-const decodeDaysHtml = Effect.fn("Extract.decodeDaysHtml")(function* (
+const decodePositiveCountHtml = Effect.fn("Extract.decodePositiveCountHtml")(function* (
   rawHtml: string,
   source: PageSource,
+  field: "days" | "survivors" | "episodes",
+  unitPattern: RegExp,
+  label: string,
 ): Effect.fn.Return<number | null, ExtractError, HtmlParser> {
-  const root = yield* parseInfoboxFragment(rawHtml, source, "infobox days", " ");
+  const cell = `infobox ${field}`;
+  const root = yield* parseInfoboxFragment(rawHtml, source, cell, " ");
   const text = normalizeWhitespace(root.textContent);
 
   if (text === "" || PLACEHOLDER_RE.test(text)) {
     return null;
   }
 
-  const match = /^([1-9]\d*)(?:\s+days?)?$/i.exec(text);
+  const match = unitPattern.exec(text);
 
   if (match === null) {
     return yield* new ExtractError({
@@ -407,13 +419,30 @@ const decodeDaysHtml = Effect.fn("Extract.decodeDaysHtml")(function* (
       table: "infobox",
       page: source.page,
       revId: source.revId,
-      cell: "infobox days",
-      detail: `Expected positive integer day count, found "${text}"`,
+      cell,
+      detail: `Expected positive integer ${label}, found "${text}"`,
     });
   }
 
-  return Number.parseInt(match[1]!, 10);
+  const parsed = Number.parseInt(match[1]!, 10);
+
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "infobox",
+      page: source.page,
+      revId: source.revId,
+      cell,
+      detail: `Expected safe positive integer ${label}, found "${text}"`,
+    });
+  }
+
+  return parsed;
 });
+
+const DAYS_COUNT_RE = /^([1-9]\d*)(?:\s+days?)?$/i;
+const SURVIVORS_COUNT_RE = /^([1-9]\d*)(?:\s+(?:survivors?|castaways?))?$/i;
+const EPISODES_COUNT_RE = /^([1-9]\d*)(?:\s+episodes?)?$/i;
 
 const decodeDateRangeHtml = Effect.fn("Extract.decodeDateRangeHtml")(function* (
   rawHtml: string,
@@ -457,6 +486,8 @@ export const extractSeasonInfobox = Effect.fn("Extract.extractSeasonInfobox")(fu
       premiereDate: null,
       finaleDate: null,
       dayCount: null,
+      survivors: null,
+      episodes: null,
     });
   }
 
@@ -494,7 +525,13 @@ export const extractSeasonInfobox = Effect.fn("Extract.extractSeasonInfobox")(fu
   let dayCount: number | null = null;
 
   for (const rawValue of collected.get("days") ?? []) {
-    const parsed = yield* decodeDaysHtml(rawValue, source);
+    const parsed = yield* decodePositiveCountHtml(
+      rawValue,
+      source,
+      "days",
+      DAYS_COUNT_RE,
+      "day count",
+    );
 
     if (parsed === null) {
       continue;
@@ -512,6 +549,64 @@ export const extractSeasonInfobox = Effect.fn("Extract.extractSeasonInfobox")(fu
     }
 
     dayCount = parsed;
+  }
+
+  let survivors: number | null = null;
+
+  for (const rawValue of collected.get("survivors") ?? []) {
+    const parsed = yield* decodePositiveCountHtml(
+      rawValue,
+      source,
+      "survivors",
+      SURVIVORS_COUNT_RE,
+      "survivors count",
+    );
+
+    if (parsed === null) {
+      continue;
+    }
+
+    if (survivors !== null && survivors !== parsed) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "infobox",
+        page: source.page,
+        revId: source.revId,
+        cell: "infobox survivors",
+        detail: `Conflicting infobox survivors values "${survivors}" and "${parsed}"`,
+      });
+    }
+
+    survivors = parsed;
+  }
+
+  let episodes: number | null = null;
+
+  for (const rawValue of collected.get("episodes") ?? []) {
+    const parsed = yield* decodePositiveCountHtml(
+      rawValue,
+      source,
+      "episodes",
+      EPISODES_COUNT_RE,
+      "episodes count",
+    );
+
+    if (parsed === null) {
+      continue;
+    }
+
+    if (episodes !== null && episodes !== parsed) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "infobox",
+        page: source.page,
+        revId: source.revId,
+        cell: "infobox episodes",
+        detail: `Conflicting infobox episodes values "${episodes}" and "${parsed}"`,
+      });
+    }
+
+    episodes = parsed;
   }
 
   let filmingStart: CalendarDate | null = null;
@@ -577,5 +672,7 @@ export const extractSeasonInfobox = Effect.fn("Extract.extractSeasonInfobox")(fu
     premiereDate,
     finaleDate,
     dayCount,
+    survivors,
+    episodes,
   });
 });

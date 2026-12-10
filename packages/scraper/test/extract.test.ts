@@ -146,12 +146,12 @@ describe("extract: cast table", () => {
             {
               events: [{ kind: "runner_up", place: 2 }],
               juryOrdinal: null,
-              day: null,
-              raw: "Runner-Up",
+              day: 16,
+              raw: "Runner-Up / Day 16",
             },
           ],
           returnStatus: null,
-          votesAgainst: 1,
+          votesAgainst: 0,
         });
 
         // Footnote <sup> on Votes Against was removed from the DOM before reading text.
@@ -161,8 +161,8 @@ describe("extract: cast table", () => {
           {
             events: [{ kind: "sole_survivor" }],
             juryOrdinal: null,
-            day: null,
-            raw: "Sole Survivor",
+            day: 16,
+            raw: "Sole Survivor / Day 16",
           },
         ]);
       }).pipe(Effect.provide(NodeServices.layer)),
@@ -428,6 +428,7 @@ describe("extract: episode guide", () => {
             departures: [
               {
                 names: ["Caleb"],
+                pages: [null],
                 rounds: ["2-1"],
                 tribeKey: "kestrel",
                 finish: [
@@ -450,6 +451,7 @@ describe("extract: episode guide", () => {
             departures: [
               {
                 names: ["Nadia"],
+                pages: [null],
                 rounds: ["no vote"],
                 tribeKey: "osprey",
                 finish: [
@@ -472,6 +474,7 @@ describe("extract: episode guide", () => {
             departures: [
               {
                 names: ["Owen"],
+                pages: [null],
                 rounds: ["3-0"],
                 tribeKey: "vespera",
                 finish: [
@@ -494,6 +497,7 @@ describe("extract: episode guide", () => {
             departures: [
               {
                 names: ["Tessa"],
+                pages: [null],
                 rounds: ["2-1"],
                 tribeKey: "vespera",
                 finish: [
@@ -910,6 +914,7 @@ describe("extract: episode guide", () => {
       expect(episodes[0]?.departures).toEqual([
         {
           names: ["Caleb"],
+          pages: [null],
           rounds: ["2-2", "2-1"],
           tribeKey: "kestrel",
           finish: [
@@ -950,6 +955,7 @@ describe("extract: episode guide", () => {
       expect(episodes[0]?.departures).toEqual([
         {
           names: ["Caleb", "Owen"],
+          pages: [null, null],
           rounds: ["4-2"],
           tribeKey: "kestrel",
           finish: [
@@ -966,6 +972,51 @@ describe("extract: episode guide", () => {
         },
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "preserves per-name link targets on episode-guide departure cells (single, double-boot, and tally links)",
+    () =>
+      Effect.gen(function* () {
+        const plainHtml = yield* readFixture("epguide", "plain-season.html");
+
+        const linkedSingleHtml = plainHtml
+          .replace(
+            "\n        Caleb (2-1)",
+            '\n        <a rel="mw:WikiLink" href="./Nadia_Reid" title="Nadia Reid">Caleb</a> (2-1)',
+          )
+          .replace(
+            "\n        Nadia (no vote)",
+            '\n        Nadia (<a rel="mw:WikiLink" href="./Fire-making" title="Fire-making">Fire-making</a>)',
+          );
+
+        const singleEpisodes = yield* extractEpisodeGuide(linkedSingleHtml, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(singleEpisodes[0]?.departures[0]?.names).toEqual(["Caleb"]);
+        expect(singleEpisodes[0]?.departures[0]?.pages).toEqual(["Nadia Reid"]);
+        // A link inside the vote tally parenthetical must not attach to the castaway name.
+        expect(singleEpisodes[1]?.departures[0]?.names).toEqual(["Nadia"]);
+        expect(singleEpisodes[1]?.departures[0]?.pages).toEqual([null]);
+
+        const doubleHtml = (yield* readFixture("epguide", "double-boot-unsupported.html"))
+          .replace(
+            "Caleb &amp; Owen (4-2)",
+            'Caleb &amp; <a rel="mw:WikiLink" href="./Owen_Brooks" title="Owen Brooks">Owen</a> (4-2)',
+          )
+          .replace(
+            "<td>1st Voted Out<br />Day 3</td>",
+            "<td>11th &amp; 12th Voted Out<br />2nd &amp; 3rd Jury Members<br />Day 17</td>",
+          );
+
+        const doubleEpisodes = yield* extractEpisodeGuide(doubleHtml, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(doubleEpisodes[0]?.departures[0]?.names).toEqual(["Caleb", "Owen"]);
+        expect(doubleEpisodes[0]?.departures[0]?.pages).toEqual([null, "Owen Brooks"]);
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("fails loudly on unknown episode guide header", () =>
@@ -1791,29 +1842,35 @@ describe("extract: season infobox", () => {
       ]),
     });
 
-  it.effect("extracts location, filming dates, season run, and day count with HTML cleanup", () =>
-    Effect.gen(function* () {
-      const properties = propsWithSeasonFields({
-        location:
-          '<a href="./Coral_Atoll">Coral Atoll</a>, <a href="./Veridia">Veridia</a><br />South Pacific<sup><a href="#cite_note-1">[1]</a></sup>',
-        filmingdates: "March 13 – April 20, 2025<sup>[2]</sup>",
-        seasonrun: "May 1, 2025 - May 22, 2025",
-        days: "16<sup>[3]</sup>",
-      });
+  it.effect(
+    "extracts location, filming dates, season run, day count, survivors, and episodes with HTML cleanup",
+    () =>
+      Effect.gen(function* () {
+        const properties = propsWithSeasonFields({
+          location:
+            '<a href="./Coral_Atoll">Coral Atoll</a>, <a href="./Veridia">Veridia</a><br />South Pacific<sup><a href="#cite_note-1">[1]</a></sup>',
+          filmingdates: "March 13 – April 20, 2025<sup>[2]</sup>",
+          seasonrun: "May 1, 2025 - May 22, 2025",
+          days: "16<sup>[3]</sup>",
+          survivors: "6<sup>[4]</sup>",
+          episodes: "4<sup>[5]</sup>",
+        });
 
-      const infobox = yield* extractSeasonInfobox(properties, castSource).pipe(
-        Effect.provide(TestLayer),
-      );
+        const infobox = yield* extractSeasonInfobox(properties, castSource).pipe(
+          Effect.provide(TestLayer),
+        );
 
-      expect(infobox).toEqual({
-        location: "Coral Atoll, Veridia, South Pacific",
-        filmingStart: "2025-03-13",
-        filmingEnd: "2025-04-20",
-        premiereDate: "2025-05-01",
-        finaleDate: "2025-05-22",
-        dayCount: 16,
-      });
-    }),
+        expect(infobox).toEqual({
+          location: "Coral Atoll, Veridia, South Pacific",
+          filmingStart: "2025-03-13",
+          filmingEnd: "2025-04-20",
+          premiereDate: "2025-05-01",
+          finaleDate: "2025-05-22",
+          dayCount: 16,
+          survivors: 6,
+          episodes: 4,
+        });
+      }),
   );
 
   it.effect("supports same-month shorthand, open-ended airing ranges, and TBD/absent fields", () =>
@@ -1823,6 +1880,8 @@ describe("extract: season infobox", () => {
           filmingdates: "March 13–29, 2025",
           seasonrun: "September 18, 2025 – present",
           days: "26 days",
+          survivors: "18 survivors",
+          episodes: "14 episodes",
         }),
         castSource,
       ).pipe(Effect.provide(TestLayer));
@@ -1834,6 +1893,8 @@ describe("extract: season infobox", () => {
         premiereDate: "2025-09-18",
         finaleDate: null,
         dayCount: 26,
+        survivors: 18,
+        episodes: 14,
       });
 
       const tbd = yield* extractSeasonInfobox(
@@ -1842,6 +1903,8 @@ describe("extract: season infobox", () => {
           filmingdates: "TBA",
           seasonrun: "TBD",
           days: "TBD",
+          survivors: "TBD",
+          episodes: "TBA",
         }),
         castSource,
       ).pipe(Effect.provide(TestLayer));
@@ -1853,6 +1916,8 @@ describe("extract: season infobox", () => {
         premiereDate: null,
         finaleDate: null,
         dayCount: null,
+        survivors: null,
+        episodes: null,
       });
 
       const empty = yield* extractSeasonInfobox(PageProperties.make({}), castSource).pipe(
@@ -1866,50 +1931,94 @@ describe("extract: season infobox", () => {
         premiereDate: null,
         finaleDate: null,
         dayCount: null,
+        survivors: null,
+        episodes: null,
       });
     }),
   );
 
-  it.effect("fails loudly on malformed days, malformed date ranges, and inverted ranges", () =>
-    Effect.gen(function* () {
-      yield* expectExtractError(
-        extractSeasonInfobox(propsWithSeasonFields({ days: "0" }), castSource).pipe(
-          Effect.provide(TestLayer),
-        ),
-        {
-          kind: "invalid_cell",
-          table: "infobox",
-          source: castSource,
-          cellIncludes: "days",
-        },
-      );
+  it.effect(
+    "fails loudly on malformed days/survivors/episodes, malformed date ranges, and inverted ranges",
+    () =>
+      Effect.gen(function* () {
+        yield* expectExtractError(
+          extractSeasonInfobox(propsWithSeasonFields({ days: "0" }), castSource).pipe(
+            Effect.provide(TestLayer),
+          ),
+          {
+            kind: "invalid_cell",
+            table: "infobox",
+            source: castSource,
+            cellIncludes: "days",
+          },
+        );
 
-      yield* expectExtractError(
-        extractSeasonInfobox(
-          propsWithSeasonFields({ filmingdates: "April 20, 2025 – March 13, 2025" }),
-          castSource,
-        ).pipe(Effect.provide(TestLayer)),
-        {
-          kind: "invalid_cell",
-          table: "infobox",
-          source: castSource,
-          cellIncludes: "filmingdates",
-        },
-      );
+        yield* expectExtractError(
+          extractSeasonInfobox(propsWithSeasonFields({ survivors: "0" }), castSource).pipe(
+            Effect.provide(TestLayer),
+          ),
+          {
+            kind: "invalid_cell",
+            table: "infobox",
+            source: castSource,
+            cellIncludes: "survivors",
+          },
+        );
 
-      yield* expectExtractError(
-        extractSeasonInfobox(
-          propsWithSeasonFields({ seasonrun: "May 1, 2025 May 22, 2025" }),
-          castSource,
-        ).pipe(Effect.provide(TestLayer)),
-        {
-          kind: "invalid_cell",
-          table: "infobox",
-          source: castSource,
-          cellIncludes: "seasonrun",
-        },
-      );
-    }),
+        yield* expectExtractError(
+          extractSeasonInfobox(propsWithSeasonFields({ episodes: "many" }), castSource).pipe(
+            Effect.provide(TestLayer),
+          ),
+          {
+            kind: "invalid_cell",
+            table: "infobox",
+            source: castSource,
+            cellIncludes: "episodes",
+          },
+        );
+
+        // Non-safe integers (> Number.MAX_SAFE_INTEGER) must fail with a typed ExtractError, never a Cause.Die defect.
+        for (const field of ["days", "survivors", "episodes"] as const) {
+          yield* expectExtractError(
+            extractSeasonInfobox(
+              propsWithSeasonFields({ [field]: "9007199254740992" }),
+              castSource,
+            ).pipe(Effect.provide(TestLayer)),
+            {
+              kind: "invalid_cell",
+              table: "infobox",
+              source: castSource,
+              cellIncludes: field,
+            },
+          );
+        }
+
+        yield* expectExtractError(
+          extractSeasonInfobox(
+            propsWithSeasonFields({ filmingdates: "April 20, 2025 – March 13, 2025" }),
+            castSource,
+          ).pipe(Effect.provide(TestLayer)),
+          {
+            kind: "invalid_cell",
+            table: "infobox",
+            source: castSource,
+            cellIncludes: "filmingdates",
+          },
+        );
+
+        yield* expectExtractError(
+          extractSeasonInfobox(
+            propsWithSeasonFields({ seasonrun: "May 1, 2025 May 22, 2025" }),
+            castSource,
+          ).pipe(Effect.provide(TestLayer)),
+          {
+            kind: "invalid_cell",
+            table: "infobox",
+            source: castSource,
+            cellIncludes: "seasonrun",
+          },
+        );
+      }),
   );
 });
 
