@@ -76,7 +76,7 @@ export interface MutableVote {
   id: string;
   round: number;
   voterId: string | null;
-  targetId: string;
+  targetIds: Array<string>;
   nullified: boolean;
 }
 
@@ -431,10 +431,34 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         day: 3,
         tribeIds: [s1TrbCoral],
         votes: [
-          { id: makeId("vot", 101), round: 1, voterId: s1Apr1, targetId: s1Apr6, nullified: false },
-          { id: makeId("vot", 102), round: 1, voterId: s1Apr2, targetId: s1Apr6, nullified: false },
-          { id: makeId("vot", 103), round: 1, voterId: s1Apr6, targetId: s1Apr2, nullified: false },
-          { id: makeId("vot", 104), round: 2, voterId: null, targetId: s1Apr6, nullified: false },
+          {
+            id: makeId("vot", 101),
+            round: 1,
+            voterId: s1Apr1,
+            targetIds: [s1Apr6],
+            nullified: false,
+          },
+          {
+            id: makeId("vot", 102),
+            round: 1,
+            voterId: s1Apr2,
+            targetIds: [s1Apr6],
+            nullified: false,
+          },
+          {
+            id: makeId("vot", 103),
+            round: 1,
+            voterId: s1Apr6,
+            targetIds: [s1Apr2],
+            nullified: false,
+          },
+          {
+            id: makeId("vot", 104),
+            round: 2,
+            voterId: null,
+            targetIds: [s1Apr6],
+            nullified: false,
+          },
         ],
       },
       {
@@ -444,10 +468,34 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         day: 10,
         tribeIds: [s1TrbAtoll],
         votes: [
-          { id: makeId("vot", 105), round: 1, voterId: s1Apr1, targetId: s1Apr4, nullified: false },
-          { id: makeId("vot", 106), round: 1, voterId: s1Apr2, targetId: s1Apr4, nullified: false },
-          { id: makeId("vot", 107), round: 1, voterId: s1Apr3, targetId: s1Apr4, nullified: false },
-          { id: makeId("vot", 108), round: 1, voterId: s1Apr4, targetId: s1Apr1, nullified: true },
+          {
+            id: makeId("vot", 105),
+            round: 1,
+            voterId: s1Apr1,
+            targetIds: [s1Apr4],
+            nullified: false,
+          },
+          {
+            id: makeId("vot", 106),
+            round: 1,
+            voterId: s1Apr2,
+            targetIds: [s1Apr4],
+            nullified: false,
+          },
+          {
+            id: makeId("vot", 107),
+            round: 1,
+            voterId: s1Apr3,
+            targetIds: [s1Apr4],
+            nullified: false,
+          },
+          {
+            id: makeId("vot", 108),
+            round: 1,
+            voterId: s1Apr4,
+            targetIds: [s1Apr1],
+            nullified: true,
+          },
         ],
       },
     ],
@@ -613,8 +661,20 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         day: 4,
         tribeIds: [s2TrbNorth],
         votes: [
-          { id: makeId("vot", 201), round: 1, voterId: s2Apr1, targetId: s2Apr3, nullified: false },
-          { id: makeId("vot", 202), round: 1, voterId: s2Apr3, targetId: s2Apr1, nullified: false },
+          {
+            id: makeId("vot", 201),
+            round: 1,
+            voterId: s2Apr1,
+            targetIds: [s2Apr3],
+            nullified: false,
+          },
+          {
+            id: makeId("vot", 202),
+            round: 1,
+            voterId: s2Apr3,
+            targetIds: [s2Apr1],
+            nullified: false,
+          },
         ],
       },
       {
@@ -624,8 +684,20 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
         day: 5,
         tribeIds: [s2TrbSouth],
         votes: [
-          { id: makeId("vot", 203), round: 1, voterId: s2Apr2, targetId: s2Apr4, nullified: false },
-          { id: makeId("vot", 204), round: 1, voterId: s2Apr4, targetId: s2Apr2, nullified: false },
+          {
+            id: makeId("vot", 203),
+            round: 1,
+            voterId: s2Apr2,
+            targetIds: [s2Apr4],
+            nullified: false,
+          },
+          {
+            id: makeId("vot", 204),
+            round: 1,
+            voterId: s2Apr4,
+            targetIds: [s2Apr2],
+            nullified: false,
+          },
         ],
       },
     ],

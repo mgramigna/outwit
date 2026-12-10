@@ -177,3 +177,161 @@ describe("0005_close_exit_kinds.sql", () => {
       }),
   );
 });
+
+const PRE_0006_MIGRATIONS = [...PRE_0005_MIGRATIONS, "0005_close_exit_kinds.sql"] as const;
+
+describe("0006_double_duo_vote_targets.sql", () => {
+  it.effect(
+    "adds nullable second_target_id on a populated vote table with FK, CHECK, and indexes intact",
+    () =>
+      Effect.gen(function* () {
+        const mf = new Miniflare({
+          modules: true,
+          script: "export default { fetch() { return new Response('ok') } }",
+          compatibilityDate: "2026-07-01",
+          d1Databases: ["DB"],
+        });
+
+        yield* Effect.promise(async () => {
+          const db = await mf.getD1Database("DB");
+
+          await db.prepare("PRAGMA foreign_keys = ON").run();
+
+          for (const filename of PRE_0006_MIGRATIONS) {
+            await executeSqlFile(db, await readFile(new URL(filename, MIGRATIONS_DIR), "utf8"));
+          }
+
+          await db
+            .prepare("INSERT INTO season (id, number, title) VALUES ('szn_1', 1, 'Migration Test')")
+            .run();
+          await db
+            .prepare(
+              "INSERT INTO episode (id, season_id, number, kind, title) VALUES ('epi_1', 'szn_1', 1, 'regular', 'Premiere')",
+            )
+            .run();
+          await db
+            .prepare(
+              "INSERT INTO tribal_council (id, season_id, episode_id, number, day) VALUES ('tc_1', 'szn_1', 'epi_1', 1, 3)",
+            )
+            .run();
+
+          for (let i = 1; i <= 3; i++) {
+            await db
+              .prepare("INSERT INTO castaway (id, name) VALUES (?, ?)")
+              .bind(`cst_${i}`, `Castaway ${i}`)
+              .run();
+            await db
+              .prepare(
+                "INSERT INTO appearance (id, season_id, castaway_id, billed_name, placement, boot_order, is_finalist, is_winner, is_juror, is_returnee) VALUES (?, 'szn_1', ?, ?, ?, ?, 0, 0, 0, 0)",
+              )
+              .bind(`apr_${i}`, `cst_${i}`, `Castaway ${i}`, 4 - i, i)
+              .run();
+          }
+
+          const preMigrationVotes = [
+            {
+              id: "vot_1",
+              season_id: "szn_1",
+              tribal_council_id: "tc_1",
+              round: 1,
+              voter_id: "apr_1",
+              target_id: "apr_2",
+              nullified: 1,
+            },
+            {
+              id: "vot_2",
+              season_id: "szn_1",
+              tribal_council_id: "tc_1",
+              round: 2,
+              voter_id: null,
+              target_id: "apr_3",
+              nullified: 0,
+            },
+          ];
+
+          for (const vote of preMigrationVotes) {
+            await db
+              .prepare(
+                "INSERT INTO vote (id, season_id, tribal_council_id, round, voter_id, target_id, nullified) VALUES (?, ?, ?, ?, ?, ?, ?)",
+              )
+              .bind(
+                vote.id,
+                vote.season_id,
+                vote.tribal_council_id,
+                vote.round,
+                vote.voter_id,
+                vote.target_id,
+                vote.nullified,
+              )
+              .run();
+          }
+
+          // Apply migration 0006 on top of the populated database.
+          await executeSqlFile(
+            db,
+            await readFile(new URL("0006_double_duo_vote_targets.sql", MIGRATIONS_DIR), "utf8"),
+          );
+
+          const survived = await db
+            .prepare(
+              "SELECT id, season_id, tribal_council_id, round, voter_id, target_id, second_target_id, nullified FROM vote ORDER BY round, id",
+            )
+            .all();
+
+          expect(survived.results).toEqual(
+            preMigrationVotes.map((vote) => ({ ...vote, second_target_id: null })),
+          );
+
+          const fkCheck = await db.prepare("PRAGMA foreign_key_check").all();
+
+          expect(fkCheck.results).toEqual([]);
+
+          const indexes = await db
+            .prepare(
+              "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'vote' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+            )
+            .all();
+
+          expect(indexes.results).toEqual([
+            { name: "vote_season" },
+            { name: "vote_tribal_council" },
+          ]);
+
+          // A Double Duo pair ballot with two distinct targets is accepted on one row.
+          await db
+            .prepare(
+              "INSERT INTO vote (id, season_id, tribal_council_id, round, voter_id, target_id, second_target_id, nullified) VALUES ('vot_3', 'szn_1', 'tc_1', 1, 'apr_1', 'apr_2', 'apr_3', 0)",
+            )
+            .run();
+
+          const pairRow = await db
+            .prepare("SELECT id, target_id, second_target_id FROM vote WHERE id = 'vot_3'")
+            .first();
+
+          expect(pairRow).toEqual({ id: "vot_3", target_id: "apr_2", second_target_id: "apr_3" });
+
+          // Duplicate target in second_target_id is rejected on INSERT and UPDATE.
+          await expect(
+            db
+              .prepare(
+                "INSERT INTO vote (id, season_id, tribal_council_id, round, voter_id, target_id, second_target_id, nullified) VALUES ('vot_dup', 'szn_1', 'tc_1', 1, 'apr_1', 'apr_2', 'apr_2', 0)",
+              )
+              .run(),
+          ).rejects.toThrow(/CHECK constraint failed/);
+
+          await expect(
+            db.prepare("UPDATE vote SET second_target_id = target_id WHERE id = 'vot_1'").run(),
+          ).rejects.toThrow(/CHECK constraint failed/);
+
+          // Nonexistent second_target_id is rejected by the foreign key.
+          await expect(
+            db
+              .prepare(
+                "INSERT INTO vote (id, season_id, tribal_council_id, round, voter_id, target_id, second_target_id, nullified) VALUES ('vot_fk', 'szn_1', 'tc_1', 1, 'apr_1', 'apr_2', 'apr_missing', 0)",
+              )
+              .run(),
+          ).rejects.toThrow(/FOREIGN KEY constraint failed/);
+        }).pipe(Effect.ensuring(Effect.promise(() => mf.dispose())));
+      }),
+  );
+});

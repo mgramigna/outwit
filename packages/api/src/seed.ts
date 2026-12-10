@@ -182,17 +182,24 @@ function tribalCouncilTribeInsert(
 }
 
 function voteInsert(seasonId: SeasonId, tribalCouncilId: TribalCouncilId, vote: Vote): string {
+  const [targetId, secondTargetId = null] = vote.targetIds;
+
+  if (targetId === undefined) {
+    throw new Error(`Vote "${vote.id}" must have at least one target`);
+  }
+
   const values = [
     sqlString(vote.id),
     sqlString(seasonId),
     sqlString(tribalCouncilId),
     String(vote.round),
     sqlNullableString(vote.voterId),
-    sqlString(vote.targetId),
+    sqlString(targetId),
+    sqlNullableString(secondTargetId),
     sqlBool(vote.nullified),
   ];
 
-  return `INSERT INTO vote (id, season_id, tribal_council_id, round, voter_id, target_id, nullified) VALUES (${values.join(", ")});`;
+  return `INSERT INTO vote (id, season_id, tribal_council_id, round, voter_id, target_id, second_target_id, nullified) VALUES (${values.join(", ")});`;
 }
 
 function exitInsert(seasonId: SeasonId, exit: Exit): string {

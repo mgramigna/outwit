@@ -226,6 +226,30 @@ describe("GET /api/openapi.json", () => {
         }
       }),
   );
+
+  it.effect(
+    "documents TribalCouncilVote.targets as a 1–2 element AppearanceSummary array instead of target",
+    () =>
+      Effect.gen(function* () {
+        const spec = yield* fetchOpenApiSpec;
+        const voteSchema = spec.components.schemas["TribalCouncilVote"];
+
+        expect(voteSchema).toMatchObject({
+          required: expect.arrayContaining(["targets"]),
+          properties: {
+            targets: {
+              type: "array",
+              items: {
+                $ref: "#/components/schemas/AppearanceSummary",
+              },
+              minItems: 1,
+              maxItems: 2,
+            },
+          },
+        });
+        expect(voteSchema?.properties).not.toHaveProperty("target");
+      }),
+  );
 });
 
 describe("query parameters", () => {

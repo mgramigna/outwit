@@ -271,11 +271,17 @@ describe("deriveDataset", () => {
           vote.voterId = lowerId;
         }
 
-        if (vote.targetId === oldAliceId) {
-          vote.targetId = higherId;
-        } else if (vote.targetId === oldNadiaId) {
-          vote.targetId = lowerId;
-        }
+        vote.targetIds = vote.targetIds.map((targetId) => {
+          if (targetId === oldAliceId) {
+            return higherId;
+          }
+
+          if (targetId === oldNadiaId) {
+            return lowerId;
+          }
+
+          return targetId;
+        });
       }
     }
 

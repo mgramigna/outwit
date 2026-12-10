@@ -247,35 +247,35 @@
           "id": "vot_01M9C1ZDQ92MWXMM1VQV80JM4K",
           "round": 1,
           "voterId": "apr_01M9C1Z5YC8SDJZFYBKVJQ19M4",
-          "targetId": "apr_01M9C1Z60NAWYB5WCWVSRV2W4P",
+          "targetIds": ["apr_01M9C1Z60NAWYB5WCWVSRV2W4P"],
           "nullified": false
         },
         {
           "id": "vot_01M9C1ZDM7EB3KMYCEFYSA45NT",
           "round": 1,
           "voterId": "apr_01M9C1Z62DVGRF89X65J7R61YP",
-          "targetId": "apr_01M9C1Z60NAWYB5WCWVSRV2W4P",
+          "targetIds": ["apr_01M9C1Z60NAWYB5WCWVSRV2W4P"],
           "nullified": false
         },
         {
           "id": "vot_01M9C1ZDS2B3XDWRGEVZ9SSM5D",
           "round": 1,
           "voterId": "apr_01M9C1Z63V5YHXBPMAV37CQTQF",
-          "targetId": "apr_01M9C1Z60NAWYB5WCWVSRV2W4P",
+          "targetIds": ["apr_01M9C1Z60NAWYB5WCWVSRV2W4P"],
           "nullified": false
         },
         {
           "id": "vot_01M9C1ZDZ8ETSK4TH5J957B85F",
           "round": 1,
           "voterId": "apr_01M9C1Z68NPXHJRMSCRFGJK2AW",
-          "targetId": "apr_01M9C1Z60NAWYB5WCWVSRV2W4P",
+          "targetIds": ["apr_01M9C1Z60NAWYB5WCWVSRV2W4P"],
           "nullified": false
         },
         {
           "id": "vot_01M9C1ZE0A4RK3NHK6MAJYE56B",
           "round": 1,
           "voterId": "apr_01M9C1Z60NAWYB5WCWVSRV2W4P",
-          "targetId": "apr_01M9C1Z68NPXHJRMSCRFGJK2AW",
+          "targetIds": ["apr_01M9C1Z68NPXHJRMSCRFGJK2AW"],
           "nullified": false
         }
       ]
@@ -291,35 +291,35 @@
           "id": "vot_01M9C1ZDVYSYNWJT7N32PQNYSD",
           "round": 1,
           "voterId": "apr_01M9C1Z677DMP6GK00RSC9JJGE",
-          "targetId": "apr_01M9C1Z6C29J59BJEJY42B40B8",
+          "targetIds": ["apr_01M9C1Z6C29J59BJEJY42B40B8", "apr_01M9C1Z6A6CHJ6KK5ZJBH86F70"],
           "nullified": false
         },
         {
           "id": "vot_01M9C1ZDY02VDJDBQH7REWGWP9",
           "round": 1,
           "voterId": "apr_01M9C1Z66NYP1D7WCVA9F7FHK1",
-          "targetId": "apr_01M9C1Z6C29J59BJEJY42B40B8",
+          "targetIds": ["apr_01M9C1Z6C29J59BJEJY42B40B8", "apr_01M9C1Z6A6CHJ6KK5ZJBH86F70"],
           "nullified": false
         },
         {
           "id": "vot_01M9C1ZDXYBPA5EHHV0NG7KCJ0",
           "round": 1,
           "voterId": "apr_01M9C1Z6E2V1VVMFFBVGFK3EY8",
-          "targetId": "apr_01M9C1Z6C29J59BJEJY42B40B8",
+          "targetIds": ["apr_01M9C1Z6C29J59BJEJY42B40B8", "apr_01M9C1Z6A6CHJ6KK5ZJBH86F70"],
           "nullified": false
         },
         {
           "id": "vot_01M9C1ZE3S6MKYD2QJH4YFAS8Q",
           "round": 1,
           "voterId": "apr_01M9C1Z6C29J59BJEJY42B40B8",
-          "targetId": "apr_01M9C1Z6E2V1VVMFFBVGFK3EY8",
+          "targetIds": ["apr_01M9C1Z677DMP6GK00RSC9JJGE", "apr_01M9C1Z66NYP1D7WCVA9F7FHK1"],
           "nullified": false
         },
         {
           "id": "vot_01M9C1ZE28C7HTPFBA8YR4HJC4",
           "round": 1,
           "voterId": "apr_01M9C1Z6A6CHJ6KK5ZJBH86F70",
-          "targetId": "apr_01M9C1Z6E2V1VVMFFBVGFK3EY8",
+          "targetIds": ["apr_01M9C1Z677DMP6GK00RSC9JJGE", "apr_01M9C1Z66NYP1D7WCVA9F7FHK1"],
           "nullified": false
         }
       ]
@@ -335,28 +335,28 @@
           "id": "vot_01M9C1ZE3YJZFNY841134WBEZM",
           "round": 1,
           "voterId": "apr_01M9C1Z5YC8SDJZFYBKVJQ19M4",
-          "targetId": "apr_01M9C1Z68NPXHJRMSCRFGJK2AW",
+          "targetIds": ["apr_01M9C1Z68NPXHJRMSCRFGJK2AW"],
           "nullified": false
         },
         {
           "id": "vot_01M9C1ZE8RDMFFBDCANB0SWE6Q",
           "round": 1,
           "voterId": "apr_01M9C1Z62DVGRF89X65J7R61YP",
-          "targetId": "apr_01M9C1Z68NPXHJRMSCRFGJK2AW",
+          "targetIds": ["apr_01M9C1Z68NPXHJRMSCRFGJK2AW"],
           "nullified": false
         },
         {
           "id": "vot_01M9C1ZE7GHJQGVDZE7W3YA99G",
           "round": 1,
           "voterId": "apr_01M9C1Z63V5YHXBPMAV37CQTQF",
-          "targetId": "apr_01M9C1Z68NPXHJRMSCRFGJK2AW",
+          "targetIds": ["apr_01M9C1Z68NPXHJRMSCRFGJK2AW"],
           "nullified": false
         },
         {
           "id": "vot_01M9C1ZE953WJG5GH4YMWKDSNQ",
           "round": 1,
           "voterId": "apr_01M9C1Z68NPXHJRMSCRFGJK2AW",
-          "targetId": "apr_01M9C1Z5YC8SDJZFYBKVJQ19M4",
+          "targetIds": ["apr_01M9C1Z5YC8SDJZFYBKVJQ19M4"],
           "nullified": false
         }
       ]

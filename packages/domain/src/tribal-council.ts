@@ -2,12 +2,22 @@ import { Schema } from "effect";
 import { AppearanceId, EpisodeId, ExitId, TribalCouncilId, TribeId, VoteId } from "./ids.ts";
 import { PositiveInt } from "./primitives.ts";
 
-// One ballot (#6). `voterId` is `null` when never revealed; `round` > 1 is a Revote.
+// Target list on a Vote (#51, #60): length 1 everywhere except Double Duo ballots, which name a pair.
+export const VoteTargetIds = Schema.Array(AppearanceId).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(2),
+  Schema.isUnique(),
+);
+
+export type VoteTargetIds = typeof VoteTargetIds.Type;
+
+// One ballot (#6, #51). `voterId` is `null` when never revealed; `round` > 1 is a Revote;
+// `targetIds` has length 1 except on Double Duo ballots, where it names the pair.
 export const Vote = Schema.Struct({
   id: VoteId,
   round: PositiveInt,
   voterId: Schema.NullOr(AppearanceId),
-  targetId: AppearanceId,
+  targetIds: VoteTargetIds,
   nullified: Schema.Boolean,
 });
 
