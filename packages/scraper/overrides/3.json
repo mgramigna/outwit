@@ -1,0 +1,12 @@
+{
+  "overrides": [
+    {
+      "kind": "exitKind",
+      "wikiPageId": 1612,
+      "episode": 3,
+      "exitKind": "tiebreaker_challenge",
+      "revision": 863313,
+      "reason": "Carl Bilancione's Finish is a bare \"Eliminated / Day 9\" (Survivor: Africa @ rev 863313, cast row 4). Template:S3votetable @ rev 863314 col 6 (ep 3) shows a 4-4 tie and a 3-3 deadlock, then the tally \"Tiebreaker\" with no ballots, and the episode guide (Template:S3epguide @ rev 861857, ep 3) lists rounds 4-4, 3-3, Tiebreaker. Season 3 predates rock draws, and its deadlock was settled by a tiebreaker challenge that Carl lost; the tables alone can't tell that from a rock draw, so the kind is stated here."
+    }
+  ]
+}

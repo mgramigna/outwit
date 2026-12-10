@@ -4033,4 +4033,1470 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
         }
       }),
   );
+
+  it.effect(
+    "assembles Past votes tally as past_votes even when voter cell says Voted Out, and preserves Voted Out Finish ordinals",
+    () =>
+      Effect.gen(function* () {
+        // Real wiki shape (Season 2 Mitchell/Jeff, Season 3 Lindsey):
+        // Ep 1 (Original): Tie (2-2) -> Deadlock (1-1) -> Caleb (tally "Past votes", status "Voted Out"),
+        //   Cast Finish "1st Voted Out / Day 3".
+        // Ep 2 (Original): Nadia medevac (No vote / Evacuated).
+        // Ep 3 (Merged): Owen "2nd Voted Out / 1st Jury Member / Day 12" (ordinal continues after past_votes!).
+        // Ep 4 (Merged): Tessa "3rd Voted Out / 2nd Jury Member / Day 15".
+        const base = makePlainSeasonInput({ season: 2 });
+
+        const cast: ReadonlyArray<CastRow> = [
+          CastRow.make({
+            ...base.tables.cast[0]!,
+            votesAgainst: 3,
+          }),
+          base.tables.cast[1]!,
+          CastRow.make({
+            ...base.tables.cast[2]!,
+            votesAgainst: 6,
+          }),
+          base.tables.cast[3]!,
+          base.tables.cast[4]!,
+          base.tables.cast[5]!,
+        ];
+
+        const episodes: ReadonlyArray<EpisodeRow> = [
+          EpisodeRow.make({
+            ...base.tables.episodes[0]!,
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Caleb"],
+                pages: [null],
+                rounds: ["2-2", "1-1", "Tiebreaker"],
+                tribeKey: "kestrel",
+                finish: [cast[0]!.finish[0]!],
+              }),
+            ],
+          }),
+          ...base.tables.episodes.slice(1),
+        ];
+
+        const voteTable = VoteTable.make({
+          columns: [
+            VoteColumn.make({
+              col: 2,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({ text: "Tie", page: null, key: "tie", marker: true }),
+              tally: "2-2",
+              tallyId: "3:2",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 3,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({
+                text: "Deadlock",
+                page: null,
+                key: "tie",
+                marker: true,
+              }),
+              tally: "1-1",
+              tallyId: "3:3",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 4,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({
+                text: "Caleb",
+                page: "Caleb Stone",
+                key: "kestrel",
+                marker: false,
+              }),
+              tally: "Past votes",
+              tallyId: "3:4",
+              isJury: false,
+            }),
+            ...base.tables.voteTable.columns.slice(1).map((col, idx) =>
+              VoteColumn.make({
+                ...col,
+                col: idx + 5,
+                tallyId: col.isJury ? "3:8" : `3:${idx + 5}`,
+              }),
+            ),
+          ],
+          voters: base.tables.voteTable.voters.map((voter) => {
+            const rest = voter.cells.slice(1);
+
+            switch (voter.name) {
+              case "Maya":
+                return VoterRow.make({
+                  ...voter,
+                  cells: [
+                    [vote("Caleb", "kestrel")],
+                    [vote("Caleb", "kestrel")],
+                    [noVote()],
+                    ...rest,
+                  ],
+                });
+
+              case "Owen":
+                return VoterRow.make({
+                  ...voter,
+                  cells: [[vote("Caleb", "kestrel")], [noVote()], [noVote()], ...rest],
+                });
+
+              case "Caleb":
+                return VoterRow.make({
+                  ...voter,
+                  cells: [[vote("Owen", "kestrel")], [noVote()], [status("Voted Out")], ...rest],
+                });
+
+              case "Devon":
+                return VoterRow.make({
+                  ...voter,
+                  cells: [
+                    [vote("Owen", "kestrel")],
+                    [vote("Owen", "kestrel")],
+                    [noVote()],
+                    ...rest,
+                  ],
+                });
+
+              default:
+                return VoterRow.make({
+                  ...voter,
+                  cells: [[absent()], [absent()], [absent()], ...rest],
+                });
+            }
+          }),
+        });
+
+        // Devon is on Kestrel for this test so he can vote at the Ep 1 Kestrel council.
+        const adjustedCast: ReadonlyArray<CastRow> = [
+          ...cast.slice(0, 4),
+          CastRow.make({
+            ...base.tables.cast[4]!,
+            tribes: [
+              tribeCell("Original", "kestrel", "Kestrel"),
+              tribeCell("Merged", "vespera", "Vespera"),
+            ],
+          }),
+          ...cast.slice(5),
+        ];
+
+        const result = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            season: 2,
+            cast: adjustedCast,
+            episodes,
+            voteTable,
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(result.status).toBe("published");
+
+        if (result.status === "published") {
+          const appByName = new Map(result.season.appearances.map((a) => [a.billedName, a.id]));
+
+          const calebExit = result.season.exits.find(
+            (e) => e.appearanceId === appByName.get("Caleb"),
+          );
+
+          expect(calebExit?.kind).toBe("past_votes");
+          expect(calebExit?.tribalCouncilId).not.toBeNull();
+
+          const tc = result.season.tribalCouncils.find((c) => c.id === calebExit?.tribalCouncilId);
+
+          expect(tc?.votes.filter((v) => v.round === 1)).toHaveLength(4);
+          expect(tc?.votes.filter((v) => v.round === 2)).toHaveLength(2);
+        }
+
+        // A redundant exitKind Supplement fails because the vote table already states "Past votes".
+        const redundant = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            season: 2,
+            cast: adjustedCast,
+            episodes,
+            voteTable,
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                ExitKindSupplement.make({
+                  wikiPageId: 101,
+                  episode: 1,
+                  exitKind: "past_votes",
+                  revision: 990003,
+                  reason: "Vote table already states Past votes.",
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(redundant.status).toBe("blocked");
+
+        if (redundant.status === "blocked") {
+          expect(
+            redundant.issues.some(
+              (issue) =>
+                issue.kind === "source" &&
+                issue.stage === "override" &&
+                issue.errorKind === "override_redundant",
+            ),
+          ).toBe(true);
+        }
+      }),
+  );
+
+  it.effect(
+    "requires an exitKind override for a pre-Season-4 deadlocked Tiebreaker and assembles tiebreaker_challenge at a Tribal Council",
+    () =>
+      Effect.gen(function* () {
+        // Real wiki shape (Season 3 Carl): pre-Season-4 (before Rock Draw existed)
+        // Tie (2-2) -> Deadlock (1-1) -> Caleb (tally "Tiebreaker", status "Eliminated"),
+        // Cast Finish "Eliminated / Day 3"; later Voted Out ordinals start at 1st Voted Out.
+        const base = makePlainSeasonInput({ season: 3 });
+
+        const cast: ReadonlyArray<CastRow> = [
+          CastRow.make({
+            ...base.tables.cast[0]!,
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.eliminated.make({ ordinal: null })],
+                juryOrdinal: null,
+                day: 3,
+                raw: "Eliminated / Day 3",
+              }),
+            ],
+            votesAgainst: 3,
+          }),
+          base.tables.cast[1]!,
+          CastRow.make({
+            ...base.tables.cast[2]!,
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.voted_out.make({ ordinal: 1 })],
+                juryOrdinal: 1,
+                day: 12,
+                raw: "1st Voted Out / 1st Jury Member / Day 12",
+              }),
+            ],
+            votesAgainst: 6,
+          }),
+          CastRow.make({
+            ...base.tables.cast[3]!,
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.voted_out.make({ ordinal: 2 })],
+                juryOrdinal: 2,
+                day: 15,
+                raw: "2nd Voted Out / 2nd Jury Member / Day 15",
+              }),
+            ],
+          }),
+          CastRow.make({
+            ...base.tables.cast[4]!,
+            tribes: [
+              tribeCell("Original", "kestrel", "Kestrel"),
+              tribeCell("Merged", "vespera", "Vespera"),
+            ],
+          }),
+          base.tables.cast[5]!,
+        ];
+
+        const episodes: ReadonlyArray<EpisodeRow> = [
+          EpisodeRow.make({
+            ...base.tables.episodes[0]!,
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Caleb"],
+                pages: [null],
+                rounds: ["2-2", "1-1", "Tiebreaker"],
+                tribeKey: "kestrel",
+                finish: [cast[0]!.finish[0]!],
+              }),
+            ],
+          }),
+          ...base.tables.episodes.slice(1),
+        ];
+
+        const voteTable = VoteTable.make({
+          columns: [
+            VoteColumn.make({
+              col: 2,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({ text: "Tie", page: null, key: "tie", marker: true }),
+              tally: "2-2",
+              tallyId: "3:2",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 3,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({
+                text: "Deadlock",
+                page: null,
+                key: "tie",
+                marker: true,
+              }),
+              tally: "1-1",
+              tallyId: "3:3",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 4,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({
+                text: "Caleb",
+                page: "Caleb Stone",
+                key: "kestrel",
+                marker: false,
+              }),
+              tally: "Tiebreaker",
+              tallyId: "3:4",
+              isJury: false,
+            }),
+            ...base.tables.voteTable.columns.slice(1).map((col, idx) =>
+              VoteColumn.make({
+                ...col,
+                col: idx + 5,
+                tallyId: col.isJury ? "3:8" : `3:${idx + 5}`,
+              }),
+            ),
+          ],
+          voters: base.tables.voteTable.voters.map((voter) => {
+            const rest = voter.cells.slice(1);
+
+            switch (voter.name) {
+              case "Maya":
+                return VoterRow.make({
+                  ...voter,
+                  cells: [
+                    [vote("Caleb", "kestrel")],
+                    [vote("Caleb", "kestrel")],
+                    [absent()],
+                    ...rest,
+                  ],
+                });
+
+              case "Owen":
+                return VoterRow.make({
+                  ...voter,
+                  cells: [[vote("Caleb", "kestrel")], [noVote()], [absent()], ...rest],
+                });
+
+              case "Caleb":
+                return VoterRow.make({
+                  ...voter,
+                  cells: [[vote("Owen", "kestrel")], [noVote()], [status("Eliminated")], ...rest],
+                });
+
+              case "Devon":
+                return VoterRow.make({
+                  ...voter,
+                  cells: [
+                    [vote("Owen", "kestrel")],
+                    [vote("Owen", "kestrel")],
+                    [absent()],
+                    ...rest,
+                  ],
+                });
+
+              default:
+                return VoterRow.make({
+                  ...voter,
+                  cells: [[absent()], [absent()], [absent()], ...rest],
+                });
+            }
+          }),
+        });
+
+        // 1. Without an override, pre-Season-4 deadlocked Tiebreaker must NOT guess rock_draw.
+        const blocked = yield* runSeasonPipeline(
+          makePlainSeasonInput({ season: 3, cast, episodes, voteTable }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(blocked.status).toBe("blocked");
+
+        if (blocked.status === "blocked") {
+          expect(
+            blocked.issues.some(
+              (issue) => issue.kind === "source" && issue.errorKind === "ambiguous_exit_kind",
+            ),
+          ).toBe(true);
+        }
+
+        // 2. With an exitKind: "tiebreaker_challenge" Supplement, it publishes cleanly at a Tribal Council.
+        const published = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            season: 3,
+            cast,
+            episodes,
+            voteTable,
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                ExitKindSupplement.make({
+                  wikiPageId: 101,
+                  episode: 1,
+                  exitKind: "tiebreaker_challenge",
+                  revision: 990003,
+                  reason: "Season 3 Episode 1 deadlock settled by trivia tiebreaker challenge.",
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(published.status).toBe("published");
+
+        if (published.status === "published") {
+          const appByName = new Map(published.season.appearances.map((a) => [a.billedName, a.id]));
+
+          const calebExit = published.season.exits.find(
+            (e) => e.appearanceId === appByName.get("Caleb"),
+          );
+
+          expect(calebExit?.kind).toBe("tiebreaker_challenge");
+          expect(calebExit?.tribalCouncilId).not.toBeNull();
+        }
+      }),
+  );
+
+  it.effect(
+    "folds Tribe Selection into Phase 1 and assembles Season 10 unpicked Appearances with no Tribe Membership and no Tribal Council",
+    () =>
+      Effect.gen(function* () {
+        // Real wiki shape (Season 10 Palau):
+        // - Cast phases: [Original Tribe, Absorbed Tribe] (no Merge; Absorbed Tribe is a swap Phase).
+        // - Vote table headers: "Tribe Selection" (Ep 1 Briar & Linden, shared No vote tally, key "none")
+        //   -> "Original Tribes" (Ep 1 Caleb voted out; Ep 2 Nadia fire_making via override)
+        //   -> "Absorbed Tribe" (Ep 3 Owen voted out; Ep 4 Tessa voted out; FTC Devon & Maya).
+        // - Multiple bare "Eliminated" Finish cells (Briar, Linden, Nadia) pass cast_finish_vs_exits.
+        const base = makePlainSeasonInput({ season: 10 });
+
+        const briarRow = CastRow.make({
+          row: 2,
+          page: "Briar Vance",
+          name: "Briar Vance",
+          age: 23,
+          hometown: "Dallas, Texas",
+          occupation: "Analyst",
+          isReturnee: false,
+          tribes: [
+            CastTribeCell.make({
+              phaseLabel: "Original Tribe",
+              slug: null,
+              name: null,
+              status: "out",
+            }),
+            CastTribeCell.make({
+              phaseLabel: "Absorbed Tribe",
+              slug: null,
+              name: null,
+              status: "out",
+            }),
+          ],
+          finish: [
+            FinishBlock.make({
+              events: [FinishEvent.cases.eliminated.make({ ordinal: null })],
+              juryOrdinal: null,
+              day: 2,
+              raw: "Eliminated / Day 2",
+            }),
+          ],
+          returnStatus: null,
+          votesAgainst: 0,
+        });
+
+        const lindenRow = CastRow.make({
+          row: 3,
+          page: "Linden Hale",
+          name: "Linden Hale",
+          age: 55,
+          hometown: "Ulysses, Pennsylvania",
+          occupation: "Teacher",
+          isReturnee: false,
+          tribes: [
+            CastTribeCell.make({
+              phaseLabel: "Original Tribe",
+              slug: null,
+              name: null,
+              status: "out",
+            }),
+            CastTribeCell.make({
+              phaseLabel: "Absorbed Tribe",
+              slug: null,
+              name: null,
+              status: "out",
+            }),
+          ],
+          finish: [
+            FinishBlock.make({
+              events: [FinishEvent.cases.eliminated.make({ ordinal: null })],
+              juryOrdinal: null,
+              day: 2,
+              raw: "Eliminated / Day 2",
+            }),
+          ],
+          returnStatus: null,
+          votesAgainst: 0,
+        });
+
+        const cast: ReadonlyArray<CastRow> = [
+          briarRow,
+          lindenRow,
+          CastRow.make({
+            ...base.tables.cast[0]!,
+            row: 4,
+            tribes: [
+              tribeCell("Original Tribe", "kestrel", "Kestrel"),
+              CastTribeCell.make({
+                phaseLabel: "Absorbed Tribe",
+                slug: null,
+                name: null,
+                status: "out",
+              }),
+            ],
+          }),
+          CastRow.make({
+            ...base.tables.cast[1]!,
+            row: 5,
+            tribes: [
+              tribeCell("Original Tribe", "kestrel", "Kestrel"),
+              CastTribeCell.make({
+                phaseLabel: "Absorbed Tribe",
+                slug: null,
+                name: null,
+                status: "out",
+              }),
+            ],
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.eliminated.make({ ordinal: null })],
+                juryOrdinal: null,
+                day: 6,
+                raw: "Eliminated / Day 6",
+              }),
+            ],
+          }),
+          CastRow.make({
+            ...base.tables.cast[2]!,
+            row: 6,
+            tribes: [
+              tribeCell("Original Tribe", "kestrel", "Kestrel"),
+              tribeCell("Absorbed Tribe", "osprey", "Osprey"),
+            ],
+            votesAgainst: 5,
+          }),
+          CastRow.make({
+            ...base.tables.cast[3]!,
+            row: 7,
+            tribes: [
+              tribeCell("Original Tribe", "osprey", "Osprey"),
+              tribeCell("Absorbed Tribe", "osprey", "Osprey"),
+            ],
+          }),
+          CastRow.make({
+            ...base.tables.cast[4]!,
+            row: 8,
+            tribes: [
+              tribeCell("Original Tribe", "osprey", "Osprey"),
+              tribeCell("Absorbed Tribe", "osprey", "Osprey"),
+            ],
+          }),
+          CastRow.make({
+            ...base.tables.cast[5]!,
+            row: 9,
+            tribes: [
+              tribeCell("Original Tribe", "kestrel", "Kestrel"),
+              tribeCell("Absorbed Tribe", "osprey", "Osprey"),
+            ],
+            votesAgainst: 1,
+          }),
+        ];
+
+        const episodes: ReadonlyArray<EpisodeRow> = [
+          EpisodeRow.make({
+            ...base.tables.episodes[0]!,
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Briar"],
+                pages: [null],
+                rounds: ["no vote"],
+                tribeKey: "none",
+                finish: [briarRow.finish[0]!],
+              }),
+              EpisodeDeparture.make({
+                names: ["Linden"],
+                pages: [null],
+                rounds: ["no vote"],
+                tribeKey: "none",
+                finish: [lindenRow.finish[0]!],
+              }),
+              base.tables.episodes[0]!.departures[0]!,
+            ],
+          }),
+          EpisodeRow.make({
+            ...base.tables.episodes[1]!,
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Nadia"],
+                pages: [null],
+                rounds: ["no vote"],
+                tribeKey: "kestrel",
+                finish: [cast[3]!.finish[0]!],
+              }),
+            ],
+          }),
+          ...base.tables.episodes.slice(2),
+        ];
+
+        const voteTable = VoteTable.make({
+          columns: [
+            VoteColumn.make({
+              col: 2,
+              phaseLabel: "Tribe Selection",
+              episode: 1,
+              votedOut: VotedOutCell.make({
+                text: "Briar",
+                page: "Briar Vance",
+                key: "none",
+                marker: false,
+              }),
+              tally: "No vote",
+              tallyId: "3:2",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 3,
+              phaseLabel: "Tribe Selection",
+              episode: 1,
+              votedOut: VotedOutCell.make({
+                text: "Linden",
+                page: "Linden Hale",
+                key: "none",
+                marker: false,
+              }),
+              tally: "No vote",
+              tallyId: "3:2",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 4,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({
+                text: "Caleb",
+                page: "Caleb Stone",
+                key: "kestrel",
+                marker: false,
+              }),
+              tally: "2-1-1",
+              tallyId: "3:4",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 5,
+              phaseLabel: "Original Tribes",
+              episode: 2,
+              votedOut: VotedOutCell.make({
+                text: "Nadia",
+                page: "Nadia Reid",
+                key: "kestrel",
+                marker: false,
+              }),
+              tally: "No vote",
+              tallyId: "3:5",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 6,
+              phaseLabel: "Absorbed Tribe",
+              episode: 3,
+              votedOut: VotedOutCell.make({
+                text: "Owen",
+                page: "Owen Brooks",
+                key: "osprey",
+                marker: false,
+              }),
+              tally: "3-0",
+              tallyId: "3:6",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 7,
+              phaseLabel: "Absorbed Tribe",
+              episode: 4,
+              votedOut: VotedOutCell.make({
+                text: "Tessa",
+                page: "Tessa Cole",
+                key: "osprey",
+                marker: false,
+              }),
+              tally: "2-1",
+              tallyId: "3:7",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 8,
+              phaseLabel: "Absorbed Tribe",
+              episode: 4,
+              votedOut: VotedOutCell.make({
+                text: "Devon",
+                page: "Devon Park",
+                key: "osprey",
+                marker: false,
+              }),
+              tally: "2-0",
+              tallyId: "3:8",
+              isJury: true,
+            }),
+            VoteColumn.make({
+              col: 9,
+              phaseLabel: "Absorbed Tribe",
+              episode: 4,
+              votedOut: VotedOutCell.make({
+                text: "Maya",
+                page: "Maya Lin",
+                key: "osprey",
+                marker: false,
+              }),
+              tally: "2-0",
+              tallyId: "3:8",
+              isJury: true,
+            }),
+          ],
+          voters: [
+            VoterRow.make({
+              name: "Maya",
+              page: null,
+              rows: [4],
+              cells: [
+                [absent()],
+                [absent()],
+                [vote("Caleb", "kestrel")],
+                [absent()],
+                [vote("Owen", "osprey")],
+                [vote("Tessa", "osprey")],
+                [juryFinalist()],
+                [juryFinalist()],
+              ],
+            }),
+            VoterRow.make({
+              name: "Devon",
+              page: null,
+              rows: [5],
+              cells: [
+                [absent()],
+                [absent()],
+                [absent()],
+                [absent()],
+                [vote("Owen", "osprey")],
+                [vote("Tessa", "osprey")],
+                [juryFinalist()],
+                [juryFinalist()],
+              ],
+            }),
+            VoterRow.make({
+              name: "Tessa",
+              page: null,
+              rows: [6],
+              cells: [
+                [absent()],
+                [absent()],
+                [absent()],
+                [absent()],
+                [vote("Owen", "osprey")],
+                [vote("Maya", "osprey")],
+                [vote("Maya", "osprey")],
+                [vote("Maya", "osprey")],
+              ],
+            }),
+            VoterRow.make({
+              name: "Owen",
+              page: null,
+              rows: [7],
+              cells: [
+                [absent()],
+                [absent()],
+                [vote("Caleb", "kestrel")],
+                [absent()],
+                [noVote()],
+                [out()],
+                [vote("Maya", "osprey")],
+                [vote("Maya", "osprey")],
+              ],
+            }),
+            VoterRow.make({
+              name: "Nadia",
+              page: null,
+              rows: [8],
+              cells: [
+                [absent()],
+                [absent()],
+                [vote("Owen", "kestrel")],
+                [status("Eliminated")],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+              ],
+            }),
+            VoterRow.make({
+              name: "Caleb",
+              page: null,
+              rows: [9],
+              cells: [
+                [absent()],
+                [absent()],
+                [vote("Owen", "kestrel")],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+              ],
+            }),
+            VoterRow.make({
+              name: "Linden",
+              page: null,
+              rows: [10],
+              cells: [
+                [status("Eliminated")],
+                [status("Eliminated")],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+              ],
+            }),
+            VoterRow.make({
+              name: "Briar",
+              page: null,
+              rows: [11],
+              cells: [
+                [status("Eliminated")],
+                [status("Eliminated")],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+              ],
+            }),
+          ],
+        });
+
+        const pageIdByTitle = new Map([
+          ...base.pageIdByTitle,
+          ["Briar Vance", 107],
+          ["Linden Hale", 108],
+        ]);
+
+        const castawaysByPageId = new Map([
+          ...base.castawaysByPageId,
+          [
+            107,
+            CastawayFact.make({
+              wikiPageId: 107,
+              name: "Briar Vance",
+              birthDate: date("1981-01-01"),
+              revId: 900107,
+            }),
+          ],
+          [
+            108,
+            CastawayFact.make({
+              wikiPageId: 108,
+              name: "Linden Hale",
+              birthDate: date("1949-01-01"),
+              revId: 900108,
+            }),
+          ],
+        ]);
+
+        const infobox = withInfobox(base.seasonInfobox, { survivors: cast.length });
+
+        const result = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            season: 10,
+            cast,
+            episodes,
+            voteTable,
+            seasonInfobox: infobox,
+            pageIdByTitle,
+            castawaysByPageId,
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                ExitKindSupplement.make({
+                  wikiPageId: 107,
+                  episode: 1,
+                  exitKind: "unpicked",
+                  revision: 990003,
+                  reason: "Unpicked at the schoolyard pick.",
+                }),
+                ExitKindSupplement.make({
+                  wikiPageId: 108,
+                  episode: 1,
+                  exitKind: "unpicked",
+                  revision: 990003,
+                  reason: "Unpicked at the schoolyard pick.",
+                }),
+                ExitKindSupplement.make({
+                  wikiPageId: 102,
+                  episode: 2,
+                  exitKind: "fire_making",
+                  revision: 990003,
+                  reason: "Two-person tribe fire-making challenge.",
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(result.status).toBe("published");
+
+        if (result.status === "published") {
+          expect(result.season.phases.map((p) => p.kind)).toEqual(["original", "swap"]);
+
+          const appByName = new Map(result.season.appearances.map((a) => [a.billedName, a.id]));
+          const ep1 = result.season.episodes.find((e) => e.number === 1);
+          const briarId = appByName.get("Briar");
+          const lindenId = appByName.get("Linden");
+          const nadiaId = appByName.get("Nadia");
+
+          expect(result.season.tribeMemberships.filter((m) => m.appearanceId === briarId)).toEqual(
+            [],
+          );
+          expect(result.season.tribeMemberships.filter((m) => m.appearanceId === lindenId)).toEqual(
+            [],
+          );
+
+          const briarExit = result.season.exits.find((e) => e.appearanceId === briarId);
+          const lindenExit = result.season.exits.find((e) => e.appearanceId === lindenId);
+          const nadiaExit = result.season.exits.find((e) => e.appearanceId === nadiaId);
+
+          expect(briarExit?.kind).toBe("unpicked");
+          expect(briarExit?.episodeId).toBe(ep1?.id);
+          expect(briarExit?.tribalCouncilId).toBeNull();
+          expect(briarExit?.day).toBe(2);
+
+          expect(lindenExit?.kind).toBe("unpicked");
+          expect(lindenExit?.episodeId).toBe(ep1?.id);
+          expect(lindenExit?.tribalCouncilId).toBeNull();
+          expect(lindenExit?.day).toBe(2);
+
+          expect(nadiaExit?.kind).toBe("fire_making");
+          expect(nadiaExit?.tribalCouncilId).not.toBeNull();
+        }
+      }),
+  );
+
+  it.effect(
+    "assembles default (Null -> Default), removed (Ejected), coin_flip (via exitKind override), and ballot-backed consensus deadlock (voted_out) at the Season pipeline seam",
+    () =>
+      Effect.gen(function* () {
+        // Real wiki shapes combined in one Season pipeline test:
+        // - Ep 1 (Original): Null (0-0) -> Tie (1-1) -> Deadlock (1-1) -> Caleb (consensus 2-0, status Voted Out)
+        //     => voted_out at 1 Tribal Council with 4 rounds (S31 Kimmi / S42 Jenny / S48 Justin / S51 Linnea shape).
+        // - Ep 2 (Original): Nadia (No vote, status Ejected, Cast Finish "Ejected / Day 6")
+        //     => removed, no Tribal Council (S39 Dan shape).
+        // - Ep 3 (Merged): Null (0-0-0) -> Owen (tally "Default", status Eliminated, Cast Finish "Eliminated / 1st Jury Member / Day 12")
+        //     => default at 1 Tribal Council with round-1 nullified ballots (S34 Cirie shape).
+        // - Ep 4 (Merged): Tessa (No vote, status Eliminated, others absent, Cast Finish "Eliminated / 2nd Jury Member / Day 15")
+        //     => blocked without override; with exitKind: "coin_flip" => coin_flip, no Tribal Council (S51 Lewis shape).
+        const base = makePlainSeasonInput({ season: 39 });
+
+        const cast: ReadonlyArray<CastRow> = [
+          CastRow.make({
+            ...base.tables.cast[0]!,
+            votesAgainst: 4, // 1 in Tie + 1 in Deadlock + 2 in Consensus (round 1 nullified)
+          }),
+          CastRow.make({
+            ...base.tables.cast[1]!,
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.ejected.make({})],
+                juryOrdinal: null,
+                day: 6,
+                raw: "Ejected / Day 6",
+              }),
+            ],
+            votesAgainst: 0,
+          }),
+          CastRow.make({
+            ...base.tables.cast[2]!,
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.eliminated.make({ ordinal: null })],
+                juryOrdinal: 1,
+                day: 12,
+                raw: "Eliminated / 1st Jury Member / Day 12",
+              }),
+            ],
+            votesAgainst: 2, // 1 in Ep 1 Tie + 1 in Ep 1 Deadlock; Ep 3 votes all nullified
+          }),
+          CastRow.make({
+            ...base.tables.cast[3]!,
+            finish: [
+              FinishBlock.make({
+                events: [FinishEvent.cases.eliminated.make({ ordinal: null })],
+                juryOrdinal: 2,
+                day: 15,
+                raw: "Eliminated / 2nd Jury Member / Day 15",
+              }),
+            ],
+            votesAgainst: 0,
+          }),
+          CastRow.make({
+            ...base.tables.cast[4]!,
+            tribes: [
+              tribeCell("Original", "kestrel", "Kestrel"),
+              tribeCell("Merged", "vespera", "Vespera"),
+            ],
+            votesAgainst: 0,
+          }),
+          CastRow.make({
+            ...base.tables.cast[5]!,
+            votesAgainst: 0,
+          }),
+        ];
+
+        const episodes: ReadonlyArray<EpisodeRow> = [
+          EpisodeRow.make({
+            ...base.tables.episodes[0]!,
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Caleb"],
+                pages: [null],
+                rounds: ["0-0", "1-1", "1-1", "2-0"],
+                tribeKey: "kestrel",
+                finish: [cast[0]!.finish[0]!],
+              }),
+            ],
+          }),
+          EpisodeRow.make({
+            ...base.tables.episodes[1]!,
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Nadia"],
+                pages: [null],
+                rounds: ["no vote"],
+                tribeKey: "osprey",
+                finish: [cast[1]!.finish[0]!],
+              }),
+            ],
+          }),
+          EpisodeRow.make({
+            ...base.tables.episodes[2]!,
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Owen"],
+                pages: [null],
+                rounds: ["0-0-0", "Default"],
+                tribeKey: "vespera",
+                finish: [cast[2]!.finish[0]!],
+              }),
+            ],
+          }),
+          EpisodeRow.make({
+            ...base.tables.episodes[3]!,
+            departures: [
+              EpisodeDeparture.make({
+                names: ["Tessa"],
+                pages: [null],
+                rounds: ["no vote"],
+                tribeKey: "vespera",
+                finish: [cast[3]!.finish[0]!],
+              }),
+            ],
+          }),
+        ];
+
+        const voteTable = VoteTable.make({
+          columns: [
+            // Ep 1: Null -> Tie -> Deadlock -> Caleb (consensus 2-0)
+            VoteColumn.make({
+              col: 2,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({ text: "Null", page: null, key: "tie", marker: true }),
+              tally: "0-0",
+              tallyId: "3:2",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 3,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({ text: "Tie", page: null, key: "tie", marker: true }),
+              tally: "1-1",
+              tallyId: "3:3",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 4,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({
+                text: "Deadlock",
+                page: null,
+                key: "tie",
+                marker: true,
+              }),
+              tally: "1-1",
+              tallyId: "3:4",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 5,
+              phaseLabel: "Original Tribes",
+              episode: 1,
+              votedOut: VotedOutCell.make({
+                text: "Caleb",
+                page: "Caleb Stone",
+                key: "kestrel",
+                marker: false,
+              }),
+              tally: "2-0",
+              tallyId: "3:5",
+              isJury: false,
+            }),
+            // Ep 2: Nadia Ejected
+            VoteColumn.make({
+              col: 6,
+              phaseLabel: "Original Tribes",
+              episode: 2,
+              votedOut: VotedOutCell.make({
+                text: "Nadia",
+                page: "Nadia Reid",
+                key: "osprey",
+                marker: false,
+              }),
+              tally: "No vote",
+              tallyId: "3:6",
+              isJury: false,
+            }),
+            // Ep 3: Null -> Owen (Default)
+            VoteColumn.make({
+              col: 7,
+              phaseLabel: "Merged Tribe",
+              episode: 3,
+              votedOut: VotedOutCell.make({ text: "Null", page: null, key: "tie", marker: true }),
+              tally: "0-0-0",
+              tallyId: "3:7",
+              isJury: false,
+            }),
+            VoteColumn.make({
+              col: 8,
+              phaseLabel: "Merged Tribe",
+              episode: 3,
+              votedOut: VotedOutCell.make({
+                text: "Owen",
+                page: "Owen Brooks",
+                key: "vespera",
+                marker: false,
+              }),
+              tally: "Default",
+              tallyId: "3:8",
+              isJury: false,
+            }),
+            // Ep 4: Tessa (No vote, coin_flip via override)
+            VoteColumn.make({
+              col: 9,
+              phaseLabel: "Merged Tribe",
+              episode: 4,
+              votedOut: VotedOutCell.make({
+                text: "Tessa",
+                page: "Tessa Cole",
+                key: "vespera",
+                marker: false,
+              }),
+              tally: "No vote",
+              tallyId: "3:9",
+              isJury: false,
+            }),
+            // Jury columns
+            VoteColumn.make({
+              col: 10,
+              phaseLabel: "Merged Tribe",
+              episode: 4,
+              votedOut: VotedOutCell.make({
+                text: "Devon",
+                page: "Devon Park",
+                key: "vespera",
+                marker: false,
+              }),
+              tally: "2-0",
+              tallyId: "3:10",
+              isJury: true,
+            }),
+            VoteColumn.make({
+              col: 11,
+              phaseLabel: "Merged Tribe",
+              episode: 4,
+              votedOut: VotedOutCell.make({
+                text: "Maya",
+                page: "Maya Lin",
+                key: "vespera",
+                marker: false,
+              }),
+              tally: "2-0",
+              tallyId: "3:10",
+              isJury: true,
+            }),
+          ],
+          voters: [
+            VoterRow.make({
+              name: "Maya",
+              page: null,
+              rows: [4],
+              cells: [
+                [vote("Devon", "kestrel", true)],
+                [vote("Caleb", "kestrel")],
+                [vote("Caleb", "kestrel")],
+                [vote("Caleb", "kestrel")],
+                [absent()],
+                [vote("Tessa", "vespera", true)],
+                [noVote()],
+                [absent()],
+                [juryFinalist()],
+                [juryFinalist()],
+              ],
+            }),
+            VoterRow.make({
+              name: "Devon",
+              page: null,
+              rows: [5],
+              cells: [
+                [vote("Maya", "kestrel", true)],
+                [vote("Owen", "kestrel")],
+                [vote("Owen", "kestrel")],
+                [vote("Caleb", "kestrel")],
+                [absent()],
+                [vote("Maya", "vespera", true)],
+                [noVote()],
+                [absent()],
+                [juryFinalist()],
+                [juryFinalist()],
+              ],
+            }),
+            VoterRow.make({
+              name: "Tessa",
+              page: null,
+              rows: [6],
+              cells: [
+                [absent()],
+                [absent()],
+                [absent()],
+                [absent()],
+                [absent()],
+                [vote("Devon", "vespera", true)],
+                [noVote()],
+                [status("Eliminated")],
+                [vote("Maya", "vespera")],
+                [vote("Maya", "vespera")],
+              ],
+            }),
+            VoterRow.make({
+              name: "Owen",
+              page: null,
+              rows: [7],
+              cells: [
+                [vote("Devon", "kestrel", true)],
+                [noVote()],
+                [noVote()],
+                [noVote()],
+                [absent()],
+                [vote("Devon", "vespera", true)],
+                [status("Eliminated")],
+                [out()],
+                [vote("Maya", "vespera")],
+                [vote("Maya", "vespera")],
+              ],
+            }),
+            VoterRow.make({
+              name: "Nadia",
+              page: null,
+              rows: [8],
+              cells: [
+                [absent()],
+                [absent()],
+                [absent()],
+                [absent()],
+                [status("Ejected")],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+              ],
+            }),
+            VoterRow.make({
+              name: "Caleb",
+              page: null,
+              rows: [9],
+              cells: [
+                [vote("Devon", "kestrel", true)],
+                [noVote()],
+                [noVote()],
+                [status("Voted Out")],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+                [out()],
+              ],
+            }),
+          ],
+        });
+
+        // 1. Without an exitKind override for Tessa, the pipeline blocks on ambiguous_exit_kind.
+        const blocked = yield* runSeasonPipeline(
+          makePlainSeasonInput({ season: 39, cast, episodes, voteTable }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(blocked.status).toBe("blocked");
+
+        if (blocked.status === "blocked") {
+          expect(
+            blocked.issues.some(
+              (issue) =>
+                issue.kind === "source" &&
+                issue.errorKind === "ambiguous_exit_kind" &&
+                issue.cell.includes("Tessa Cole"),
+            ),
+          ).toBe(true);
+        }
+
+        // 2. With exitKind: "coin_flip" for Tessa, all four Exit kinds publish cleanly.
+        const published = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            season: 39,
+            cast,
+            episodes,
+            voteTable,
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                ExitKindSupplement.make({
+                  wikiPageId: 104,
+                  episode: 4,
+                  exitKind: "coin_flip",
+                  revision: 990003,
+                  reason: "Lost coin flip with no Tribal Council vote.",
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(published.status).toBe("published");
+
+        if (published.status === "published") {
+          const appByName = new Map(published.season.appearances.map((a) => [a.billedName, a.id]));
+
+          const calebExit = published.season.exits.find(
+            (e) => e.appearanceId === appByName.get("Caleb"),
+          );
+
+          const nadiaExit = published.season.exits.find(
+            (e) => e.appearanceId === appByName.get("Nadia"),
+          );
+
+          const owenExit = published.season.exits.find(
+            (e) => e.appearanceId === appByName.get("Owen"),
+          );
+
+          const tessaExit = published.season.exits.find(
+            (e) => e.appearanceId === appByName.get("Tessa"),
+          );
+
+          expect(calebExit?.kind).toBe("voted_out");
+          expect(calebExit?.tribalCouncilId).not.toBeNull();
+
+          const calebTc = published.season.tribalCouncils.find(
+            (c) => c.id === calebExit?.tribalCouncilId,
+          );
+
+          expect(new Set(calebTc?.votes.map((v) => v.round))).toEqual(new Set([1, 2, 3, 4]));
+
+          expect(nadiaExit?.kind).toBe("removed");
+          expect(nadiaExit?.tribalCouncilId).toBeNull();
+
+          expect(owenExit?.kind).toBe("default");
+          expect(owenExit?.tribalCouncilId).not.toBeNull();
+
+          const owenTc = published.season.tribalCouncils.find(
+            (c) => c.id === owenExit?.tribalCouncilId,
+          );
+
+          expect(owenTc?.votes).toHaveLength(4);
+          expect(owenTc?.votes.every((v) => v.nullified)).toBe(true);
+
+          expect(tessaExit?.kind).toBe("coin_flip");
+          expect(tessaExit?.tribalCouncilId).toBeNull();
+        }
+
+        // 3. Redundant exitKind Supplements on Default and Ejected fail with override_redundant.
+        const redundant = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            season: 39,
+            cast,
+            episodes,
+            voteTable,
+            seasonOverrides: SeasonOverrides.make({
+              overrides: [
+                ExitKindSupplement.make({
+                  wikiPageId: 102,
+                  episode: 2,
+                  exitKind: "removed",
+                  revision: 990003,
+                  reason: "Vote table already says Ejected.",
+                }),
+                ExitKindSupplement.make({
+                  wikiPageId: 103,
+                  episode: 3,
+                  exitKind: "default",
+                  revision: 990003,
+                  reason: "Vote table already says Default.",
+                }),
+                ExitKindSupplement.make({
+                  wikiPageId: 104,
+                  episode: 4,
+                  exitKind: "coin_flip",
+                  revision: 990003,
+                  reason: "Lost coin flip with no Tribal Council vote.",
+                }),
+              ],
+              acknowledgements: [],
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(redundant.status).toBe("blocked");
+
+        if (redundant.status === "blocked") {
+          const redundantKeys = redundant.issues.flatMap((issue) =>
+            issue.kind === "source" &&
+            issue.stage === "override" &&
+            issue.errorKind === "override_redundant"
+              ? [issue.cell]
+              : [],
+          );
+
+          expect(redundantKeys).toContain("supplement:exitKind:wikiPageId=102:ep=2");
+          expect(redundantKeys).toContain("supplement:exitKind:wikiPageId=103:ep=3");
+        }
+      }),
+  );
 });

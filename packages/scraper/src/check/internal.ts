@@ -222,6 +222,8 @@ const makeAckIssue = (
 const mapExitKindToCastFinishKind = (kind: ExitKind): string => {
   switch (kind) {
     case "voted_out":
+    // The wiki counts past-votes tiebreakers in the "Nth Voted Out" Finish sequence (S2, S3).
+    case "past_votes":
       return "voted_out";
     case "medevac":
       return "evacuated";
@@ -233,7 +235,6 @@ const mapExitKindToCastFinishKind = (kind: ExitKind): string => {
       return "switched";
     case "rock_draw":
     case "fire_making":
-    case "past_votes":
     case "tiebreaker_challenge":
     case "coin_flip":
     case "default":
@@ -326,9 +327,12 @@ const exitBlocksMatch = (
           return false;
         }
       } else if (otherEvent.ordinal === null) {
-        // When a Season has a single non-vote elimination (e.g. one fire-making or rock draw),
-        // the wiki prints bare "Eliminated" without an ordinal.
-        if ((totalCountByFinishKind.get(oursExit.kind) ?? 0) !== 1) {
+        // The wiki prints bare "Eliminated" without an ordinal even when a Season has multiple
+        // non-vote eliminations (e.g. Season 10: Jonathan, Wanda, Bobby Jon, Jenn).
+        if (
+          oursExit.kind !== "eliminated" &&
+          (totalCountByFinishKind.get(oursExit.kind) ?? 0) !== 1
+        ) {
           return false;
         }
       } else if (otherEvent.ordinal !== oursExit.ordinal) {

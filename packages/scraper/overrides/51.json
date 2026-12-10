@@ -1,0 +1,12 @@
+{
+  "overrides": [
+    {
+      "kind": "exitKind",
+      "wikiPageId": 219455,
+      "episode": 9,
+      "exitKind": "coin_flip",
+      "revision": 865721,
+      "reason": "Lewis Kelly's Finish is a bare \"Eliminated / 3rd Jury Member / Day 17\" (Template:S51epguide @ rev 865702, ep 9), and his Template:S51votetable @ rev 865706 column has tally \"No vote\" with no ballots. No ballot, status or tally separates a lost coin flip from any other no-vote elimination, so the kind is stated here."
+    }
+  ]
+}
