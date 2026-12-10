@@ -188,7 +188,13 @@ export class HtmlParseError extends Schema.TaggedError<
   }
 }
 
-export const ExtractTableKind = Schema.Literals(["cast", "epguide", "votetable", "infobox"]);
+export const ExtractTableKind = Schema.Literals([
+  "cast",
+  "epguide",
+  "votetable",
+  "infobox",
+  "tribecolor",
+]);
 
 export type ExtractTableKind = typeof ExtractTableKind.Type;
 
@@ -241,5 +247,19 @@ export class CastawayLinkError extends Schema.TaggedError<
       this.resolvedTitle === this.link ? "" : ` (resolved to "${this.resolvedTitle}")`;
 
     return `Castaway link error [${this.kind}] (${this.page} @ rev ${this.revId}, ${this.cell}): link "${this.link}"${redirectNote} — ${this.detail}`;
+  }
+}
+
+export class BuildIoError extends Schema.TaggedError<
+  BuildIoError,
+  { readonly brand: unique symbol }
+>()("BuildIoError", {
+  path: Schema.String,
+  operation: Schema.String,
+  detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get [CliError.userMessage](): string {
+    return `Build ${this.operation} failed for ${this.path}: ${this.detail}`;
   }
 }

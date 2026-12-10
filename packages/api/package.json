@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./generator": "./scripts/dataset.ts"
   },
   "dependencies": {
     "@effect/sql-d1": "catalog:",

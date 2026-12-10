@@ -1,8 +1,14 @@
+export * from "./assemble/schema.ts";
+
+export * from "./assemble/season.ts";
+
 export * from "./cache.ts";
 
 export * from "./cli.ts";
 
 export * from "./commands/add-season.ts";
+
+export * from "./commands/build.ts";
 
 export * from "./commands/fetch.ts";
 
@@ -13,6 +19,8 @@ export * from "./config.ts";
 export * from "./errors.ts";
 
 export * from "./extract/cast.ts";
+
+export * from "./extract/dates.ts";
 
 export * from "./extract/epguide.ts";
 
@@ -26,6 +34,8 @@ export * from "./extract/schema.ts";
 
 export * from "./extract/season.ts";
 
+export * from "./extract/tribecolor.ts";
+
 export * from "./extract/votetable.ts";
 
 export * from "./fs-utils.ts";
@@ -33,6 +43,8 @@ export * from "./fs-utils.ts";
 export * from "./html/parser.ts";
 
 export * from "./manifest.ts";
+
+export * from "./report.ts";
 
 export * from "./schema.ts";
 

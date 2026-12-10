@@ -63,6 +63,17 @@ export const CastawayInfobox = Schema.Struct({
 
 export interface CastawayInfobox extends Schema.Schema.Type<typeof CastawayInfobox> {}
 
+export const SeasonInfobox = Schema.Struct({
+  location: Schema.NullOr(Schema.NonEmptyString),
+  filmingStart: Schema.NullOr(CalendarDate),
+  filmingEnd: Schema.NullOr(CalendarDate),
+  premiereDate: Schema.NullOr(CalendarDate),
+  finaleDate: Schema.NullOr(CalendarDate),
+  dayCount: Schema.NullOr(PositiveInt),
+});
+
+export interface SeasonInfobox extends Schema.Schema.Type<typeof SeasonInfobox> {}
+
 export const CastRow = Schema.Struct({
   row: PositiveInt,
   page: Schema.NonEmptyString,

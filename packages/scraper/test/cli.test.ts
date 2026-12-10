@@ -1,6 +1,8 @@
+import { generateSeedSqlFromDir } from "@outwit/api/generator";
+import { AuthoredCastawaysFile, AuthoredSeasonFile } from "@outwit/domain";
 import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Exit, FileSystem, Path, Schema } from "effect";
+import { Effect, Exit, FileSystem, Path, Result, Schema } from "effect";
 import { TestConsole } from "effect/testing";
 import {
   CastawayLinkError,
@@ -30,32 +32,37 @@ const SeasonManifestFromJson = Schema.fromJsonString(SeasonManifest);
 const SharedManifestFromJson = Schema.fromJsonString(SharedManifest);
 const PagePropertiesFromJson = Schema.fromJsonString(PageProperties);
 const SeasonExtractedTablesFromJson = Schema.fromJsonString(SeasonExtractedTables);
+const AuthoredCastawaysFromJson = Schema.fromJsonString(AuthoredCastawaysFile);
+const AuthoredSeasonFromJson = Schema.fromJsonString(AuthoredSeasonFile);
 const FIXTURES_DIR = new URL("./fixtures", import.meta.url).pathname;
 
 describe("scraper CLI", () => {
-  it.effect("prints --help listing add-season, fetch, and inspect without touching the wiki", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const state = makeFakeWikiState({ pages: [] });
+  it.effect(
+    "prints --help listing add-season, fetch, build, and inspect without touching the wiki",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const state = makeFakeWikiState({ pages: [] });
 
-        const env = yield* makeCliTestEnv({
-          responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
-        });
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
 
-        const output = yield* Effect.gen(function* () {
-          yield* runScraperCli(["--help"]);
+          const output = yield* Effect.gen(function* () {
+            yield* runScraperCli(["--help"]);
 
-          return yield* TestConsole.logLines;
-        }).pipe(Effect.provide(env.layer));
+            return yield* TestConsole.logLines;
+          }).pipe(Effect.provide(env.layer));
 
-        const rendered = output.map(String).join("\n");
+          const rendered = output.map(String).join("\n");
 
-        expect(rendered).toContain("add-season");
-        expect(rendered).toContain("fetch");
-        expect(rendered).toContain("inspect");
-        expect(yield* env.http.requests).toHaveLength(0);
-      }).pipe(Effect.provide(NodeServices.layer)),
-    ),
+          expect(rendered).toContain("add-season");
+          expect(rendered).toContain("fetch");
+          expect(rendered).toContain("build");
+          expect(rendered).toContain("inspect");
+          expect(yield* env.http.requests).toHaveLength(0);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
   );
 
   it.effect(
@@ -1403,6 +1410,598 @@ describe("scraper CLI", () => {
               }
             }
           }
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "build fetches missing pinned revisions without moving pins, publishes a plain Season, regenerates seed SQL, and writes the Markdown report",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const castaways = [
+            makeCastawayPage({
+              title: "Caleb Stone",
+              pageId: 10101,
+              revId: 101001,
+              birthDateHtml:
+                'April 12, 1983 <span style="display:none"> (<span class="bday">1983-04-12</span>) </span>',
+            }),
+            makeCastawayPage({
+              title: "Nadia Reid",
+              pageId: 10102,
+              revId: 101002,
+            }),
+            makeCastawayPage({
+              title: "Owen Brooks",
+              pageId: 10103,
+              revId: 101003,
+              birthDateHtml: "July 19, 1990 (1990-07-19)",
+            }),
+            makeCastawayPage({
+              title: "Tessa Cole",
+              pageId: 10104,
+              revId: 101004,
+              birthDateHtml: "January 25, 1998 (1998-01-25)",
+            }),
+            makeCastawayPage({
+              title: "Devon Park",
+              pageId: 10105,
+              revId: 101005,
+              birthDateHtml: "November 3, 1994 (1994-11-03)",
+            }),
+            makeCastawayPage({
+              title: "Maya Lin",
+              pageId: 10106,
+              revId: 101006,
+              birthDateHtml: "August 30, 1992 (1992-08-30)",
+            }),
+          ];
+
+          const tribecolor = makeTribecolorPage();
+
+          const seasonPages = [
+            {
+              title: "Survivor: Crestfall",
+              pageId: 10001,
+              ns: 0,
+              revId: 100001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "== Castaways ==\nCrestfall cast",
+              parsoidHtml: castHtml,
+              properties: {
+                infoboxes: JSON.stringify([
+                  {
+                    type: "infobox",
+                    data: [
+                      {
+                        type: "data",
+                        data: { source: "location", value: "Coral Atoll, Veridia" },
+                      },
+                      {
+                        type: "data",
+                        data: { source: "filmingdates", value: "March 1 – March 16, 2025" },
+                      },
+                      {
+                        type: "data",
+                        data: { source: "seasonrun", value: "May 1 – May 22, 2025" },
+                      },
+                      {
+                        type: "data",
+                        data: { source: "days", value: "16" },
+                      },
+                    ],
+                  },
+                ]),
+              },
+            },
+            {
+              title: "Template:S1epguide",
+              pageId: 10002,
+              ns: 10,
+              revId: 100002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: '{| class="wikitable"\n|-\n! Episode 1\n|}',
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S1votetable",
+              pageId: 10003,
+              ns: 10,
+              revId: 100003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: '{| class="wikitable vote-hover"\n|-\n! Vote 1\n|}',
+              parsoidHtml: votetableHtml,
+            },
+          ];
+
+          const state = makeFakeWikiState({
+            pages: [...seasonPages, ...castaways, tribecolor],
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
+
+          const addExit = yield* runWithTestClock(
+            runScraperCli(["add-season", "1", "Survivor: Crestfall"]).pipe(
+              Effect.provide(env.layer),
+            ),
+          );
+
+          expect(Exit.isSuccess(addExit)).toBe(true);
+
+          const manifestPath = path.join(env.sourcesDir, "seasons", "1.json");
+          const sharedPath = path.join(env.sourcesDir, "shared.json");
+          const manifestBefore = yield* fs.readFileString(manifestPath);
+          const sharedBefore = yield* fs.readFileString(sharedPath);
+          const requestsBeforeBuild = (yield* env.http.requests).length;
+
+          // Run `build` directly without calling `fetch` first: it must fetch missing pinned revisions.
+          const buildOutput = yield* runWithTestClock(
+            Effect.gen(function* () {
+              yield* runScraperCli(["build"]);
+
+              return yield* TestConsole.logLines;
+            }).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(buildOutput)).toBe(true);
+
+          const requestsAfterBuild = (yield* env.http.requests).length;
+
+          expect(requestsAfterBuild).toBeGreaterThan(requestsBeforeBuild);
+
+          // Manifests were never touched by build.
+          expect(yield* fs.readFileString(manifestPath)).toBe(manifestBefore);
+          expect(yield* fs.readFileString(sharedPath)).toBe(sharedBefore);
+
+          // Castaways and Season JSON files exist and decode cleanly.
+          const castawaysRaw = yield* fs.readFileString(path.join(env.dataDir, "castaways.json"));
+          const seasonRaw = yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"));
+
+          const writtenCastaways =
+            yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(castawaysRaw);
+
+          const writtenSeason = yield* Schema.decodeEffect(AuthoredSeasonFromJson)(seasonRaw);
+
+          expect(writtenCastaways.castaways).toHaveLength(6);
+          expect(writtenSeason.number).toBe(1);
+          expect(writtenSeason.title).toBe("Crestfall");
+          expect(writtenSeason.location).toBe("Coral Atoll, Veridia");
+          expect(writtenSeason.dayCount).toBe(16);
+          expect(writtenSeason.episodes).toHaveLength(4);
+          expect(writtenSeason.tribes).toHaveLength(3);
+          expect(writtenSeason.tribes.map((tribe) => [tribe.name, tribe.color])).toEqual([
+            ["Kestrel", "#C04020"],
+            ["Osprey", "#2060A0"],
+            ["Vespera", "#503080"],
+          ]);
+          expect(writtenSeason.phases).toHaveLength(2);
+          expect(writtenSeason.tribeMemberships).toHaveLength(10);
+          expect(writtenSeason.tribalCouncils).toHaveLength(3);
+          expect(writtenSeason.exits).toHaveLength(4);
+          expect(writtenSeason.finalTribalCouncil?.juryVotes).toHaveLength(2);
+
+          // Regenerated seed SQL matches @outwit/api's generator byte-for-byte.
+          const writtenSeedSql = yield* fs.readFileString(env.seedSqlPath);
+          const recomputedSeedSql = generateSeedSqlFromDir(env.dataDir);
+
+          expect(Result.isSuccess(recomputedSeedSql)).toBe(true);
+
+          if (Result.isSuccess(recomputedSeedSql)) {
+            expect(writtenSeedSql).toBe(recomputedSeedSql.success);
+          }
+
+          // Summary table printed to stdout and full Markdown report written to gitignored path.
+          if (Exit.isSuccess(buildOutput)) {
+            const stdout = buildOutput.value.map(String).join("\n");
+
+            expect(stdout).toContain("published");
+            expect(stdout).toContain("Crestfall");
+            expect(stdout).toContain(env.reportPath);
+          }
+
+          const reportMd = yield* fs.readFileString(env.reportPath);
+
+          expect(reportMd).toContain("# Scraper Build Report");
+          expect(reportMd).toContain("Season 1: Crestfall");
+          expect(reportMd).toContain("**Published:** 1");
+
+          // A second build makes zero HTTP requests because every pinned revision is cached.
+          const secondBuild = yield* runWithTestClock(
+            runScraperCli(["build"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(secondBuild)).toBe(true);
+          expect(yield* env.http.requests).toHaveLength(requestsAfterBuild);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "build handles redirects, shares Returnee IDs across published Seasons, excludes blocked-only Castaways, reports blocked & left-out Seasons, and exits 0",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const swapCastHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "swap-phase-unsupported.html"),
+          );
+
+          // Season 1 links "Caleb Stone" (a redirect to "Caleb Stone-Wright") while Voted Out links
+          // "Caleb Stone-Wright" directly.
+          const votetableHtmlS1 = votetableHtml.replaceAll(
+            'title="Caleb Stone"',
+            'title="Caleb Stone-Wright"',
+          );
+
+          const sharedCastaways = [
+            makeCastawayPage({
+              title: "Caleb Stone-Wright",
+              pageId: 20101,
+              revId: 201001,
+              birthDateHtml: "1983-04-12",
+            }),
+            makeCastawayPage({ title: "Nadia Reid", pageId: 20102, revId: 201002 }),
+            makeCastawayPage({ title: "Owen Brooks", pageId: 20103, revId: 201003 }),
+            makeCastawayPage({ title: "Tessa Cole", pageId: 20104, revId: 201004 }),
+            makeCastawayPage({ title: "Devon Park", pageId: 20105, revId: 201005 }),
+            makeCastawayPage({ title: "Maya Lin", pageId: 20106, revId: 201006 }),
+          ];
+
+          // Season 3 has a blocked-only castaway with a malformed birthdate plus a swap cast table.
+          const blockedOnlyCastaway = makeCastawayPage({
+            title: "Zane Mercer",
+            pageId: 20301,
+            revId: 203001,
+            birthDateHtml: "February 29, 1985",
+          });
+
+          const seasonInfoboxProps = {
+            infoboxes: JSON.stringify([
+              {
+                type: "infobox",
+                data: [
+                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
+                  { type: "data", data: { source: "days", value: "16" } },
+                ],
+              },
+            ]),
+          };
+
+          const tribecolor = makeTribecolorPage();
+
+          const allPages = [
+            // Season 1 (valid, with redirect)
+            {
+              title: "Survivor: Crestfall",
+              pageId: 21001,
+              ns: 0,
+              revId: 210001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "== Castaways ==\nS1",
+              parsoidHtml: castHtml,
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S1epguide",
+              pageId: 21002,
+              ns: 10,
+              revId: 210002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S1ep",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S1votetable",
+              pageId: 21003,
+              ns: 10,
+              revId: 210003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S1vt",
+              parsoidHtml: votetableHtmlS1,
+            },
+            // Season 2 (valid, all Returnees from Season 1 -> shares Castaway IDs)
+            {
+              title: "Survivor: Tidebreak",
+              pageId: 22001,
+              ns: 0,
+              revId: 220001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "== Castaways ==\nS2",
+              parsoidHtml: castHtml.replaceAll("Caleb Stone", "Caleb Stone-Wright"),
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S2epguide",
+              pageId: 22002,
+              ns: 10,
+              revId: 220002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S2ep",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S2votetable",
+              pageId: 22003,
+              ns: 10,
+              revId: 220003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S2vt",
+              parsoidHtml: votetableHtmlS1,
+            },
+            // Season 3 (blocked: unsupported Swap cast table + blocked-only castaway)
+            {
+              title: "Survivor: Stormfront",
+              pageId: 23001,
+              ns: 0,
+              revId: 230001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "== Castaways ==\nS3",
+              parsoidHtml: swapCastHtml.replaceAll("Maya Lin", "Zane Mercer"),
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S3epguide",
+              pageId: 23002,
+              ns: 10,
+              revId: 230002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S3ep",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S3votetable",
+              pageId: 23003,
+              ns: 10,
+              revId: 230003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S3vt",
+              parsoidHtml: votetableHtmlS1,
+            },
+            ...sharedCastaways,
+            blockedOnlyCastaway,
+            tribecolor,
+          ];
+
+          const state = makeFakeWikiState({
+            pages: allPages,
+            redirects: {
+              "Caleb Stone": "Caleb Stone-Wright",
+            },
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
+
+          for (const [num, title] of [
+            ["1", "Survivor: Crestfall"],
+            ["2", "Survivor: Tidebreak"],
+            ["3", "Survivor: Stormfront"],
+          ] as const) {
+            const addExit = yield* runWithTestClock(
+              runScraperCli(["add-season", num, title]).pipe(Effect.provide(env.layer)),
+            );
+
+            expect(Exit.isSuccess(addExit)).toBe(true);
+          }
+
+          // Build seasons 1, 2, 3, and 4 (4 has no manifest -> left out).
+          const buildExit = yield* runWithTestClock(
+            runScraperCli(["build", "1", "2", "3", "4"]).pipe(Effect.provide(env.layer)),
+          );
+
+          // CLI exits 0 whenever the run completed, even with blocked / left-out Seasons.
+          expect(Exit.isSuccess(buildExit)).toBe(true);
+
+          // Season 1 & 2 written; Season 3 (blocked) and 4 (left out) NOT written.
+          expect(yield* fs.exists(path.join(env.dataDir, "seasons", "1.json"))).toBe(true);
+          expect(yield* fs.exists(path.join(env.dataDir, "seasons", "2.json"))).toBe(true);
+          expect(yield* fs.exists(path.join(env.dataDir, "seasons", "3.json"))).toBe(false);
+          expect(yield* fs.exists(path.join(env.dataDir, "seasons", "4.json"))).toBe(false);
+
+          const castawaysFile = yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "castaways.json")),
+          );
+
+          const season1 = yield* Schema.decodeEffect(AuthoredSeasonFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json")),
+          );
+
+          const season2 = yield* Schema.decodeEffect(AuthoredSeasonFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "seasons", "2.json")),
+          );
+
+          // Blocked-only castaway "Zane Mercer" is left out of castaways.json.
+          expect(castawaysFile.castaways).toHaveLength(6);
+          expect(castawaysFile.castaways.some((c) => c.name === "Zane Mercer")).toBe(false);
+
+          // Redirected castaway resolved to canonical title and shares ONE CastawayId across Seasons 1 and 2.
+          const caleb = castawaysFile.castaways.find((c) => c.wikiPageId === 20101);
+
+          expect(caleb?.name).toBe("Caleb Stone-Wright");
+
+          const s1Caleb = season1.appearances.find((a) => a.castawayId === caleb?.id);
+          const s2Caleb = season2.appearances.find((a) => a.castawayId === caleb?.id);
+
+          expect(s1Caleb?.billedName).toBe("Caleb");
+          expect(s2Caleb?.billedName).toBe("Caleb");
+
+          // Markdown report documents published, blocked (with page/revId/cell), and left-out Seasons.
+          const reportMd = yield* fs.readFileString(env.reportPath);
+
+          expect(reportMd).toContain("**Published:** 2");
+          expect(reportMd).toContain("**Blocked:** 1");
+          expect(reportMd).toContain("**Left out:** 1");
+          expect(reportMd).toContain("Survivor: Stormfront @ rev 230001");
+          expect(reportMd).toContain("unsupported_shape");
+          expect(reportMd).toContain("Season 4: No revision manifest");
+
+          // Seed SQL validates cleanly against the written data/.
+          const recomputed = generateSeedSqlFromDir(env.dataDir);
+
+          expect(Result.isSuccess(recomputed)).toBe(true);
+
+          if (Result.isSuccess(recomputed)) {
+            expect(yield* fs.readFileString(env.seedSqlPath)).toBe(recomputed.success);
+          }
+
+          // Building with a narrower filter excludes Season 2 (left out) and cleans up stale seasons/2.json.
+          const filteredExit = yield* runWithTestClock(
+            runScraperCli(["build", "1"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(filteredExit)).toBe(true);
+          expect(yield* fs.exists(path.join(env.dataDir, "seasons", "1.json"))).toBe(true);
+          expect(yield* fs.exists(path.join(env.dataDir, "seasons", "2.json"))).toBe(false);
+
+          const filteredReport = yield* fs.readFileString(env.reportPath);
+
+          expect(filteredReport).toContain("Season 2: Excluded by Season filter");
+          expect(filteredReport).toContain("Season 3: Excluded by Season filter");
+          expect(Result.isSuccess(generateSeedSqlFromDir(env.dataDir))).toBe(true);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "build blocks a Season with a malformed castaway birthdate, records castaway page/revId/cell, leaves out its castaways, and exits 0",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const castaways = [
+            makeCastawayPage({
+              title: "Caleb Stone",
+              pageId: 30101,
+              revId: 301001,
+              birthDateHtml: "February 29, 1985 (1985-02-29)",
+            }),
+            makeCastawayPage({ title: "Nadia Reid", pageId: 30102, revId: 301002 }),
+            makeCastawayPage({ title: "Owen Brooks", pageId: 30103, revId: 301003 }),
+            makeCastawayPage({ title: "Tessa Cole", pageId: 30104, revId: 301004 }),
+            makeCastawayPage({ title: "Devon Park", pageId: 30105, revId: 301005 }),
+            makeCastawayPage({ title: "Maya Lin", pageId: 30106, revId: 301006 }),
+          ];
+
+          const allPages = [
+            {
+              title: "Survivor: Crestfall",
+              pageId: 30001,
+              ns: 0,
+              revId: 300001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "== Castaways ==\nS1",
+              parsoidHtml: castHtml,
+              properties: {
+                infoboxes: JSON.stringify([
+                  {
+                    type: "infobox",
+                    data: [{ type: "data", data: { source: "days", value: "16" } }],
+                  },
+                ]),
+              },
+            },
+            {
+              title: "Template:S1epguide",
+              pageId: 30002,
+              ns: 10,
+              revId: 300002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S1ep",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S1votetable",
+              pageId: 30003,
+              ns: 10,
+              revId: 300003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S1vt",
+              parsoidHtml: votetableHtml,
+            },
+            ...castaways,
+            makeTribecolorPage(),
+          ];
+
+          const state = makeFakeWikiState({ pages: allPages });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
+
+          const addExit = yield* runWithTestClock(
+            runScraperCli(["add-season", "1", "Survivor: Crestfall"]).pipe(
+              Effect.provide(env.layer),
+            ),
+          );
+
+          expect(Exit.isSuccess(addExit)).toBe(true);
+
+          const buildExit = yield* runWithTestClock(
+            runScraperCli(["build"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(buildExit)).toBe(true);
+          expect(yield* fs.exists(path.join(env.dataDir, "seasons", "1.json"))).toBe(false);
+
+          const castawaysFile = yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "castaways.json")),
+          );
+
+          expect(castawaysFile.castaways).toEqual([]);
+
+          const reportMd = yield* fs.readFileString(env.reportPath);
+
+          expect(reportMd).toContain("**Blocked:** 1");
+          expect(reportMd).toContain("Caleb Stone @ rev 301001");
+          expect(reportMd).toContain("infobox birthdate");
+          expect(Result.isSuccess(generateSeedSqlFromDir(env.dataDir))).toBe(true);
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
   );

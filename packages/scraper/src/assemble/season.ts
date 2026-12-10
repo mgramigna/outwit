@@ -1,0 +1,1550 @@
+import {
+  Appearance,
+  AppearanceId,
+  type CalendarDate,
+  Castaway,
+  CastawayId,
+  deriveDataset,
+  Episode,
+  EpisodeId,
+  Exit,
+  ExitId,
+  type ExitKind,
+  FinalTribalCouncil,
+  FinalTribalCouncilId,
+  type IdPrefix,
+  JuryVote,
+  JuryVoteId,
+  Phase,
+  PhaseId,
+  SeasonDataset,
+  SeasonId,
+  TribalCouncil,
+  TribalCouncilId,
+  Tribe,
+  TribeId,
+  TribeMembership,
+  TribeMembershipId,
+  validateDataset,
+  Vote,
+  VoteId,
+} from "@outwit/domain";
+import { Effect, Result, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
+import { parseCalendarDateResult } from "../extract/dates.ts";
+import type {
+  CastRow,
+  PageSource,
+  SeasonExtractedTables,
+  SeasonInfobox,
+  VoteCell,
+  VoteColumn,
+} from "../extract/schema.ts";
+import {
+  AssembledSeason,
+  type CastawayFact,
+  type SeasonIssue,
+  SeasonNotice,
+  SeasonPipelineResult,
+  SourceIssue,
+  violationToIssue,
+} from "./schema.ts";
+
+export interface AssembleSeasonInput {
+  readonly tables: SeasonExtractedTables;
+  readonly seasonInfobox: SeasonInfobox;
+  readonly pageIdByTitle: ReadonlyMap<string, number>;
+  readonly castawaysByPageId: ReadonlyMap<number, CastawayFact>;
+  readonly tribeColors: ReadonlyMap<string, string>;
+  // Optional Castaway records already minted for earlier Seasons in the same build run,
+  // so Returnees share one CastawayId across published Seasons.
+  readonly existingCastawaysByPageId?: ReadonlyMap<number, Castaway> | undefined;
+}
+
+const UNSUPPORTED_PHASE_RE =
+  /swap|switch|shuffl|expand|dissolv|absorb|disband|mutiny|outcast|re-entry/i;
+
+const NO_VOTE_TALLY_RE = /^no\s+vote$/i;
+
+// MediaWiki canonicalizes titles by turning underscores into spaces and capitalizing the first letter.
+export const normalizeWikiTitle = (title: string): string => {
+  const collapsed = title.replace(/_/g, " ").replace(/\s+/g, " ").trim();
+
+  if (collapsed.length === 0) {
+    return collapsed;
+  }
+
+  return `${collapsed[0]!.toUpperCase()}${collapsed.slice(1)}`;
+};
+
+// Strips the "Survivor: " / "Survivor <n>: " prefix (#52); bare "Survivor <n>" has null title.
+export const deriveSeasonTitle = (pageTitle: string): string | null => {
+  const trimmed = pageTitle.replace(/\s+/g, " ").trim();
+
+  if (trimmed === "" || /^Survivor\s+\d+$/i.test(trimmed)) {
+    return null;
+  }
+
+  const prefixed = /^Survivor(?:\s+\d+)?\s*:\s*(.+)$/i.exec(trimmed);
+
+  if (prefixed !== null) {
+    const subtitle = prefixed[1]!.trim();
+
+    return subtitle === "" ? null : subtitle;
+  }
+
+  return trimmed;
+};
+
+const makeIssue = (
+  source: PageSource,
+  errorKind: string,
+  cell: string,
+  detail: string,
+): SourceIssue =>
+  SourceIssue.make({
+    stage: "assemble",
+    errorKind,
+    page: source.page,
+    revId: source.revId,
+    cell,
+    detail,
+  });
+
+const mintId = <S extends Schema.Codec<string, string>>(
+  random: SecureRandom.SecureRandom["Service"],
+  prefix: IdPrefix,
+  schema: S,
+): Effect.Effect<S["Type"]> =>
+  random.ulid.pipe(
+    Effect.flatMap((ulid) => Schema.decodeEffect(schema)(`${prefix}_${ulid}`).pipe(Effect.orDie)),
+  );
+
+const registerAlias = (
+  aliasMap: Map<string, Set<AppearanceId>>,
+  rawAlias: string,
+  appearanceId: AppearanceId,
+): void => {
+  const key = rawAlias.replace(/\s+/g, " ").trim();
+
+  if (key === "") {
+    return;
+  }
+
+  let targets = aliasMap.get(key);
+
+  if (targets === undefined) {
+    targets = new Set<AppearanceId>();
+    aliasMap.set(key, targets);
+  }
+
+  targets.add(appearanceId);
+};
+
+interface CastEntry {
+  readonly castRow: CastRow;
+  readonly castaway: Castaway;
+  readonly appearanceId: AppearanceId;
+}
+
+interface PhaseGroup {
+  readonly label: string;
+  readonly firstEpisode: number;
+  readonly columns: ReadonlyArray<{ readonly colIndex: number; readonly column: VoteColumn }>;
+}
+
+interface MappedExitFinish {
+  readonly kind: ExitKind | null;
+  readonly day: number | null;
+}
+
+const mapFinishToExitKind = (
+  castRow: CastRow,
+  seasonSource: PageSource,
+  issues: Array<SourceIssue>,
+): MappedExitFinish => {
+  const cell = `cast row ${castRow.row} (${castRow.page}) Finish`;
+
+  if (castRow.finish.length !== 1) {
+    issues.push(
+      makeIssue(
+        seasonSource,
+        "unsupported_mechanic",
+        cell,
+        `Expected 1 Finish block in a plain Season, found ${castRow.finish.length}`,
+      ),
+    );
+
+    return { kind: null, day: null };
+  }
+
+  const block = castRow.finish[0]!;
+  const exitKinds: Array<ExitKind> = [];
+
+  for (const event of block.events) {
+    switch (event.kind) {
+      case "voted_out":
+        exitKinds.push("voted_out");
+        break;
+      case "evacuated":
+        exitKinds.push("medevac");
+        break;
+      case "quit":
+        exitKinds.push("quit");
+        break;
+      case "ejected":
+        exitKinds.push("removed");
+        break;
+      case "eliminated":
+        issues.push(
+          makeIssue(
+            seasonSource,
+            "unsupported_mechanic",
+            cell,
+            `Ambiguous "Eliminated" Finish ("${block.raw}") requires a structural rule or override`,
+          ),
+        );
+
+        return { kind: null, day: block.day };
+      case "sole_survivor":
+      case "runner_up":
+      case "jury_vote":
+        break;
+    }
+  }
+
+  if (exitKinds.length !== 1) {
+    issues.push(
+      makeIssue(
+        seasonSource,
+        "inconsistent_data",
+        cell,
+        `Expected exactly 1 departure kind in Finish "${block.raw}" for an exited castaway, found ${exitKinds.length}`,
+      ),
+    );
+
+    return { kind: null, day: block.day };
+  }
+
+  return { kind: exitKinds[0]!, day: block.day };
+};
+
+export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
+  input: AssembleSeasonInput,
+): Effect.fn.Return<AssembledSeason, ReadonlyArray<SourceIssue>, SecureRandom.SecureRandom> {
+  const random = yield* SecureRandom.SecureRandom;
+  const { tables, seasonInfobox, castawaysByPageId, tribeColors } = input;
+  const { season: seasonSource, epguide: epguideSource, votetable: votetableSource } = tables.pages;
+  const issues: Array<SourceIssue> = [];
+  const notices: Array<SeasonNotice> = [];
+
+  // Normalize link lookup keys and also index canonical Castaway titles directly.
+  const normalizedPageIdByTitle = new Map<string, number>();
+
+  for (const [title, pageId] of input.pageIdByTitle) {
+    normalizedPageIdByTitle.set(normalizeWikiTitle(title), pageId);
+  }
+
+  for (const fact of castawaysByPageId.values()) {
+    const normalized = normalizeWikiTitle(fact.name);
+
+    if (!normalizedPageIdByTitle.has(normalized)) {
+      normalizedPageIdByTitle.set(normalized, fact.wikiPageId);
+    }
+  }
+
+  // 1. Castaways & Cast table validation.
+  const castEntries: Array<CastEntry> = [];
+  const castEntryByPageId = new Map<number, CastEntry>();
+  const castEntryByAppearanceId = new Map<AppearanceId, CastEntry>();
+
+  if (tables.cast.length === 0) {
+    issues.push(makeIssue(seasonSource, "missing_data", "cast table", "Cast table has no rows"));
+  }
+
+  for (const castRow of tables.cast) {
+    const rowCell = `cast row ${castRow.row} (${castRow.page})`;
+
+    if (castRow.finish.length !== 1) {
+      issues.push(
+        makeIssue(
+          seasonSource,
+          "unsupported_mechanic",
+          `${rowCell} Finish`,
+          `Plain Seasons require 1 Finish block per castaway; found ${castRow.finish.length}`,
+        ),
+      );
+    }
+
+    if (castRow.returnStatus !== null) {
+      issues.push(
+        makeIssue(
+          seasonSource,
+          "unsupported_mechanic",
+          `${rowCell} Return Status`,
+          "Redemption Island / Edge of Extinction return status is not supported in plain Seasons",
+        ),
+      );
+    }
+
+    const wikiPageId = normalizedPageIdByTitle.get(normalizeWikiTitle(castRow.page));
+
+    if (wikiPageId === undefined) {
+      issues.push(
+        makeIssue(
+          seasonSource,
+          "unknown_castaway",
+          rowCell,
+          `Castaway link "${castRow.page}" could not be resolved to a wiki page ID`,
+        ),
+      );
+
+      continue;
+    }
+
+    const fact = castawaysByPageId.get(wikiPageId);
+
+    if (fact === undefined) {
+      issues.push(
+        makeIssue(
+          seasonSource,
+          "unknown_castaway",
+          rowCell,
+          `Resolved wikiPageId ${wikiPageId} for "${castRow.page}" is missing from shared castaway facts`,
+        ),
+      );
+
+      continue;
+    }
+
+    if (castEntryByPageId.has(wikiPageId)) {
+      issues.push(
+        makeIssue(
+          seasonSource,
+          "inconsistent_data",
+          rowCell,
+          `Duplicate castaway "${fact.name}" (wikiPageId ${wikiPageId}) in cast table`,
+        ),
+      );
+
+      continue;
+    }
+
+    const existingCastaway = input.existingCastawaysByPageId?.get(wikiPageId);
+
+    const castaway =
+      existingCastaway ??
+      Castaway.make({
+        id: yield* mintId(random, "cst", CastawayId),
+        name: fact.name,
+        birthDate: fact.birthDate,
+        wikiPageId: fact.wikiPageId,
+      });
+
+    const appearanceId = yield* mintId(random, "apr", AppearanceId);
+
+    const entry: CastEntry = {
+      castRow,
+      castaway,
+      appearanceId,
+    };
+
+    castEntries.push(entry);
+    castEntryByPageId.set(wikiPageId, entry);
+    castEntryByAppearanceId.set(appearanceId, entry);
+  }
+
+  // 2. Episodes from Template:S<n>epguide.
+  const episodes: Array<Episode> = [];
+  const episodeByNumber = new Map<number, Episode>();
+
+  if (tables.episodes.length === 0) {
+    issues.push(
+      makeIssue(epguideSource, "missing_data", "episode guide", "Episode guide has no rows"),
+    );
+  }
+
+  for (const episodeRow of tables.episodes) {
+    const epCell = `ep ${episodeRow.number}`;
+
+    if (episodeRow.kind !== "regular") {
+      issues.push(
+        makeIssue(
+          epguideSource,
+          "unsupported_mechanic",
+          epCell,
+          `Episode ${episodeRow.number} has kind "${episodeRow.kind}"; recap Episodes are not supported in plain Seasons`,
+        ),
+      );
+
+      continue;
+    }
+
+    if (episodeRow.sideDepartures.length > 0) {
+      issues.push(
+        makeIssue(
+          epguideSource,
+          "unsupported_mechanic",
+          epCell,
+          `Episode ${episodeRow.number} has side departures (RI/EoE), which are not supported in plain Seasons`,
+        ),
+      );
+    }
+
+    if (episodeByNumber.has(episodeRow.number)) {
+      issues.push(
+        makeIssue(
+          epguideSource,
+          "inconsistent_data",
+          epCell,
+          `Duplicate Episode number ${episodeRow.number} in episode guide`,
+        ),
+      );
+
+      continue;
+    }
+
+    let airDate: CalendarDate | null = null;
+
+    if (episodeRow.airDate !== null) {
+      const parsedAirDate = parseCalendarDateResult(episodeRow.airDate);
+
+      if (Result.isFailure(parsedAirDate)) {
+        issues.push(
+          makeIssue(
+            epguideSource,
+            "invalid_value",
+            `${epCell} Air Date`,
+            `Could not parse Air Date "${episodeRow.airDate}": ${parsedAirDate.failure}`,
+          ),
+        );
+      } else {
+        airDate = parsedAirDate.success;
+      }
+    }
+
+    const episode = Episode.make({
+      id: yield* mintId(random, "epi", EpisodeId),
+      number: episodeRow.number,
+      kind: "regular",
+      title: episodeRow.title,
+      airDate,
+    });
+
+    episodes.push(episode);
+    episodeByNumber.set(episode.number, episode);
+  }
+
+  // 3. Tribes from Cast table (slug -> name + Tribecolor).
+  const tribeNameBySlug = new Map<string, string>();
+
+  const tribeOrderByPhase = new Map<string, Array<string>>([
+    ["Original", []],
+    ["Merged", []],
+  ]);
+
+  for (const entry of castEntries) {
+    const { castRow } = entry;
+    const seenPhases = new Set<string>();
+
+    for (const tribeCell of castRow.tribes) {
+      const cell = `cast row ${castRow.row} (${castRow.page}) ${tribeCell.phaseLabel}`;
+
+      if (tribeCell.phaseLabel !== "Original" && tribeCell.phaseLabel !== "Merged") {
+        issues.push(
+          makeIssue(
+            seasonSource,
+            "unsupported_mechanic",
+            cell,
+            `Phase column "${tribeCell.phaseLabel}" is not supported in plain Seasons (only Original and Merged)`,
+          ),
+        );
+
+        continue;
+      }
+
+      if (seenPhases.has(tribeCell.phaseLabel)) {
+        issues.push(
+          makeIssue(
+            seasonSource,
+            "inconsistent_data",
+            cell,
+            `Duplicate "${tribeCell.phaseLabel}" tribe cell for "${castRow.page}"`,
+          ),
+        );
+
+        continue;
+      }
+
+      seenPhases.add(tribeCell.phaseLabel);
+
+      if (tribeCell.status === "out") {
+        continue;
+      }
+
+      if (tribeCell.status !== null) {
+        issues.push(
+          makeIssue(
+            seasonSource,
+            "unsupported_mechanic",
+            cell,
+            `Tribe status "${tribeCell.status}" is not supported in plain Seasons`,
+          ),
+        );
+
+        continue;
+      }
+
+      if (tribeCell.slug === null || tribeCell.name === null) {
+        issues.push(
+          makeIssue(
+            seasonSource,
+            "missing_data",
+            cell,
+            `Missing tribe slug or name in "${tribeCell.phaseLabel}" column`,
+          ),
+        );
+
+        continue;
+      }
+
+      const slug = tribeCell.slug.trim().toLowerCase();
+      const existingName = tribeNameBySlug.get(slug);
+
+      if (existingName !== undefined && existingName !== tribeCell.name) {
+        issues.push(
+          makeIssue(
+            seasonSource,
+            "inconsistent_data",
+            cell,
+            `Conflicting tribe names for slug "${slug}": "${existingName}" vs "${tribeCell.name}"`,
+          ),
+        );
+
+        continue;
+      }
+
+      if (existingName === undefined) {
+        tribeNameBySlug.set(slug, tribeCell.name);
+        tribeOrderByPhase.get(tribeCell.phaseLabel)?.push(slug);
+      }
+    }
+  }
+
+  const orderedSlugs = [
+    ...(tribeOrderByPhase.get("Original") ?? []),
+    ...(tribeOrderByPhase.get("Merged") ?? []),
+  ];
+
+  const tribes: Array<Tribe> = [];
+  const tribeBySlug = new Map<string, Tribe>();
+  const tribeSlugsByName = new Map<string, string>();
+
+  for (const slug of orderedSlugs) {
+    const name = tribeNameBySlug.get(slug);
+
+    if (name === undefined) {
+      continue;
+    }
+
+    const otherSlug = tribeSlugsByName.get(name);
+
+    if (otherSlug !== undefined && otherSlug !== slug) {
+      issues.push(
+        makeIssue(
+          seasonSource,
+          "inconsistent_data",
+          `tribe "${name}"`,
+          `Tribe name "${name}" is used by two distinct tribebox slugs ("${otherSlug}" and "${slug}")`,
+        ),
+      );
+    } else {
+      tribeSlugsByName.set(name, slug);
+    }
+
+    const tribe = Tribe.make({
+      id: yield* mintId(random, "trb", TribeId),
+      name,
+      color: tribeColors.get(slug) ?? null,
+    });
+
+    tribes.push(tribe);
+    tribeBySlug.set(slug, tribe);
+  }
+
+  // 4. Vote table structural checks & Phase boundaries.
+  const { columns, voters } = tables.voteTable;
+
+  if (columns.length === 0) {
+    issues.push(
+      makeIssue(votetableSource, "missing_data", "vote table", "Vote table has no columns"),
+    );
+  }
+
+  if (voters.length === 0) {
+    issues.push(
+      makeIssue(votetableSource, "missing_data", "vote table", "Vote table has no voter rows"),
+    );
+  }
+
+  const gameColumns: Array<{ readonly colIndex: number; readonly column: VoteColumn }> = [];
+  const juryColumns: Array<{ readonly colIndex: number; readonly column: VoteColumn }> = [];
+  const seenNonJuryTallyIds = new Set<string>();
+
+  for (let colIndex = 0; colIndex < columns.length; colIndex++) {
+    const column = columns[colIndex]!;
+    const colCell = `col ${column.col} (ep ${column.episode})`;
+
+    if (column.votedOut.marker) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unsupported_mechanic",
+          `${colCell} Voted Out`,
+          `Round marker "${column.votedOut.text}" (ties/revotes) is not supported in plain Seasons`,
+        ),
+      );
+
+      continue;
+    }
+
+    if (column.isJury) {
+      juryColumns.push({ colIndex, column });
+      continue;
+    }
+
+    if (seenNonJuryTallyIds.has(column.tallyId)) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unsupported_mechanic",
+          `${colCell} Vote`,
+          `Multi-column non-jury tally "${column.tally}" (${column.tallyId}) is not supported in plain Seasons`,
+        ),
+      );
+
+      continue;
+    }
+
+    seenNonJuryTallyIds.add(column.tallyId);
+    gameColumns.push({ colIndex, column });
+  }
+
+  // Group consecutive non-jury columns by their phase header label.
+  const phaseGroups: Array<PhaseGroup> = [];
+
+  for (const item of gameColumns) {
+    const label = item.column.phaseLabel.replace(/\s+/g, " ").trim();
+    const colCell = `col ${item.column.col} (ep ${item.column.episode}) phase`;
+
+    if (label === "") {
+      issues.push(
+        makeIssue(votetableSource, "missing_data", colCell, "Missing phase header label"),
+      );
+
+      continue;
+    }
+
+    if (UNSUPPORTED_PHASE_RE.test(label)) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unsupported_mechanic",
+          colCell,
+          `Phase header "${label}" (swap/dissolve/outcasts) is not supported in plain Seasons`,
+        ),
+      );
+
+      continue;
+    }
+
+    const lastGroup = phaseGroups.at(-1);
+
+    if (lastGroup !== undefined && lastGroup.label === label) {
+      phaseGroups[phaseGroups.length - 1] = {
+        ...lastGroup,
+        columns: [...lastGroup.columns, item],
+      };
+    } else {
+      phaseGroups.push({
+        label,
+        firstEpisode: item.column.episode,
+        columns: [item],
+      });
+    }
+  }
+
+  const phases: Array<Phase> = [];
+  let originalPhase: Phase | null = null;
+  let mergedPhase: Phase | null = null;
+
+  if (phaseGroups.length !== 2) {
+    issues.push(
+      makeIssue(
+        votetableSource,
+        "unsupported_mechanic",
+        "phase header",
+        `Plain Seasons require exactly 2 non-jury phases (Original and Merged); found ${phaseGroups.length} (${phaseGroups.map((group) => `"${group.label}"`).join(", ")})`,
+      ),
+    );
+  } else {
+    const originalGroup = phaseGroups[0]!;
+    const mergedGroup = phaseGroups[1]!;
+
+    if (/merge/i.test(originalGroup.label)) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unsupported_mechanic",
+          "phase header",
+          `Expected Original Tribes as the first phase header, found "${originalGroup.label}"`,
+        ),
+      );
+    }
+
+    if (!/merge/i.test(mergedGroup.label)) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unsupported_mechanic",
+          "phase header",
+          `Expected Merged Tribe as the second phase header, found "${mergedGroup.label}"`,
+        ),
+      );
+    }
+
+    const originalStartEpisode = episodeByNumber.get(originalGroup.firstEpisode);
+
+    if (originalStartEpisode === undefined) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "inconsistent_data",
+          `phase "${originalGroup.label}"`,
+          `Original phase start Episode ${originalGroup.firstEpisode} does not exist in episode guide`,
+        ),
+      );
+    } else {
+      originalPhase = Phase.make({
+        id: yield* mintId(random, "phs", PhaseId),
+        ordinal: 1,
+        kind: "original",
+        startEpisodeId: originalStartEpisode.id,
+      });
+
+      phases.push(originalPhase);
+    }
+
+    const mergedStartEpisode = episodeByNumber.get(mergedGroup.firstEpisode);
+
+    if (mergedStartEpisode === undefined) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "inconsistent_data",
+          `phase "${mergedGroup.label}"`,
+          `Merged phase start Episode ${mergedGroup.firstEpisode} does not exist in episode guide`,
+        ),
+      );
+    } else {
+      mergedPhase = Phase.make({
+        id: yield* mintId(random, "phs", PhaseId),
+        ordinal: 2,
+        kind: "merged",
+        startEpisodeId: mergedStartEpisode.id,
+      });
+
+      phases.push(mergedPhase);
+    }
+  }
+
+  // 5. Name resolution: link target first, then Season-local alias map.
+  const aliasMap = new Map<string, Set<AppearanceId>>();
+  const votedOutShortNameByAppearance = new Map<AppearanceId, string>();
+  const votedOutAppearanceByColIndex = new Map<number, AppearanceId>();
+
+  for (const entry of castEntries) {
+    registerAlias(aliasMap, entry.castRow.page, entry.appearanceId);
+    registerAlias(aliasMap, entry.castaway.name, entry.appearanceId);
+  }
+
+  for (let colIndex = 0; colIndex < columns.length; colIndex++) {
+    const column = columns[colIndex]!;
+
+    if (column.votedOut.marker || column.votedOut.page === null) {
+      continue;
+    }
+
+    const colCell = `col ${column.col} (ep ${column.episode}) Voted Out`;
+    const wikiPageId = normalizedPageIdByTitle.get(normalizeWikiTitle(column.votedOut.page));
+
+    if (wikiPageId === undefined) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unknown_castaway",
+          colCell,
+          `Voted Out link "${column.votedOut.page}" could not be resolved to a wiki page ID`,
+        ),
+      );
+
+      continue;
+    }
+
+    const entry = castEntryByPageId.get(wikiPageId);
+
+    if (entry === undefined) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unknown_castaway",
+          colCell,
+          `Voted Out link "${column.votedOut.page}" (wikiPageId ${wikiPageId}) does not match any castaway in this Season`,
+        ),
+      );
+
+      continue;
+    }
+
+    votedOutAppearanceByColIndex.set(colIndex, entry.appearanceId);
+    registerAlias(aliasMap, column.votedOut.text, entry.appearanceId);
+
+    if (!votedOutShortNameByAppearance.has(entry.appearanceId)) {
+      votedOutShortNameByAppearance.set(entry.appearanceId, column.votedOut.text);
+    }
+  }
+
+  const resolveShortName = (rawName: string, cell: string): AppearanceId | null => {
+    const key = rawName.replace(/\s+/g, " ").trim();
+    const matches = aliasMap.get(key);
+
+    if (matches === undefined || matches.size === 0) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unresolved_name",
+          cell,
+          `Short name "${rawName}" could not be resolved by link target or Season-local alias map`,
+        ),
+      );
+
+      return null;
+    }
+
+    if (matches.size > 1) {
+      const names = Array.from(matches)
+        .map((id) => castEntryByAppearanceId.get(id)?.castaway.name ?? id)
+        .join(", ");
+
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "ambiguous_name",
+          cell,
+          `Short name "${rawName}" ambiguously matches multiple castaways: ${names}`,
+        ),
+      );
+
+      return null;
+    }
+
+    return Array.from(matches)[0]!;
+  };
+
+  // Resolve each VoterRow to an Appearance and validate single-row / single-slot plain shape.
+  const resolvedVoters: Array<{
+    readonly rowNumber: number;
+    readonly name: string;
+    readonly appearanceId: AppearanceId | null;
+    readonly cells: ReadonlyArray<VoteCell | null>;
+  }> = [];
+
+  const voterShortNameByAppearance = new Map<AppearanceId, string>();
+  const seenVoterAppearances = new Set<AppearanceId>();
+
+  for (const voterRow of voters) {
+    const rowNumber = voterRow.rows[0]!;
+    const rowCell = `row ${rowNumber} (${voterRow.name})`;
+
+    if (voterRow.rows.length > 1) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unsupported_mechanic",
+          rowCell,
+          `Two-row voter "${voterRow.name}" is not supported in plain Seasons`,
+        ),
+      );
+    }
+
+    if (voterRow.cells.length !== columns.length) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "inconsistent_data",
+          rowCell,
+          `Voter "${voterRow.name}" has ${voterRow.cells.length} column slot(s), expected ${columns.length}`,
+        ),
+      );
+    }
+
+    const appearanceId = resolveShortName(voterRow.name, rowCell);
+
+    if (appearanceId !== null) {
+      if (seenVoterAppearances.has(appearanceId)) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            rowCell,
+            `Duplicate voter row for "${voterRow.name}"`,
+          ),
+        );
+      } else {
+        seenVoterAppearances.add(appearanceId);
+        voterShortNameByAppearance.set(appearanceId, voterRow.name);
+      }
+    }
+
+    const singleCells: Array<VoteCell | null> = [];
+
+    for (let colIndex = 0; colIndex < columns.length; colIndex++) {
+      const column = columns[colIndex]!;
+      const slot = voterRow.cells[colIndex];
+      const cellLabel = `${rowCell} col ${column.col} (ep ${column.episode})`;
+
+      if (slot === undefined || slot.length === 0) {
+        issues.push(makeIssue(votetableSource, "missing_data", cellLabel, "Missing vote cell"));
+        singleCells.push(null);
+        continue;
+      }
+
+      if (slot.length > 1) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "unsupported_mechanic",
+            cellLabel,
+            `Multi-ballot slot (${slot.length} cells) is not supported in plain Seasons`,
+          ),
+        );
+
+        singleCells.push(null);
+        continue;
+      }
+
+      const cell = slot[0]!;
+
+      if (cell.kind === "vote" && cell.target.includes("&")) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "unsupported_mechanic",
+            cellLabel,
+            `Double Duo ballot "${cell.target}" is not supported in plain Seasons`,
+          ),
+        );
+
+        singleCells.push(null);
+        continue;
+      }
+
+      singleCells.push(cell);
+    }
+
+    resolvedVoters.push({
+      rowNumber,
+      name: voterRow.name,
+      appearanceId,
+      cells: singleCells,
+    });
+  }
+
+  // 6. Appearances (with Billed facts; billedName falls back to page title with a report notice).
+  const appearances: Array<Appearance> = [];
+
+  for (const entry of castEntries) {
+    const shortName =
+      voterShortNameByAppearance.get(entry.appearanceId) ??
+      votedOutShortNameByAppearance.get(entry.appearanceId);
+
+    let billedName: string;
+
+    if (shortName !== undefined) {
+      billedName = shortName;
+    } else {
+      billedName = entry.castaway.name;
+      notices.push(
+        SeasonNotice.make({
+          kind: "billed_name_fallback",
+          page: votetableSource.page,
+          revId: votetableSource.revId,
+          detail: `Appearance for "${entry.castaway.name}" had no short name in the vote table; fell back to page title`,
+        }),
+      );
+    }
+
+    appearances.push(
+      Appearance.make({
+        id: entry.appearanceId,
+        castawayId: entry.castaway.id,
+        billedName,
+        age: entry.castRow.age,
+        hometown: entry.castRow.hometown,
+        occupation: entry.castRow.occupation,
+      }),
+    );
+  }
+
+  // 7. Tribe Memberships.
+  const tribeMemberships: Array<TribeMembership> = [];
+
+  for (const entry of castEntries) {
+    for (const tribeCell of entry.castRow.tribes) {
+      if (tribeCell.status !== null || tribeCell.slug === null) {
+        continue;
+      }
+
+      let phase: Phase | null = null;
+
+      if (tribeCell.phaseLabel === "Original") {
+        phase = originalPhase;
+      } else if (tribeCell.phaseLabel === "Merged") {
+        phase = mergedPhase;
+      }
+
+      const tribe = tribeBySlug.get(tribeCell.slug.trim().toLowerCase());
+
+      if (phase === null || tribe === undefined) {
+        continue;
+      }
+
+      tribeMemberships.push(
+        TribeMembership.make({
+          id: yield* mintId(random, "mbr", TribeMembershipId),
+          appearanceId: entry.appearanceId,
+          phaseId: phase.id,
+          tribeId: tribe.id,
+          startEpisodeId: null,
+        }),
+      );
+    }
+  }
+
+  // 8. Tribal Councils, Votes, and Exits from non-jury vote-table columns.
+  const tribalCouncils: Array<TribalCouncil> = [];
+  const exits: Array<Exit> = [];
+  const exitedAppearances = new Set<AppearanceId>();
+  let exitOrder = 0;
+  let councilNumber = 0;
+
+  for (const { colIndex, column } of gameColumns) {
+    const colCell = `col ${column.col} (ep ${column.episode})`;
+
+    const exitedAppearanceId =
+      votedOutAppearanceByColIndex.get(colIndex) ??
+      (column.votedOut.page === null
+        ? resolveShortName(column.votedOut.text, `${colCell} Voted Out`)
+        : null);
+
+    const episode = episodeByNumber.get(column.episode);
+
+    if (episode === undefined) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "inconsistent_data",
+          `${colCell} Episode`,
+          `Vote table references Episode ${column.episode}, which does not exist in episode guide`,
+        ),
+      );
+    }
+
+    if (exitedAppearanceId === null) {
+      continue;
+    }
+
+    if (exitedAppearances.has(exitedAppearanceId)) {
+      const name = castEntryByAppearanceId.get(exitedAppearanceId)?.castaway.name ?? "";
+
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "unsupported_mechanic",
+          `${colCell} Voted Out`,
+          `Castaway "${name}" appears in multiple departure columns; returns / multiple Exits are not supported in plain Seasons`,
+        ),
+      );
+
+      continue;
+    }
+
+    exitedAppearances.add(exitedAppearanceId);
+
+    const exitedEntry = castEntryByAppearanceId.get(exitedAppearanceId);
+
+    if (exitedEntry === undefined || episode === undefined) {
+      continue;
+    }
+
+    const { kind: exitKind, day: exitDay } = mapFinishToExitKind(
+      exitedEntry.castRow,
+      seasonSource,
+      issues,
+    );
+
+    const voteEntries: Array<{
+      readonly voterAppearanceId: AppearanceId;
+      readonly targetName: string;
+      readonly nullified: boolean;
+      readonly groupKey: string;
+      readonly cellLabel: string;
+    }> = [];
+
+    for (const voter of resolvedVoters) {
+      const cell = voter.cells[colIndex];
+      const cellLabel = `row ${voter.rowNumber} (${voter.name}) ${colCell}`;
+
+      if (cell === null || cell === undefined) {
+        continue;
+      }
+
+      if (cell.kind === "jury_finalist") {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            cellLabel,
+            "Unexpected Jury Vote header cell in a non-jury column",
+          ),
+        );
+
+        continue;
+      }
+
+      if (cell.kind === "vote") {
+        if (voter.appearanceId === null) {
+          continue;
+        }
+
+        voteEntries.push({
+          voterAppearanceId: voter.appearanceId,
+          targetName: cell.target,
+          nullified: cell.nullified,
+          groupKey: cell.groupKey,
+          cellLabel,
+        });
+      }
+    }
+
+    const isNoVote = NO_VOTE_TALLY_RE.test(column.tally.trim());
+    exitOrder += 1;
+
+    if (isNoVote) {
+      if (voteEntries.length > 0) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            `${colCell} Vote`,
+            `Column has tally "${column.tally}" but contains ${voteEntries.length} ballot(s)`,
+          ),
+        );
+      }
+
+      if (exitKind !== null) {
+        exits.push(
+          Exit.make({
+            id: yield* mintId(random, "ext", ExitId),
+            appearanceId: exitedAppearanceId,
+            order: exitOrder,
+            kind: exitKind,
+            episodeId: episode.id,
+            day: exitDay,
+            tribalCouncilId: null,
+          }),
+        );
+      }
+
+      continue;
+    }
+
+    if (voteEntries.length === 0) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "inconsistent_data",
+          `${colCell} Vote`,
+          `Council column has tally "${column.tally}" but contains zero ballots`,
+        ),
+      );
+    }
+
+    const attendingSlugSet = new Set<string>();
+
+    if (column.votedOut.key !== null) {
+      const key = column.votedOut.key.trim().toLowerCase();
+
+      if (tribeBySlug.has(key)) {
+        attendingSlugSet.add(key);
+      } else if (key !== "status" && key !== "none") {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            `${colCell} Voted Out`,
+            `Voted Out tribe key "${key}" does not match any Tribe in the cast table`,
+          ),
+        );
+      }
+    }
+
+    const votes: Array<Vote> = [];
+
+    for (const voteEntry of voteEntries) {
+      const groupKey = voteEntry.groupKey.trim().toLowerCase();
+
+      if (tribeBySlug.has(groupKey)) {
+        attendingSlugSet.add(groupKey);
+      } else if (groupKey !== "none") {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            voteEntry.cellLabel,
+            `Vote cell tribe key "${groupKey}" does not match any Tribe in the cast table`,
+          ),
+        );
+      }
+
+      const targetId = resolveShortName(voteEntry.targetName, voteEntry.cellLabel);
+
+      if (targetId === null) {
+        continue;
+      }
+
+      votes.push(
+        Vote.make({
+          id: yield* mintId(random, "vot", VoteId),
+          round: 1,
+          voterId: voteEntry.voterAppearanceId,
+          targetIds: [targetId],
+          nullified: voteEntry.nullified,
+        }),
+      );
+    }
+
+    const tribeIds: Array<TribeId> = [];
+
+    for (const slug of orderedSlugs) {
+      if (attendingSlugSet.has(slug)) {
+        const tribe = tribeBySlug.get(slug);
+
+        if (tribe !== undefined) {
+          tribeIds.push(tribe.id);
+        }
+      }
+    }
+
+    if (tribeIds.length === 0) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "missing_data",
+          colCell,
+          "Could not determine attending Tribe(s) for Tribal Council",
+        ),
+      );
+    }
+
+    councilNumber += 1;
+    const councilId = yield* mintId(random, "tc", TribalCouncilId);
+
+    tribalCouncils.push(
+      TribalCouncil.make({
+        id: councilId,
+        number: councilNumber,
+        episodeId: episode.id,
+        day: exitDay,
+        tribeIds,
+        votes,
+      }),
+    );
+
+    if (exitKind !== null) {
+      exits.push(
+        Exit.make({
+          id: yield* mintId(random, "ext", ExitId),
+          appearanceId: exitedAppearanceId,
+          order: exitOrder,
+          kind: exitKind,
+          episodeId: episode.id,
+          day: exitDay,
+          tribalCouncilId: councilId,
+        }),
+      );
+    }
+  }
+
+  // 9. Final Tribal Council and Jury Votes.
+  let finalTribalCouncil: FinalTribalCouncil | null = null;
+
+  if (juryColumns.length === 0) {
+    issues.push(
+      makeIssue(
+        votetableSource,
+        "unsupported_mechanic",
+        "jury vote",
+        "Vote table has no Jury Vote block; airing Seasons without a Final Tribal Council are not supported in plain Seasons",
+      ),
+    );
+  } else {
+    const juryEpisodes = new Set(juryColumns.map(({ column }) => column.episode));
+
+    if (juryEpisodes.size !== 1) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "inconsistent_data",
+          "jury vote",
+          `Jury Vote columns span multiple Episodes (${Array.from(juryEpisodes).join(", ")})`,
+        ),
+      );
+    }
+
+    const ftcEpisodeNumber = juryColumns[0]!.column.episode;
+    const ftcEpisode = episodeByNumber.get(ftcEpisodeNumber);
+
+    if (ftcEpisode === undefined) {
+      issues.push(
+        makeIssue(
+          votetableSource,
+          "inconsistent_data",
+          `jury vote (ep ${ftcEpisodeNumber})`,
+          `Final Tribal Council Episode ${ftcEpisodeNumber} does not exist in episode guide`,
+        ),
+      );
+    }
+
+    const winnerEntries = castEntries.filter((entry) =>
+      entry.castRow.finish[0]?.events.some((event) => event.kind === "sole_survivor"),
+    );
+
+    if (winnerEntries.length !== 1) {
+      issues.push(
+        makeIssue(
+          seasonSource,
+          "inconsistent_data",
+          "cast Finish",
+          `Expected exactly 1 Sole Survivor in cast table, found ${winnerEntries.length}`,
+        ),
+      );
+    }
+
+    const juryVotes: Array<JuryVote> = [];
+
+    for (const voter of resolvedVoters) {
+      const jurorCells = juryColumns.map(({ colIndex, column }) => ({
+        cell: voter.cells[colIndex],
+        cellLabel: `row ${voter.rowNumber} (${voter.name}) col ${column.col} (jury)`,
+      }));
+
+      const nonNullCells = jurorCells.filter(
+        (entry): entry is { readonly cell: VoteCell; readonly cellLabel: string } =>
+          entry.cell !== null && entry.cell !== undefined,
+      );
+
+      if (nonNullCells.length === 0) {
+        continue;
+      }
+
+      if (nonNullCells.every(({ cell }) => cell.kind === "jury_finalist")) {
+        continue;
+      }
+
+      if (nonNullCells.every(({ cell }) => cell.kind === "out" || cell.kind === "absent")) {
+        continue;
+      }
+
+      const voteCells = nonNullCells.filter(({ cell }) => cell.kind === "vote");
+
+      const unexpectedCells = nonNullCells.filter(
+        ({ cell }) => cell.kind !== "vote" && cell.kind !== "absent" && cell.kind !== "out",
+      );
+
+      if (voteCells.length === 0 || unexpectedCells.length > 0) {
+        const firstBad = unexpectedCells[0] ?? nonNullCells[0]!;
+
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            firstBad.cellLabel,
+            `Unexpected cell kind "${firstBad.cell.kind}" in Jury Vote block for "${voter.name}"`,
+          ),
+        );
+
+        continue;
+      }
+
+      // A Juror's ballot spans all Finalist columns via colspan; collapse to one JuryVote after
+      // verifying every spanned cell agrees on the same target and is never nullified.
+      const distinctTargets = new Set<string>();
+      let hasNullifiedJuryVote = false;
+
+      for (const { cell } of voteCells) {
+        if (cell.kind === "vote") {
+          distinctTargets.add(cell.target.replace(/\s+/g, " ").trim());
+
+          if (cell.nullified) {
+            hasNullifiedJuryVote = true;
+          }
+        }
+      }
+
+      if (hasNullifiedJuryVote) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            voteCells[0]!.cellLabel,
+            `Jury Vote for "${voter.name}" cannot be nullified`,
+          ),
+        );
+
+        continue;
+      }
+
+      if (distinctTargets.size !== 1) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            voteCells[0]!.cellLabel,
+            `Conflicting Jury Vote targets for "${voter.name}": ${Array.from(distinctTargets).join(", ")}`,
+          ),
+        );
+
+        continue;
+      }
+
+      if (voter.appearanceId === null) {
+        continue;
+      }
+
+      const finalistName = Array.from(distinctTargets)[0]!;
+      const finalistId = resolveShortName(finalistName, voteCells[0]!.cellLabel);
+
+      if (finalistId === null) {
+        continue;
+      }
+
+      juryVotes.push(
+        JuryVote.make({
+          id: yield* mintId(random, "jvt", JuryVoteId),
+          jurorId: voter.appearanceId,
+          finalistId,
+        }),
+      );
+    }
+
+    if (ftcEpisode !== undefined && winnerEntries.length === 1) {
+      finalTribalCouncil = FinalTribalCouncil.make({
+        id: yield* mintId(random, "ftc", FinalTribalCouncilId),
+        episodeId: ftcEpisode.id,
+        day: seasonInfobox.dayCount,
+        winnerId: winnerEntries[0]!.appearanceId,
+        juryVotes,
+      });
+    }
+  }
+
+  if (issues.length > 0) {
+    return yield* Effect.fail(issues);
+  }
+
+  const season = SeasonDataset.make({
+    id: yield* mintId(random, "szn", SeasonId),
+    number: tables.season,
+    title: deriveSeasonTitle(seasonSource.page),
+    location: seasonInfobox.location,
+    filmingStart: seasonInfobox.filmingStart,
+    filmingEnd: seasonInfobox.filmingEnd,
+    premiereDate: seasonInfobox.premiereDate,
+    finaleDate: seasonInfobox.finaleDate,
+    dayCount: seasonInfobox.dayCount,
+    episodes,
+    tribes,
+    phases,
+    appearances,
+    tribeMemberships,
+    tribalCouncils,
+    exits,
+    finalTribalCouncil,
+  });
+
+  const castaways = castEntries.map((entry) => entry.castaway);
+
+  return AssembledSeason.make({
+    castaways,
+    season,
+    notices,
+  });
+});
+
+// Seam 2: pure Season pipeline — typed rows + castaway facts in, validated/derived Season or
+// every assembly/validation failure out. No I/O, no HTML.
+export const runSeasonPipeline = Effect.fn("Assemble.runSeasonPipeline")(function* (
+  input: AssembleSeasonInput,
+): Effect.fn.Return<SeasonPipelineResult, never, SecureRandom.SecureRandom> {
+  const assembled = yield* assembleSeason(input).pipe(Effect.result);
+
+  if (Result.isFailure(assembled)) {
+    const [firstIssue, ...restIssues] = assembled.failure;
+
+    if (firstIssue === undefined) {
+      return yield* Effect.die("assembleSeason failed with an empty issue list");
+    }
+
+    return SeasonPipelineResult.cases.blocked.make({
+      seasonNumber: input.tables.season,
+      issues: [firstIssue, ...restIssues],
+    });
+  }
+
+  const { castaways, season, notices } = assembled.success;
+
+  const validated = validateDataset([
+    { path: "castaways.json", content: { castaways } },
+    { path: `seasons/${season.number}.json`, content: season },
+  ]);
+
+  if (Result.isFailure(validated)) {
+    const validationIssues: Array<SeasonIssue> = validated.failure.violations.map(violationToIssue);
+    const [firstIssue, ...restIssues] = validationIssues;
+
+    if (firstIssue === undefined) {
+      return yield* Effect.die("validateDataset failed with an empty violation list");
+    }
+
+    return SeasonPipelineResult.cases.blocked.make({
+      seasonNumber: input.tables.season,
+      issues: [firstIssue, ...restIssues],
+    });
+  }
+
+  const derived = deriveDataset(validated.success);
+  const validatedSeason = validated.success.seasons[0];
+  const derivedSeason = derived.seasons[0];
+
+  if (validatedSeason === undefined || derivedSeason === undefined) {
+    return yield* Effect.die("validateDataset/deriveDataset omitted the assembled Season");
+  }
+
+  return SeasonPipelineResult.cases.published.make({
+    season: validatedSeason,
+    castaways: validated.success.castaways,
+    derivedSeason,
+    notices,
+  });
+});
