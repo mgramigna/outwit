@@ -581,19 +581,65 @@ function validateSeasonNaturalKeys(
   }
 }
 
-function validateEpisodes(entry: DecodedSeasonFile, violations: Array<DatasetViolation>): void {
+function validateEpisodes(
+  entry: DecodedSeasonFile,
+  index: SeasonIndex,
+  violations: Array<DatasetViolation>,
+): void {
   const { path, season } = entry;
 
   validateContiguousSequence(
     {
       items: season.episodes,
       getNumber: (episode) => episode.number,
-      getItemPath: (index) => formatViolationPath(path, `episodes[${index}].number`),
+      getItemPath: (itemIndex) => formatViolationPath(path, `episodes[${itemIndex}].number`),
       containerPath: formatViolationPath(path, "episodes"),
       label: "Episode number",
     },
     violations,
   );
+
+  // Recap Episodes play no Days and carry no game events (#50, #58).
+  const episodeReferences: Array<{ readonly field: string; readonly episodeId: EpisodeId }> = [
+    ...season.phases.map((phase, i) => ({
+      field: `phases[${i}].startEpisodeId`,
+      episodeId: phase.startEpisodeId,
+    })),
+    ...season.tribeMemberships.flatMap((membership, i) =>
+      membership.startEpisodeId === null
+        ? []
+        : [
+            {
+              field: `tribeMemberships[${i}].startEpisodeId`,
+              episodeId: membership.startEpisodeId,
+            },
+          ],
+    ),
+    ...season.tribalCouncils.map((council, i) => ({
+      field: `tribalCouncils[${i}].episodeId`,
+      episodeId: council.episodeId,
+    })),
+    ...season.exits.map((exit, i) => ({
+      field: `exits[${i}].episodeId`,
+      episodeId: exit.episodeId,
+    })),
+    ...(season.finalTribalCouncil === null
+      ? []
+      : [
+          { field: "finalTribalCouncil.episodeId", episodeId: season.finalTribalCouncil.episodeId },
+        ]),
+  ];
+
+  for (const { field, episodeId } of episodeReferences) {
+    const episode = index.episodeById.get(episodeId);
+
+    if (episode?.kind === "recap") {
+      violations.push({
+        path: formatViolationPath(path, field),
+        message: `Cannot reference recap Episode ${episode.number} ("${episode.id}"), which has no game events`,
+      });
+    }
+  }
 }
 
 function validatePhases(
@@ -1241,7 +1287,7 @@ export function validateSeason(
 
   validateSeasonReferences(entry, index, context, violations);
   validateSeasonNaturalKeys(entry, violations);
-  validateEpisodes(entry, violations);
+  validateEpisodes(entry, index, violations);
   validatePhases(entry, index, violations);
   validateTribeMemberships(entry, index, violations);
   validateTribalCouncilsAndVotes(entry, index, violations);

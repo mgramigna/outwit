@@ -146,6 +146,7 @@ describe("seedSql", () => {
     const apr1 = AppearanceId.make("apr_01M9C1VKVHN7P0FRTQH3PCY2ZR");
     const apr2 = AppearanceId.make("apr_01M9C1VM1DMPT66GBPXQMF69ND");
     const epi1 = EpisodeId.make("epi_01M9C1VMD1SDG1PEZF02YXRJGQ");
+    const epiRecap = EpisodeId.make("epi_01M9EPQPM4PGSF5WHTPRNN3NZC");
     const epi2 = EpisodeId.make("epi_01M9C1VMKYYDMRK13HSQF99VV0");
     const trb1 = TribeId.make("trb_01M9C1VMT0XN3T8FP40GA34QAS");
     const trb2 = TribeId.make("trb_01M9C1VMZN9PN25JF17CJ9CS19");
@@ -185,15 +186,24 @@ describe("seedSql", () => {
           episodes: [
             {
               id: epi2,
-              number: 2,
+              number: 3,
+              kind: "regular",
               title: null,
               airDate: null,
             },
             {
               id: epi1,
               number: 1,
+              kind: "regular",
               title: "First Light",
               airDate: CalendarDate.make("2024-09-18"),
+            },
+            {
+              id: epiRecap,
+              number: 2,
+              kind: "recap",
+              title: "Closer Look",
+              airDate: CalendarDate.make("2024-09-25"),
             },
           ],
           tribes: [
@@ -312,8 +322,9 @@ describe("seedSql", () => {
       `INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count) VALUES ('${seasonId}', 1, 'Coral Shoals', 'Isla Corales, Panama', '2024-03-04', '2024-04-11', '2024-09-18', '2024-12-11', 39);`,
       `INSERT INTO castaway (id, name, birth_date) VALUES ('${cst1}', 'Benji O''Hara', NULL);`,
       `INSERT INTO castaway (id, name, birth_date) VALUES ('${cst2}', 'Maya Sato', '1995-02-11');`,
-      `INSERT INTO episode (id, season_id, number, title, air_date) VALUES ('${epi1}', '${seasonId}', 1, 'First Light', '2024-09-18');`,
-      `INSERT INTO episode (id, season_id, number, title, air_date) VALUES ('${epi2}', '${seasonId}', 2, NULL, NULL);`,
+      `INSERT INTO episode (id, season_id, number, kind, title, air_date) VALUES ('${epi1}', '${seasonId}', 1, 'regular', 'First Light', '2024-09-18');`,
+      `INSERT INTO episode (id, season_id, number, kind, title, air_date) VALUES ('${epiRecap}', '${seasonId}', 2, 'recap', 'Closer Look', '2024-09-25');`,
+      `INSERT INTO episode (id, season_id, number, kind, title, air_date) VALUES ('${epi2}', '${seasonId}', 3, 'regular', NULL, NULL);`,
       `INSERT INTO tribe (id, season_id, name, color, first_phase_ordinal) VALUES ('${trb1}', '${seasonId}', 'Kora', '#D94E34', 1);`,
       `INSERT INTO tribe (id, season_id, name, color, first_phase_ordinal) VALUES ('${trb2}', '${seasonId}', 'Solana', NULL, 2);`,
       `INSERT INTO phase (id, season_id, ordinal, kind, start_episode_id) VALUES ('${phs1}', '${seasonId}', 1, 'original', '${epi1}');`,

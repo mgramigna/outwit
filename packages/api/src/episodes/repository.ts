@@ -82,6 +82,7 @@ const EpisodeRepositoryLayer = Layer.effect(
           SELECT
             id,
             number,
+            kind,
             title,
             air_date AS airDate
           FROM episode
@@ -113,6 +114,7 @@ const EpisodeRepositoryLayer = Layer.effect(
         SELECT
           e.id AS id,
           e.number AS number,
+          e.kind AS kind,
           e.title AS title,
           e.air_date AS airDate,
           s.id AS seasonId,
@@ -170,6 +172,7 @@ const EpisodeRepositoryLayer = Layer.effect(
           id: row.id,
           season,
           number: row.number,
+          kind: row.kind,
           title: row.title,
           airDate: row.airDate,
           tribalCouncils: councils,
@@ -205,6 +208,7 @@ const EpisodeRepositoryLayer = Layer.effect(
             title: row.seasonTitle,
           }),
           number: row.number,
+          kind: row.kind,
           title: row.title,
           airDate: row.airDate,
           tribalCouncils,

@@ -242,7 +242,7 @@ const EXPECTED_SORA_S2 = {
     day: 35,
     episode: {
       id: "epi_01M9C1Z6XZTR3T3ZN5MQNZ2GNQ",
-      number: 8,
+      number: 9,
       title: "After the Tempest",
     },
     tribalCouncil: {
@@ -639,7 +639,7 @@ describe("GET /api/v1/appearances/{id}", () => {
         day: 24,
         episode: {
           id: "epi_01M9C1Z6V3HTER2A01HF80XJ0W",
-          number: 6,
+          number: 7,
           title: "Deadlock",
         },
         tribalCouncil: {

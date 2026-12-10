@@ -212,7 +212,7 @@ const S2_TC9_FIRE_MAKING_DETAIL = {
   day: 35,
   episode: {
     id: "epi_01M9C1Z6XZTR3T3ZN5MQNZ2GNQ",
-    number: 8,
+    number: 9,
     title: "After the Tempest",
   },
   tribes: [{ id: "trb_01M9C1Z7D61XH46TW0H95ZWY87", name: "Cagi" }],
@@ -230,7 +230,7 @@ const S2_TC9_FIRE_MAKING_DETAIL = {
       day: 35,
       episode: {
         id: "epi_01M9C1Z6XZTR3T3ZN5MQNZ2GNQ",
-        number: 8,
+        number: 9,
         title: "After the Tempest",
       },
       tribalCouncil: { id: "tc_01M9C1ZAVZWHY599PQ4W29S01B", number: 9 },
@@ -535,7 +535,7 @@ describe("GET /api/v1/tribal-councils/{id}", () => {
             day: 24,
             episode: {
               id: "epi_01M9C1Z6V3HTER2A01HF80XJ0W",
-              number: 6,
+              number: 7,
               title: "Deadlock",
             },
             tribalCouncil: { id: "tc_01M9C1ZAKJ1P6J35V3EAYBGGXV", number: 7 },

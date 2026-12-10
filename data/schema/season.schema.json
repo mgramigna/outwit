@@ -136,6 +136,13 @@
               }
             ]
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "recap"
+            ]
+          },
           "title": {
             "anyOf": [
               {
@@ -165,6 +172,7 @@
         "required": [
           "id",
           "number",
+          "kind",
           "title",
           "airDate"
         ],

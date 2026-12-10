@@ -174,6 +174,22 @@ describe("GET /api/openapi.json", () => {
         expect(serialized).not.toContain("startDay");
       }),
   );
+
+  it.effect("documents EpisodeDetail.kind as regular or recap in the OpenAPI schemas", () =>
+    Effect.gen(function* () {
+      const spec = yield* fetchOpenApiSpec;
+      const episodeDetail = spec.components.schemas["EpisodeDetail"];
+
+      expect(episodeDetail).toMatchObject({
+        required: expect.arrayContaining(["kind"]),
+        properties: {
+          kind: {
+            enum: ["regular", "recap"],
+          },
+        },
+      });
+    }),
+  );
 });
 
 describe("query parameters", () => {
