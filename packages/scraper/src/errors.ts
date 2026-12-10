@@ -1,0 +1,177 @@
+import { NonNegativeInt, PositiveInt } from "@outwit/domain";
+import { Schema } from "effect";
+import { CliError } from "effect/cli";
+
+export const WikiChallengeKind = Schema.Literals([
+  "status_403",
+  "status_429",
+  "cf_mitigated",
+  "non_json",
+]);
+
+export type WikiChallengeKind = typeof WikiChallengeKind.Type;
+
+export class WikiChallengeError extends Schema.TaggedError<
+  WikiChallengeError,
+  { readonly brand: unique symbol }
+>()("WikiChallengeError", {
+  kind: WikiChallengeKind,
+  status: Schema.Int,
+  url: Schema.String,
+  detail: Schema.String,
+}) {
+  override get [CliError.userMessage](): string {
+    return `Wiki challenge/restriction (${this.kind}, HTTP ${this.status}) for ${this.url}: ${this.detail}. Aborting without retry.`;
+  }
+}
+
+export const WikiTransientKind = Schema.Literals(["http_5xx", "network", "maxlag"]);
+
+export type WikiTransientKind = typeof WikiTransientKind.Type;
+
+export class WikiTransientError extends Schema.TaggedError<
+  WikiTransientError,
+  { readonly brand: unique symbol }
+>()("WikiTransientError", {
+  kind: WikiTransientKind,
+  url: Schema.String,
+  status: Schema.optionalKey(Schema.Int),
+  retryAfterMs: Schema.optionalKey(NonNegativeInt),
+  detail: Schema.String,
+}) {
+  override get [CliError.userMessage](): string {
+    const statusSuffix = this.status === undefined ? "" : ` (HTTP ${this.status})`;
+
+    return `Wiki transient failure (${this.kind}${statusSuffix}) for ${this.url}: ${this.detail}`;
+  }
+}
+
+export class WikiHttpError extends Schema.TaggedError<
+  WikiHttpError,
+  { readonly brand: unique symbol }
+>()("WikiHttpError", {
+  status: Schema.Int,
+  url: Schema.String,
+  detail: Schema.String,
+}) {
+  override get [CliError.userMessage](): string {
+    return `Unexpected HTTP ${this.status} from ${this.url}: ${this.detail}`;
+  }
+}
+
+export class WikiApiError extends Schema.TaggedError<
+  WikiApiError,
+  { readonly brand: unique symbol }
+>()("WikiApiError", {
+  code: Schema.String,
+  info: Schema.String,
+  url: Schema.String,
+}) {
+  override get [CliError.userMessage](): string {
+    return `MediaWiki API error [${this.code}] for ${this.url}: ${this.info}`;
+  }
+}
+
+export class WikiDecodeError extends Schema.TaggedError<
+  WikiDecodeError,
+  { readonly brand: unique symbol }
+>()("WikiDecodeError", {
+  url: Schema.String,
+  detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get [CliError.userMessage](): string {
+    return `Failed to decode MediaWiki response from ${this.url}: ${this.detail}`;
+  }
+}
+
+export class WikiPageNotFoundError extends Schema.TaggedError<
+  WikiPageNotFoundError,
+  { readonly brand: unique symbol }
+>()("WikiPageNotFoundError", {
+  requestedTitle: Schema.String,
+  resolvedTitle: Schema.String,
+  reason: Schema.String,
+}) {
+  override get [CliError.userMessage](): string {
+    const redirectNote =
+      this.resolvedTitle === this.requestedTitle ? "" : ` (resolved to "${this.resolvedTitle}")`;
+
+    return `Wiki page "${this.requestedTitle}"${redirectNote} could not be resolved: ${this.reason}`;
+  }
+}
+
+export class WikiRevisionNotFoundError extends Schema.TaggedError<
+  WikiRevisionNotFoundError,
+  { readonly brand: unique symbol }
+>()("WikiRevisionNotFoundError", {
+  revId: PositiveInt,
+  detail: Schema.String,
+}) {
+  override get [CliError.userMessage](): string {
+    return `Wiki revision ${this.revId} was not found: ${this.detail}`;
+  }
+}
+
+export type WikiClientError =
+  | WikiChallengeError
+  | WikiTransientError
+  | WikiHttpError
+  | WikiApiError
+  | WikiDecodeError
+  | WikiPageNotFoundError
+  | WikiRevisionNotFoundError;
+
+export class ManifestError extends Schema.TaggedError<
+  ManifestError,
+  { readonly brand: unique symbol }
+>()("ManifestError", {
+  path: Schema.String,
+  operation: Schema.String,
+  detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get [CliError.userMessage](): string {
+    return `Manifest ${this.operation} failed for ${this.path}: ${this.detail}`;
+  }
+}
+
+export class SeasonManifestExistsError extends Schema.TaggedError<
+  SeasonManifestExistsError,
+  { readonly brand: unique symbol }
+>()("SeasonManifestExistsError", {
+  season: PositiveInt,
+  path: Schema.String,
+}) {
+  override get [CliError.userMessage](): string {
+    return `Season ${this.season} manifest already exists at ${this.path}`;
+  }
+}
+
+export class CacheError extends Schema.TaggedError<CacheError, { readonly brand: unique symbol }>()(
+  "CacheError",
+  {
+    revId: PositiveInt,
+    operation: Schema.String,
+    detail: Schema.String,
+    cause: Schema.optionalKey(Schema.Defect()),
+  },
+) {
+  override get [CliError.userMessage](): string {
+    return `Cache ${this.operation} failed for revision ${this.revId}: ${this.detail}`;
+  }
+}
+
+export class Sha1MismatchError extends Schema.TaggedError<
+  Sha1MismatchError,
+  { readonly brand: unique symbol }
+>()("Sha1MismatchError", {
+  revId: PositiveInt,
+  expectedSha1: Schema.String,
+  actualSha1: Schema.String,
+  source: Schema.Literals(["wiki", "cache", "manifest"]),
+}) {
+  override get [CliError.userMessage](): string {
+    return `SHA-1 mismatch for revision ${this.revId} (${this.source}): expected ${this.expectedSha1}, got ${this.actualSha1}`;
+  }
+}
