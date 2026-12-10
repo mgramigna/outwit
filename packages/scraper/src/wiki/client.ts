@@ -32,6 +32,9 @@ import {
 } from "../errors.ts";
 import { Sha1Hex } from "../schema.ts";
 import {
+  FoundPageLatestRevision,
+  MissingPageLatestRevision,
+  type PageLatestRevision,
   ParsedRevision,
   ResolvedPageRevision,
   RevisionWikitext,
@@ -57,6 +60,10 @@ export interface WikiClientInterface {
     titles: ReadonlyArray<string>,
     options?: ResolvePagesOptions,
   ) => Effect.Effect<ReadonlyArray<ResolvedPageRevision>, WikiClientError>;
+  readonly fetchLatestRevisionsByPageId: (
+    pageIds: ReadonlyArray<number>,
+    options?: ResolvePagesOptions,
+  ) => Effect.Effect<ReadonlyMap<number, PageLatestRevision>, WikiClientError>;
   readonly fetchWikitexts: (
     revIds: ReadonlyArray<number>,
   ) => Effect.Effect<ReadonlyMap<number, RevisionWikitext>, WikiClientError>;
@@ -404,11 +411,15 @@ export const WikiClientLive = Layer.effect(
 
         const recordPageTemplates = (
           pages: ReadonlyArray<{
-            readonly title: string;
+            readonly title?: string | undefined;
             readonly templates?: ReadonlyArray<{ readonly title: string }> | undefined;
           }>,
         ): void => {
           for (const page of pages) {
+            if (page.title === undefined) {
+              continue;
+            }
+
             let set = templatesByTitle.get(page.title);
 
             if (set === undefined) {
@@ -482,7 +493,9 @@ export const WikiClientLive = Layer.effect(
         }
 
         const pagesByTitle = new Map(
-          response.query.pages.map((page) => [page.title, page] as const),
+          response.query.pages
+            .filter((page) => page.title !== undefined)
+            .map((page) => [page.title!, page] as const),
         );
 
         for (const requestedTitle of batch) {
@@ -516,7 +529,9 @@ export const WikiClientLive = Layer.effect(
 
           const revision = page.revisions?.[0];
 
-          if (page.pageid === undefined || revision === undefined) {
+          const pageTitle = page.title;
+
+          if (pageTitle === undefined || page.pageid === undefined || revision === undefined) {
             return yield* new WikiPageNotFoundError({
               requestedTitle,
               resolvedTitle,
@@ -528,14 +543,14 @@ export const WikiClientLive = Layer.effect(
 
           const matchedTemplates =
             checkTemplates.length > 0
-              ? Array.from(templatesByTitle.get(page.title) ?? [])
+              ? Array.from(templatesByTitle.get(pageTitle) ?? [])
               : undefined;
 
           const resolvedPage =
             page.ns !== undefined && matchedTemplates !== undefined
               ? ResolvedPageRevision.make({
                   requestedTitle,
-                  title: page.title,
+                  title: pageTitle,
                   pageId: page.pageid,
                   ns: page.ns,
                   revId: revision.revid,
@@ -546,7 +561,7 @@ export const WikiClientLive = Layer.effect(
               : page.ns !== undefined
                 ? ResolvedPageRevision.make({
                     requestedTitle,
-                    title: page.title,
+                    title: pageTitle,
                     pageId: page.pageid,
                     ns: page.ns,
                     revId: revision.revid,
@@ -556,7 +571,7 @@ export const WikiClientLive = Layer.effect(
                 : matchedTemplates !== undefined
                   ? ResolvedPageRevision.make({
                       requestedTitle,
-                      title: page.title,
+                      title: pageTitle,
                       pageId: page.pageid,
                       revId: revision.revid,
                       sha1,
@@ -565,7 +580,7 @@ export const WikiClientLive = Layer.effect(
                     })
                   : ResolvedPageRevision.make({
                       requestedTitle,
-                      title: page.title,
+                      title: pageTitle,
                       pageId: page.pageid,
                       revId: revision.revid,
                       sha1,
@@ -594,6 +609,227 @@ export const WikiClientLive = Layer.effect(
 
       return ordered;
     });
+
+    const fetchLatestRevisionsByPageId = Effect.fn("WikiClient.fetchLatestRevisionsByPageId")(
+      function* (
+        pageIds: ReadonlyArray<number>,
+        options?: ResolvePagesOptions,
+      ): Effect.fn.Return<ReadonlyMap<number, PageLatestRevision>, WikiClientError> {
+        const results = new Map<number, PageLatestRevision>();
+
+        if (pageIds.length === 0) {
+          return results;
+        }
+
+        const checkTemplates = options?.checkTemplates ?? [];
+        const uniquePageIds = Array.from(new Set(pageIds));
+
+        for (const batch of chunkArray(uniquePageIds, WIKI_BATCH_LIMIT)) {
+          const pageIdsParam = batch.join("|");
+
+          const params =
+            checkTemplates.length > 0
+              ? {
+                  action: "query",
+                  pageids: pageIdsParam,
+                  prop: "info|revisions|templates",
+                  rvprop: "ids|timestamp|sha1",
+                  tltitles: checkTemplates.join("|"),
+                  tllimit: "max",
+                }
+              : {
+                  action: "query",
+                  pageids: pageIdsParam,
+                  prop: "info|revisions",
+                  rvprop: "ids|timestamp|sha1",
+                };
+
+          const response = yield* requestJson("api.php", params, WikiQueryMetadataResponse);
+          const templatesByPageId = new Map<number, Set<string>>();
+
+          const recordPageTemplates = (
+            pages: ReadonlyArray<{
+              readonly pageid?: number | undefined;
+              readonly templates?: ReadonlyArray<{ readonly title: string }> | undefined;
+            }>,
+          ): void => {
+            for (const page of pages) {
+              if (page.pageid === undefined) {
+                continue;
+              }
+
+              let set = templatesByPageId.get(page.pageid);
+
+              if (set === undefined) {
+                set = new Set<string>();
+                templatesByPageId.set(page.pageid, set);
+              }
+
+              for (const entry of page.templates ?? []) {
+                set.add(entry.title);
+              }
+            }
+          };
+
+          if (checkTemplates.length > 0) {
+            recordPageTemplates(response.query.pages);
+
+            const seenTlContinue = new Set<string>();
+            let currentContinue = response.continue;
+
+            while (
+              currentContinue !== undefined &&
+              Predicate.isString(currentContinue["tlcontinue"])
+            ) {
+              const tlcontinue = currentContinue["tlcontinue"];
+
+              if (seenTlContinue.has(tlcontinue)) {
+                return yield* new WikiDecodeError({
+                  url: `${config.wikiBaseUrl}/api.php`,
+                  detail: `MediaWiki repeated tlcontinue token "${tlcontinue}" for pageids batch (${checkTemplates.join(", ")})`,
+                });
+              }
+
+              seenTlContinue.add(tlcontinue);
+
+              const continueToken = Predicate.isString(currentContinue["continue"])
+                ? currentContinue["continue"]
+                : "||";
+
+              const nextResponse = yield* requestJson(
+                "api.php",
+                {
+                  action: "query",
+                  pageids: pageIdsParam,
+                  prop: "templates",
+                  tltitles: checkTemplates.join("|"),
+                  tllimit: "max",
+                  tlcontinue,
+                  continue: continueToken,
+                },
+                WikiQueryMetadataResponse,
+              );
+
+              recordPageTemplates(nextResponse.query.pages);
+              currentContinue = nextResponse.continue;
+            }
+          }
+
+          const pagesByPageId = new Map(
+            response.query.pages
+              .filter((page) => page.pageid !== undefined)
+              .map((page) => [page.pageid!, page] as const),
+          );
+
+          for (const pageId of batch) {
+            const page = pagesByPageId.get(pageId);
+
+            if (page === undefined) {
+              results.set(
+                pageId,
+                MissingPageLatestRevision.make({
+                  pageId,
+                  reason: "Page was not returned by MediaWiki",
+                }),
+              );
+
+              continue;
+            }
+
+            if (page.invalid === true) {
+              results.set(
+                pageId,
+                MissingPageLatestRevision.make({
+                  pageId,
+                  reason: page.invalidreason ?? "Invalid page ID",
+                }),
+              );
+
+              continue;
+            }
+
+            if (page.missing === true) {
+              results.set(
+                pageId,
+                MissingPageLatestRevision.make({
+                  pageId,
+                  reason: "Page does not exist",
+                }),
+              );
+
+              continue;
+            }
+
+            const revision = page.revisions?.[0];
+
+            if (page.title === undefined || page.title.length === 0 || revision === undefined) {
+              results.set(
+                pageId,
+                MissingPageLatestRevision.make({
+                  pageId,
+                  reason: "Page has no revisions",
+                }),
+              );
+
+              continue;
+            }
+
+            const sha1 = yield* decodeSha1(`${config.wikiBaseUrl}/api.php`, revision.sha1);
+            const lastRevId = page.lastrevid ?? revision.revid;
+
+            const matchedTemplates =
+              checkTemplates.length > 0
+                ? Array.from(templatesByPageId.get(pageId) ?? [])
+                : undefined;
+
+            const found =
+              page.ns !== undefined && matchedTemplates !== undefined
+                ? FoundPageLatestRevision.make({
+                    pageId,
+                    title: page.title,
+                    ns: page.ns,
+                    lastRevId,
+                    revId: revision.revid,
+                    sha1,
+                    revTimestamp: revision.timestamp,
+                    templates: matchedTemplates,
+                  })
+                : page.ns !== undefined
+                  ? FoundPageLatestRevision.make({
+                      pageId,
+                      title: page.title,
+                      ns: page.ns,
+                      lastRevId,
+                      revId: revision.revid,
+                      sha1,
+                      revTimestamp: revision.timestamp,
+                    })
+                  : matchedTemplates !== undefined
+                    ? FoundPageLatestRevision.make({
+                        pageId,
+                        title: page.title,
+                        lastRevId,
+                        revId: revision.revid,
+                        sha1,
+                        revTimestamp: revision.timestamp,
+                        templates: matchedTemplates,
+                      })
+                    : FoundPageLatestRevision.make({
+                        pageId,
+                        title: page.title,
+                        lastRevId,
+                        revId: revision.revid,
+                        sha1,
+                        revTimestamp: revision.timestamp,
+                      });
+
+            results.set(pageId, found);
+          }
+        }
+
+        return results;
+      },
+    );
 
     const fetchWikitexts = Effect.fn("WikiClient.fetchWikitexts")(function* (
       revIds: ReadonlyArray<number>,
@@ -714,6 +950,7 @@ export const WikiClientLive = Layer.effect(
 
     return WikiClient.of({
       resolvePages,
+      fetchLatestRevisionsByPageId,
       fetchWikitexts,
       fetchParsoidHtml,
     });

@@ -17,7 +17,6 @@ import {
   SourceIssue,
   violationToIssue,
 } from "../assemble/schema.ts";
-import { CASTAWAY_PAGE_ID_CHANGED } from "../assemble/ids.ts";
 import { deriveSeasonTitle, normalizeWikiTitle, runSeasonPipeline } from "../assemble/season.ts";
 import { RevisionCache } from "../cache.ts";
 import { ScraperConfig } from "../config.ts";
@@ -57,6 +56,7 @@ import {
   type BuildSeasonSummary,
   formatMarkdownReport,
   formatSummaryTable,
+  KeptSeasonSummary,
   LeftOutSeasonSummary,
   PublishedSeasonSummary,
 } from "../report.ts";
@@ -64,6 +64,7 @@ import {
   type PageRole,
   type SeasonManifest,
   type SeasonManifestPage,
+  type SharedManifest,
   type SharedManifestPage,
   TRIBECOLOR_TITLE,
 } from "../schema.ts";
@@ -72,6 +73,27 @@ import { fetchRevisions } from "./fetch.ts";
 
 export interface BuildDatasetOptions {
   readonly seasons?: ReadonlyArray<number> | undefined;
+}
+
+export interface PreFailedSeason {
+  readonly title: string | null;
+  readonly issues: readonly [SeasonIssue, ...Array<SeasonIssue>];
+}
+
+export interface BuildPipelineInput {
+  readonly attemptedManifests: ReadonlyArray<SeasonManifest>;
+  readonly leftOutEntries: ReadonlyArray<LeftOutSeasonSummary>;
+  readonly shared: SharedManifest | undefined;
+  readonly manifestedSeasonNumbers: ReadonlySet<number>;
+  readonly preFailedSeasons?: ReadonlyMap<number, PreFailedSeason> | undefined;
+}
+
+export interface BuildPipelineResult {
+  readonly report: BuildReport;
+  readonly publishedSeasonNumbers: ReadonlySet<number>;
+  readonly keptSeasonNumbers: ReadonlySet<number>;
+  readonly blockedSeasonNumbers: ReadonlySet<number>;
+  readonly castawayPageIdsByPublishedSeason: ReadonlyMap<number, ReadonlySet<number>>;
 }
 
 const AuthoredCastawaysToJson = Schema.fromJsonString(AuthoredCastawaysFile);
@@ -466,10 +488,10 @@ const resolveReferencedLinks = Effect.fn("Build.resolveReferencedLinks")(functio
   }
 });
 
-export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
-  options?: BuildDatasetOptions,
+export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* (
+  input: BuildPipelineInput,
 ): Effect.fn.Return<
-  BuildReport,
+  BuildPipelineResult,
   | ManifestError
   | CacheError
   | Sha1MismatchError
@@ -496,61 +518,17 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
-  // Read the committed dataset before writing so every re-scraped entity reuses its ID (ADR 0007).
+  const { attemptedManifests, leftOutEntries, shared, manifestedSeasonNumbers, preFailedSeasons } =
+    input;
+
+  // Read the committed dataset before writing so every re-scraped entity reuses its ID (ADR 0007)
+  // and any previously published Season that fails is kept at its last good data (#46, #70).
   const committedLedger = yield* ledgerService.read();
 
   const committedCastawaysById = new Map(
     Array.from(committedLedger.castawaysByPageId.values(), (castaway) => [castaway.id, castaway]),
   );
 
-  const allManifests = yield* manifests.listSeasons();
-  const sharedOption = yield* manifests.readShared();
-  const manifestBySeason = new Map(allManifests.map((manifest) => [manifest.season, manifest]));
-
-  const attemptedManifests: Array<SeasonManifest> = [];
-  const leftOutEntries: Array<LeftOutSeasonSummary> = [];
-  const requestedSeasons = options?.seasons ?? [];
-
-  if (requestedSeasons.length > 0) {
-    const requestedSet = new Set(requestedSeasons);
-
-    for (const seasonNumber of Array.from(requestedSet).toSorted((a, b) => a - b)) {
-      const manifest = manifestBySeason.get(seasonNumber);
-
-      if (manifest === undefined) {
-        leftOutEntries.push(
-          LeftOutSeasonSummary.make({
-            season: seasonNumber,
-            reason: "No revision manifest",
-          }),
-        );
-      } else {
-        attemptedManifests.push(manifest);
-      }
-    }
-
-    for (const manifest of allManifests) {
-      if (!requestedSet.has(manifest.season)) {
-        leftOutEntries.push(
-          LeftOutSeasonSummary.make({
-            season: manifest.season,
-            reason: "Excluded by Season filter",
-          }),
-        );
-      }
-    }
-  } else {
-    attemptedManifests.push(...allManifests);
-  }
-
-  // Fetch any missing pinned revisions first without moving a single pin (ADR 0009, #65).
-  if (attemptedManifests.length > 0) {
-    yield* fetchRevisions({
-      seasons: new Set(attemptedManifests.map((manifest) => manifest.season)),
-    });
-  }
-
-  const shared = Option.getOrUndefined(sharedOption);
   const castawayPinByPageId = new Map<number, SharedManifestPage>();
   const castawayPageIdByNormalizedTitle = new Map<string, number>();
 
@@ -627,8 +605,73 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
   // across newly-published Seasons; shared Castaway facts reconcile after all Seasons run.
   const runCastawaysByPageId = new Map<number, Castaway>();
   const candidatePublished: Array<CandidatePublishedSeason> = [];
-  const keptBlockedSeasons: Array<SeasonDataset> = [];
+  const preservedSeasonsByNumber = new Map<number, SeasonDataset>();
+  const keptSeasonNumbers = new Set<number>();
+  const blockedSeasonNumbers = new Set<number>();
   const seasonReports: Array<BuildSeasonSummary> = [...leftOutEntries];
+
+  const recordFailedSeason = (
+    seasonNumber: number,
+    title: string | null,
+    issues: readonly [SeasonIssue, ...Array<SeasonIssue>],
+  ): void => {
+    const committedSeason = committedLedger.seasonsByNumber.get(seasonNumber);
+
+    if (committedSeason !== undefined) {
+      keptSeasonNumbers.add(seasonNumber);
+      preservedSeasonsByNumber.set(seasonNumber, committedSeason);
+
+      for (const appearance of committedSeason.appearances) {
+        const castaway = committedCastawaysById.get(appearance.castawayId);
+
+        if (castaway !== undefined && !runCastawaysByPageId.has(castaway.wikiPageId)) {
+          runCastawaysByPageId.set(castaway.wikiPageId, castaway);
+        }
+      }
+
+      seasonReports.push(
+        KeptSeasonSummary.make({
+          season: seasonNumber,
+          title,
+          issues,
+        }),
+      );
+    } else {
+      blockedSeasonNumbers.add(seasonNumber);
+      seasonReports.push(
+        BlockedSeasonSummary.make({
+          season: seasonNumber,
+          title,
+          issues,
+        }),
+      );
+    }
+  };
+
+  // Preserve previously committed Seasons that were excluded by a filter (still manifested).
+  const attemptedNumbers = new Set(attemptedManifests.map((manifest) => manifest.season));
+
+  for (const [seasonNumber, committedSeason] of committedLedger.seasonsByNumber) {
+    if (
+      manifestedSeasonNumbers.has(seasonNumber) &&
+      !attemptedNumbers.has(seasonNumber) &&
+      !(preFailedSeasons?.has(seasonNumber) ?? false)
+    ) {
+      preservedSeasonsByNumber.set(seasonNumber, committedSeason);
+
+      for (const appearance of committedSeason.appearances) {
+        const castaway = committedCastawaysById.get(appearance.castawayId);
+
+        if (castaway !== undefined && !runCastawaysByPageId.has(castaway.wikiPageId)) {
+          runCastawaysByPageId.set(castaway.wikiPageId, castaway);
+        }
+      }
+    }
+  }
+
+  for (const [seasonNumber, failed] of preFailedSeasons ?? []) {
+    recordFailedSeason(seasonNumber, failed.title, failed.issues);
+  }
 
   for (const manifest of attemptedManifests) {
     const manifestPath = manifests.seasonPath(manifest.season);
@@ -911,13 +954,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
         return yield* Effect.die(`Season ${manifest.season} failed without recording an issue`);
       }
 
-      seasonReports.push(
-        BlockedSeasonSummary.make({
-          season: manifest.season,
-          title: seasonTitle,
-          issues: [firstIssue, ...restIssues],
-        }),
-      );
+      recordFailedSeason(manifest.season, seasonTitle, [firstIssue, ...restIssues]);
 
       continue;
     }
@@ -968,35 +1005,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
     });
 
     if (outcome.status === "blocked") {
-      seasonReports.push(
-        BlockedSeasonSummary.make({
-          season: manifest.season,
-          title: seasonTitle,
-          issues: outcome.issues,
-        }),
-      );
-
-      // The committed Season is the only record of which Castaway lost its page ID. Writing it
-      // back unchanged keeps the guard in force until the reviewed `wikiPageId` edit lands; dropping
-      // it would let the next build mint fresh IDs. (General `kept` handling arrives in #70.)
-      const committedSeason = committedLedger.seasonsByNumber.get(manifest.season);
-
-      if (
-        committedSeason !== undefined &&
-        outcome.issues.some(
-          (issue) => issue.kind === "source" && issue.errorKind === CASTAWAY_PAGE_ID_CHANGED,
-        )
-      ) {
-        keptBlockedSeasons.push(committedSeason);
-
-        for (const appearance of committedSeason.appearances) {
-          const castaway = committedCastawaysById.get(appearance.castawayId);
-
-          if (castaway !== undefined && !runCastawaysByPageId.has(castaway.wikiPageId)) {
-            runCastawaysByPageId.set(castaway.wikiPageId, castaway);
-          }
-        }
-      }
+      recordFailedSeason(manifest.season, seasonTitle, outcome.issues);
 
       continue;
     }
@@ -1018,7 +1027,9 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
   }
 
   const reconciled = reconcilePublishedCastaways(candidatePublished);
-  const publishedSeasons: Array<SeasonDataset> = [];
+  const newlyPublishedSeasons: Array<SeasonDataset> = [];
+  const publishedSeasonNumbers = new Set<number>();
+  const castawayPageIdsByPublishedSeason = new Map<number, ReadonlySet<number>>();
   const publishedCastawaysByPageId = new Map<number, Castaway>();
 
   for (const candidate of candidatePublished) {
@@ -1028,19 +1039,18 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
       const [firstIssue, ...restIssues] = conflictIssues;
 
       if (firstIssue !== undefined) {
-        seasonReports.push(
-          BlockedSeasonSummary.make({
-            season: candidate.season.number,
-            title: candidate.title,
-            issues: [firstIssue, ...restIssues],
-          }),
-        );
+        recordFailedSeason(candidate.season.number, candidate.title, [firstIssue, ...restIssues]);
       }
 
       continue;
     }
 
-    publishedSeasons.push(candidate.season);
+    newlyPublishedSeasons.push(candidate.season);
+    publishedSeasonNumbers.add(candidate.season.number);
+    castawayPageIdsByPublishedSeason.set(
+      candidate.season.number,
+      new Set(candidate.castaways.map((castaway) => castaway.wikiPageId)),
+    );
 
     for (const castaway of candidate.castaways) {
       const birthDate = reconciled.reconciledBirthDateByPageId.has(castaway.wikiPageId)
@@ -1080,9 +1090,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
     );
   }
 
-  for (const committedSeason of keptBlockedSeasons) {
-    publishedSeasons.push(committedSeason);
-
+  for (const committedSeason of preservedSeasonsByNumber.values()) {
     for (const appearance of committedSeason.appearances) {
       const castaway = committedCastawaysById.get(appearance.castawayId);
 
@@ -1092,10 +1100,10 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
     }
   }
 
-  // Keep only Castaways that have at least one published Appearance.
+  // Keep only Castaways that have at least one published or preserved Appearance.
   const referencedCastawayIds = new Set<string>();
 
-  for (const season of publishedSeasons) {
+  for (const season of [...newlyPublishedSeasons, ...preservedSeasonsByNumber.values()]) {
     for (const appearance of season.appearances) {
       referencedCastawayIds.add(appearance.castawayId);
     }
@@ -1105,7 +1113,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
     .filter((castaway) => referencedCastawayIds.has(castaway.id))
     .toSorted(byCastawayNameThenId);
 
-  // Write data/castaways.json and data/seasons/<n>.json atomically.
+  // Write data/castaways.json atomically (leaving it untouched if byte-identical).
   const castawaysPath = path.join(config.dataDir, "castaways.json");
 
   const encodedCastaways = yield* Schema.encodeEffect(AuthoredCastawaysToJson)({
@@ -1125,16 +1133,49 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
 
   const formattedCastaways = yield* formatEncodedJson(encodedCastaways, castawaysPath);
 
-  yield* writeAtomicOrBuildError(fs, path, castawaysPath, "write", formattedCastaways);
+  const castawaysExists = yield* fs.exists(castawaysPath).pipe(
+    Effect.mapError(
+      (cause) =>
+        new BuildIoError({
+          path: castawaysPath,
+          operation: "exists",
+          detail: cause.message,
+          cause,
+        }),
+    ),
+  );
 
+  const existingCastawaysRaw = castawaysExists
+    ? yield* fs.readFileString(castawaysPath).pipe(
+        Effect.mapError(
+          (cause) =>
+            new BuildIoError({
+              path: castawaysPath,
+              operation: "read",
+              detail: cause.message,
+              cause,
+            }),
+        ),
+      )
+    : undefined;
+
+  if (existingCastawaysRaw !== formattedCastaways) {
+    yield* writeAtomicOrBuildError(fs, path, castawaysPath, "write", formattedCastaways);
+  }
+
+  // Write data/seasons/<n>.json ONLY for newly published Seasons; kept and excluded committed
+  // Seasons stay untouched on disk so they survive byte for byte.
   const seasonsDir = path.join(config.dataDir, "seasons");
-  const publishedSeasonFileNames = new Set<string>();
 
-  for (const season of publishedSeasons) {
+  const activeSeasonFileNames = new Set<string>(
+    Array.from(preservedSeasonsByNumber.keys(), (seasonNumber) => `${seasonNumber}.json`),
+  );
+
+  for (const season of newlyPublishedSeasons) {
     const fileName = `${season.number}.json`;
     const seasonPath = path.join(seasonsDir, fileName);
 
-    publishedSeasonFileNames.add(fileName);
+    activeSeasonFileNames.add(fileName);
 
     const encodedSeason = yield* Schema.encodeEffect(AuthoredSeasonToJson)({
       $schema: "../schema/season.schema.json",
@@ -1173,8 +1214,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
     yield* writeAtomicOrBuildError(fs, path, seasonPath, "write", formattedSeason);
   }
 
-  // Remove any stale season JSON files from previous runs so data/ and seed.sql stay consistent
-  // (the `kept` status arrives in #70).
+  // Remove orphaned season files whose manifests no longer exist so data/ and seed.sql stay consistent.
   const seasonsDirExists = yield* fs.exists(seasonsDir).pipe(
     Effect.mapError(
       (cause) =>
@@ -1201,7 +1241,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
     );
 
     for (const fileName of existingFiles) {
-      if (fileName.endsWith(".json") && !publishedSeasonFileNames.has(fileName)) {
+      if (fileName.endsWith(".json") && !activeSeasonFileNames.has(fileName)) {
         const stalePath = path.join(seasonsDir, fileName);
 
         yield* fs.remove(stalePath, { force: true }).pipe(
@@ -1251,6 +1291,7 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
   const report = BuildReport.make({
     seasons: sortedSeasons,
     publishedCount: sortedSeasons.filter((entry) => entry.status === "published").length,
+    keptCount: sortedSeasons.filter((entry) => entry.status === "kept").length,
     blockedCount: sortedSeasons.filter((entry) => entry.status === "blocked").length,
     leftOutCount: sortedSeasons.filter((entry) => entry.status === "left_out").length,
     castawayCount: publishedCastaways.length,
@@ -1263,7 +1304,93 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
 
   yield* Console.log(formatSummaryTable(report));
 
-  return report;
+  return {
+    report,
+    publishedSeasonNumbers,
+    keptSeasonNumbers,
+    blockedSeasonNumbers,
+    castawayPageIdsByPublishedSeason,
+  };
+});
+
+export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
+  options?: BuildDatasetOptions,
+): Effect.fn.Return<
+  BuildReport,
+  | ManifestError
+  | CacheError
+  | Sha1MismatchError
+  | WikiClientError
+  | LedgerError
+  | OverrideIoError
+  | BuildIoError,
+  | ScraperConfig
+  | Manifests
+  | Ledger
+  | Overrides
+  | RevisionCache
+  | WikiClient
+  | HtmlParser
+  | FileSystem.FileSystem
+  | Path.Path
+  | SecureRandom.SecureRandom
+> {
+  const manifests = yield* Manifests;
+  const allManifests = yield* manifests.listSeasons();
+  const sharedOption = yield* manifests.readShared();
+  const manifestBySeason = new Map(allManifests.map((manifest) => [manifest.season, manifest]));
+
+  const attemptedManifests: Array<SeasonManifest> = [];
+  const leftOutEntries: Array<LeftOutSeasonSummary> = [];
+  const requestedSeasons = options?.seasons ?? [];
+
+  if (requestedSeasons.length > 0) {
+    const requestedSet = new Set(requestedSeasons);
+
+    for (const seasonNumber of Array.from(requestedSet).toSorted((a, b) => a - b)) {
+      const manifest = manifestBySeason.get(seasonNumber);
+
+      if (manifest === undefined) {
+        leftOutEntries.push(
+          LeftOutSeasonSummary.make({
+            season: seasonNumber,
+            reason: "No revision manifest",
+          }),
+        );
+      } else {
+        attemptedManifests.push(manifest);
+      }
+    }
+
+    for (const manifest of allManifests) {
+      if (!requestedSet.has(manifest.season)) {
+        leftOutEntries.push(
+          LeftOutSeasonSummary.make({
+            season: manifest.season,
+            reason: "Excluded by Season filter",
+          }),
+        );
+      }
+    }
+  } else {
+    attemptedManifests.push(...allManifests);
+  }
+
+  // Fetch any missing pinned revisions first without moving a single pin (ADR 0009, #65).
+  if (attemptedManifests.length > 0) {
+    yield* fetchRevisions({
+      seasons: new Set(attemptedManifests.map((manifest) => manifest.season)),
+    });
+  }
+
+  const result = yield* runBuildPipeline({
+    attemptedManifests,
+    leftOutEntries,
+    shared: Option.getOrUndefined(sharedOption),
+    manifestedSeasonNumbers: new Set(allManifests.map((manifest) => manifest.season)),
+  });
+
+  return result.report;
 });
 
 const seasonsArg = Argument.Int("seasons").pipe(

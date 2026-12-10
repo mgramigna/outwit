@@ -3199,8 +3199,12 @@ describe("check stage findings and Acknowledgements in scraper build (Seam 3, #6
         expect(yield* fs.exists(path.join(env.dataDir, "seasons", "1.json"))).toBe(true);
         expect(yield* fs.exists(path.join(env.dataDir, "seasons", "2.json"))).toBe(true);
 
-        // 3. Add a stale Acknowledgement for Season 1 (no mismatch exists) -> Season 1 blocks as stale,
-        //    Season 2 still publishes!
+        const season1BeforeStale = yield* fs.readFileString(
+          path.join(env.dataDir, "seasons", "1.json"),
+        );
+
+        // 3. Add a stale Acknowledgement for previously published Season 1 -> Season 1 is kept
+        //    at its last good data with the stale finding in the report; Season 2 still publishes!
         yield* fs.writeFileString(
           path.join(env.overridesDir, "1.json"),
           JSON.stringify(
@@ -3226,11 +3230,17 @@ describe("check stage findings and Acknowledgements in scraper build (Seam 3, #6
         );
 
         expect(Exit.isSuccess(staleBuild)).toBe(true);
-        expect(yield* fs.exists(path.join(env.dataDir, "seasons", "1.json"))).toBe(false);
+        expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+          season1BeforeStale,
+        );
         expect(yield* fs.exists(path.join(env.dataDir, "seasons", "2.json"))).toBe(true);
 
         const staleReport = yield* fs.readFileString(env.reportPath);
 
+        expect(staleReport).toContain("**Published:** 1");
+        expect(staleReport).toContain("**Kept:** 1");
+        expect(staleReport).toContain("**Blocked:** 0");
+        expect(staleReport).toContain("## Kept Seasons");
         expect(staleReport).toContain("### Season 1: Crestfall");
         expect(staleReport).toContain("[override:override_stale]");
         expect(staleReport).toContain("acknowledgement:infobox_survivors_vs_cast_count:season");

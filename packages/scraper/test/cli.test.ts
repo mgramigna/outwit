@@ -38,7 +38,7 @@ const FIXTURES_DIR = new URL("./fixtures", import.meta.url).pathname;
 
 describe("scraper CLI", () => {
   it.effect(
-    "prints --help listing add-season, fetch, build, and inspect without touching the wiki",
+    "prints --help listing add-season, fetch, update, build, and inspect without touching the wiki",
     () =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -58,6 +58,7 @@ describe("scraper CLI", () => {
 
           expect(rendered).toContain("add-season");
           expect(rendered).toContain("fetch");
+          expect(rendered).toContain("update");
           expect(rendered).toContain("build");
           expect(rendered).toContain("inspect");
           expect(yield* env.http.requests).toHaveLength(0);
@@ -1896,14 +1897,21 @@ describe("scraper CLI", () => {
             expect(yield* fs.readFileString(env.seedSqlPath)).toBe(recomputed.success);
           }
 
-          // Building with a narrower filter excludes Season 2 (left out) and cleans up stale seasons/2.json.
+          const season2BeforeFilter = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "2.json"),
+          );
+
+          // Building with a narrower filter excludes Season 2 (left out) while preserving its
+          // previously committed data byte for byte.
           const filteredExit = yield* runWithTestClock(
             runScraperCli(["build", "1"]).pipe(Effect.provide(env.layer)),
           );
 
           expect(Exit.isSuccess(filteredExit)).toBe(true);
           expect(yield* fs.exists(path.join(env.dataDir, "seasons", "1.json"))).toBe(true);
-          expect(yield* fs.exists(path.join(env.dataDir, "seasons", "2.json"))).toBe(false);
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "2.json"))).toBe(
+            season2BeforeFilter,
+          );
 
           const filteredReport = yield* fs.readFileString(env.reportPath);
 
@@ -2446,14 +2454,16 @@ describe("scraper CLI", () => {
             ),
           ).toBe(true);
 
-          const blockedReport = yield* fs.readFileString(env2.reportPath);
+          const keptReport = yield* fs.readFileString(env2.reportPath);
 
-          expect(blockedReport).toContain("**Blocked:** 1");
-          expect(blockedReport).toContain("castaway_page_id_changed");
-          expect(blockedReport).toContain("50101");
-          expect(blockedReport).toContain("59999");
-          expect(blockedReport).toContain(calebBefore.id);
-          expect(blockedReport).toMatch(/reviewed edit.*wikiPageId/i);
+          expect(keptReport).toContain("**Kept:** 1");
+          expect(keptReport).toContain("**Blocked:** 0");
+          expect(keptReport).toContain("## Kept Seasons");
+          expect(keptReport).toContain("castaway_page_id_changed");
+          expect(keptReport).toContain("50101");
+          expect(keptReport).toContain("59999");
+          expect(keptReport).toContain(calebBefore.id);
+          expect(keptReport).toMatch(/reviewed edit.*wikiPageId/i);
 
           // The blocked build leaves the committed ledger untouched, so an unedited retry is blocked
           // again instead of publishing fresh IDs.
@@ -2503,6 +2513,1769 @@ describe("scraper CLI", () => {
           );
           expect(recoveredSeason1).toEqual(season1Before);
           expect(Result.isSuccess(generateSeedSqlFromDir(env2.dataDir))).toBe(true);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "update is the only command that moves pins, advances passing Season & shared pins, updates data/ keeping IDs, and lets build reproduce byte for byte",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const makeSeasonProps = (location: string) => ({
+            infoboxes: JSON.stringify([
+              {
+                type: "infobox",
+                data: [
+                  { type: "data", data: { source: "location", value: location } },
+                  { type: "data", data: { source: "days", value: "16" } },
+                ],
+              },
+            ]),
+          });
+
+          const castawaysV1 = [
+            makeCastawayPage({
+              title: "Caleb Stone",
+              pageId: 60101,
+              revId: 601001,
+              birthDateHtml: "1983-04-12",
+            }),
+            makeCastawayPage({ title: "Nadia Reid", pageId: 60102, revId: 601002 }),
+            makeCastawayPage({ title: "Owen Brooks", pageId: 60103, revId: 601003 }),
+            makeCastawayPage({ title: "Tessa Cole", pageId: 60104, revId: 601004 }),
+            makeCastawayPage({ title: "Devon Park", pageId: 60105, revId: 601005 }),
+            makeCastawayPage({ title: "Maya Lin", pageId: 60106, revId: 601006 }),
+          ];
+
+          const s1SeasonV1 = {
+            title: "Survivor: Crestfall",
+            pageId: 61001,
+            ns: 0,
+            revId: 610001,
+            revTimestamp: "2026-11-15T12:00:00Z",
+            wikitext: "== Castaways ==\nS1 v1",
+            parsoidHtml: castHtml,
+            properties: makeSeasonProps("Coral Atoll"),
+          };
+
+          const s1EpguideV1 = {
+            title: "Template:S1epguide",
+            pageId: 61002,
+            ns: 10,
+            revId: 610002,
+            revTimestamp: "2026-11-15T12:05:00Z",
+            wikitext: "S1ep v1",
+            parsoidHtml: epguideHtml,
+          };
+
+          const s1VotetableV1 = {
+            title: "Template:S1votetable",
+            pageId: 61003,
+            ns: 10,
+            revId: 610003,
+            revTimestamp: "2026-11-15T12:10:00Z",
+            wikitext: "S1vt v1",
+            parsoidHtml: votetableHtml,
+          };
+
+          const tribecolorV1 = makeTribecolorPage({ pageId: 900, revId: 9000 });
+
+          let currentWiki = makeFakeWikiState({
+            pages: [s1SeasonV1, s1EpguideV1, s1VotetableV1, ...castawaysV1, tribecolorV1],
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(currentWiki, req, url)),
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["add-season", "1", "Survivor: Crestfall"]).pipe(
+                  Effect.provide(env.layer),
+                ),
+              ),
+            ),
+          ).toBe(true);
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const seasonManifestBefore = yield* fs.readFileString(
+            path.join(env.sourcesDir, "seasons", "1.json"),
+          );
+
+          const sharedManifestBefore = yield* fs.readFileString(
+            path.join(env.sourcesDir, "shared.json"),
+          );
+
+          const seasonDataBeforeRaw = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "1.json"),
+          );
+
+          const castawaysBeforeRaw = yield* fs.readFileString(
+            path.join(env.dataDir, "castaways.json"),
+          );
+
+          const seasonDataBefore =
+            yield* Schema.decodeEffect(AuthoredSeasonFromJson)(seasonDataBeforeRaw);
+
+          const castawaysBefore =
+            yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(castawaysBeforeRaw);
+
+          const calebBefore = castawaysBefore.castaways.find((c) => c.wikiPageId === 60101)!;
+
+          // Wiki moves Season 1's season page, Caleb's castaway page, and Template:Tribecolor.
+          const s1SeasonV2 = {
+            ...s1SeasonV1,
+            revId: 610011,
+            revTimestamp: "2026-11-20T12:00:00Z",
+            wikitext: "== Castaways ==\nS1 v2",
+            properties: makeSeasonProps("Emerald Atoll"),
+          };
+
+          const calebV2 = makeCastawayPage({
+            title: "Caleb Stone",
+            pageId: 60101,
+            revId: 601101,
+            revTimestamp: "2026-11-20T11:30:00Z",
+            birthDateHtml: "1983-04-14",
+          });
+
+          const tribecolorV2 = makeTribecolorPage({
+            pageId: 900,
+            revId: 9010,
+            revTimestamp: "2026-11-20T11:00:00Z",
+            wikitext:
+              "{{#switch:{{{1|}}}|kestrel=background:#d05030|osprey=background:#2060a0|vespera=background:#503080}}",
+          });
+
+          currentWiki = makeFakeWikiState({
+            pages: [
+              s1SeasonV2,
+              s1EpguideV1,
+              s1VotetableV1,
+              calebV2,
+              ...castawaysV1.filter((c) => c.pageId !== 60101),
+              tribecolorV2,
+            ],
+            historicalRevisions: [s1SeasonV1, castawaysV1[0]!, tribecolorV1],
+          });
+
+          // Neither `fetch` nor `build` moves any pin or changes data/.
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["fetch"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "1.json"))).toBe(
+            seasonManifestBefore,
+          );
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "shared.json"))).toBe(
+            sharedManifestBefore,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            seasonDataBeforeRaw,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "castaways.json"))).toBe(
+            castawaysBeforeRaw,
+          );
+
+          // Now `scraper update` advances pins, fetches new revisions, and rebuilds data/.
+          const updateExit = yield* runWithTestClock(
+            runScraperCli(["update"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(updateExit)).toBe(true);
+
+          const seasonManifestAfter = yield* Schema.decodeEffect(SeasonManifestFromJson)(
+            yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "1.json")),
+          );
+
+          expect(seasonManifestAfter.pages.find((p) => p.role === "season")?.revId).toBe(610011);
+          expect(seasonManifestAfter.pages.find((p) => p.role === "season")?.sha1).toBe(
+            sha1Hex(s1SeasonV2.wikitext),
+          );
+          expect(seasonManifestAfter.pages.find((p) => p.role === "epguide")?.revId).toBe(610002);
+          expect(seasonManifestAfter.pages.find((p) => p.role === "votetable")?.revId).toBe(610003);
+
+          const sharedManifestAfter = yield* Schema.decodeEffect(SharedManifestFromJson)(
+            yield* fs.readFileString(path.join(env.sourcesDir, "shared.json")),
+          );
+
+          expect(sharedManifestAfter.castaways.find((c) => c.pageId === 60101)?.revId).toBe(601101);
+          expect(sharedManifestAfter.templates.find((t) => t.pageId === 900)?.revId).toBe(9010);
+
+          const seasonDataAfterRaw = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "1.json"),
+          );
+
+          const castawaysAfterRaw = yield* fs.readFileString(
+            path.join(env.dataDir, "castaways.json"),
+          );
+
+          const seasonDataAfter =
+            yield* Schema.decodeEffect(AuthoredSeasonFromJson)(seasonDataAfterRaw);
+
+          const castawaysAfter =
+            yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(castawaysAfterRaw);
+
+          expect(seasonDataAfter.id).toBe(seasonDataBefore.id);
+          expect(seasonDataAfter.location).toBe("Emerald Atoll");
+          expect(seasonDataAfter.tribes.find((t) => t.name === "Kestrel")?.color).toBe("#D05030");
+
+          const calebAfter = castawaysAfter.castaways.find((c) => c.wikiPageId === 60101)!;
+
+          expect(calebAfter.id).toBe(calebBefore.id);
+          expect(calebAfter.birthDate).toBe("1983-04-14");
+
+          const updateReport = yield* fs.readFileString(env.reportPath);
+
+          expect(updateReport).toContain("**Published:** 1");
+          expect(updateReport).toContain("**Kept:** 0");
+          expect(updateReport).toContain("**Blocked:** 0");
+          expect(Result.isSuccess(generateSeedSqlFromDir(env.dataDir))).toBe(true);
+
+          // A subsequent `build` makes 0 HTTP requests and reproduces data/ byte for byte.
+          const requestsBeforeBuild = (yield* env.http.requests).length;
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          expect((yield* env.http.requests).length).toBe(requestsBeforeBuild);
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            seasonDataAfterRaw,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "castaways.json"))).toBe(
+            castawaysAfterRaw,
+          );
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "update keeps a previously published Season byte for byte at old pins when new revisions fail, advances passing Seasons, keeps never-published failures blocked, and handles broken links or missing pages without crashing",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const makeSeasonProps = (location: string) => ({
+            infoboxes: JSON.stringify([
+              {
+                type: "infobox",
+                data: [
+                  { type: "data", data: { source: "location", value: location } },
+                  { type: "data", data: { source: "days", value: "16" } },
+                ],
+              },
+            ]),
+          });
+
+          // Distinct cast for Season 1 (70101..70106) and Season 2/3 (70201..70206) so we can verify
+          // Season 1's exclusive castaway pin & data stay untouched when Season 1 is kept.
+          const s1CastawaysV1 = [
+            makeCastawayPage({
+              title: "Caleb Stone",
+              pageId: 70101,
+              revId: 701001,
+              birthDateHtml: "1983-04-12",
+            }),
+            makeCastawayPage({ title: "Nadia Reid", pageId: 70102, revId: 701002 }),
+            makeCastawayPage({ title: "Owen Brooks", pageId: 70103, revId: 701003 }),
+            makeCastawayPage({ title: "Tessa Cole", pageId: 70104, revId: 701004 }),
+            makeCastawayPage({ title: "Devon Park", pageId: 70105, revId: 701005 }),
+            makeCastawayPage({ title: "Maya Lin", pageId: 70106, revId: 701006 }),
+          ];
+
+          const renameCast = (html: string, suffix: string): string =>
+            html
+              .replaceAll("Caleb Stone", `Caleb ${suffix}`)
+              .replaceAll("Caleb_Stone", `Caleb_${suffix}`)
+              .replaceAll("Nadia Reid", `Nadia ${suffix}`)
+              .replaceAll("Nadia_Reid", `Nadia_${suffix}`)
+              .replaceAll("Owen Brooks", `Owen ${suffix}`)
+              .replaceAll("Owen_Brooks", `Owen_${suffix}`)
+              .replaceAll("Tessa Cole", `Tessa ${suffix}`)
+              .replaceAll("Tessa_Cole", `Tessa_${suffix}`)
+              .replaceAll("Devon Park", `Devon ${suffix}`)
+              .replaceAll("Devon_Park", `Devon_${suffix}`)
+              .replaceAll("Maya Lin", `Maya ${suffix}`)
+              .replaceAll("Maya_Lin", `Maya_${suffix}`);
+
+          const s2CastHtml = renameCast(castHtml, "Vance");
+          const s2VotetableHtml = renameCast(votetableHtml, "Vance");
+
+          const s2Castaways = [
+            makeCastawayPage({ title: "Caleb Vance", pageId: 70201, revId: 702001 }),
+            makeCastawayPage({ title: "Nadia Vance", pageId: 70202, revId: 702002 }),
+            makeCastawayPage({ title: "Owen Vance", pageId: 70203, revId: 702003 }),
+            makeCastawayPage({ title: "Tessa Vance", pageId: 70204, revId: 702004 }),
+            makeCastawayPage({ title: "Devon Vance", pageId: 70205, revId: 702005 }),
+            makeCastawayPage({ title: "Maya Vance", pageId: 70206, revId: 702006 }),
+          ];
+
+          // Season 1 & 2 start valid; Season 3 starts broken (wrong Votes Against -> check finding).
+          const brokenCastHtml = castHtml.replace("<td>4</td>", "<td>99</td>");
+          const s3BrokenCastHtml = renameCast(brokenCastHtml, "Vance");
+
+          const s1PagesV1 = [
+            {
+              title: "Survivor: Crestfall",
+              pageId: 71001,
+              ns: 0,
+              revId: 710001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "S1 v1",
+              parsoidHtml: castHtml,
+              properties: makeSeasonProps("Coral Atoll"),
+            },
+            {
+              title: "Template:S1epguide",
+              pageId: 71002,
+              ns: 10,
+              revId: 710002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S1ep v1",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S1votetable",
+              pageId: 71003,
+              ns: 10,
+              revId: 710003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S1vt v1",
+              parsoidHtml: votetableHtml,
+            },
+          ];
+
+          const s2PagesV1 = [
+            {
+              title: "Survivor: Tidebreak",
+              pageId: 72001,
+              ns: 0,
+              revId: 720001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "S2 v1",
+              parsoidHtml: s2CastHtml,
+              properties: makeSeasonProps("Sunlit Cove"),
+            },
+            {
+              title: "Template:S2epguide",
+              pageId: 72002,
+              ns: 10,
+              revId: 720002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S2ep v1",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S2votetable",
+              pageId: 72003,
+              ns: 10,
+              revId: 720003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S2vt v1",
+              parsoidHtml: s2VotetableHtml,
+            },
+          ];
+
+          const s3PagesV1 = [
+            {
+              title: "Survivor: Stormfront",
+              pageId: 73001,
+              ns: 0,
+              revId: 730001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "S3 v1",
+              parsoidHtml: s3BrokenCastHtml,
+              properties: makeSeasonProps("Gale Ridge"),
+            },
+            {
+              title: "Template:S3epguide",
+              pageId: 73002,
+              ns: 10,
+              revId: 730002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S3ep v1",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S3votetable",
+              pageId: 73003,
+              ns: 10,
+              revId: 730003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S3vt v1",
+              parsoidHtml: s2VotetableHtml,
+            },
+          ];
+
+          const tribecolor = makeTribecolorPage({ pageId: 900, revId: 9000 });
+
+          let currentWiki = makeFakeWikiState({
+            pages: [
+              ...s1PagesV1,
+              ...s2PagesV1,
+              ...s3PagesV1,
+              ...s1CastawaysV1,
+              ...s2Castaways,
+              tribecolor,
+            ],
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(currentWiki, req, url)),
+          });
+
+          for (const args of [
+            ["add-season", "1", "Survivor: Crestfall"],
+            ["add-season", "2", "Survivor: Tidebreak"],
+            ["add-season", "3", "Survivor: Stormfront"],
+          ]) {
+            expect(
+              Exit.isSuccess(
+                yield* runWithTestClock(runScraperCli(args).pipe(Effect.provide(env.layer))),
+              ),
+            ).toBe(true);
+          }
+
+          // Initial build: Seasons 1 & 2 published; Season 3 blocked.
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const s1ManifestBefore = yield* fs.readFileString(
+            path.join(env.sourcesDir, "seasons", "1.json"),
+          );
+
+          const s3ManifestBefore = yield* fs.readFileString(
+            path.join(env.sourcesDir, "seasons", "3.json"),
+          );
+
+          const s1DataBefore = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "1.json"),
+          );
+
+          const castawaysBefore = yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "castaways.json")),
+          );
+
+          const calebBefore = castawaysBefore.castaways.find((c) => c.wikiPageId === 70101)!;
+
+          // Round 1 of wiki edits:
+          // - Season 1 is vandalized (Votes Against mismatch) & Caleb's exclusive page moves.
+          // - Season 2 gets a valid location edit.
+          // - Season 3 gets a new revision that is STILL broken.
+          const s1BrokenV2 = {
+            ...s1PagesV1[0]!,
+            revId: 710011,
+            revTimestamp: "2026-11-20T12:00:00Z",
+            wikitext: "S1 v2 broken",
+            parsoidHtml: brokenCastHtml,
+          };
+
+          const calebV2 = makeCastawayPage({
+            title: "Caleb Stone",
+            pageId: 70101,
+            revId: 701101,
+            revTimestamp: "2026-11-20T11:30:00Z",
+            birthDateHtml: "1983-04-20",
+          });
+
+          const s2ValidV2 = {
+            ...s2PagesV1[0]!,
+            revId: 720011,
+            revTimestamp: "2026-11-20T12:00:00Z",
+            wikitext: "S2 v2 valid",
+            properties: makeSeasonProps("Sapphire Bay"),
+          };
+
+          const s3StillBrokenV2 = {
+            ...s3PagesV1[0]!,
+            revId: 730011,
+            revTimestamp: "2026-11-20T12:00:00Z",
+            wikitext: "S3 v2 still broken",
+            parsoidHtml: s3BrokenCastHtml,
+          };
+
+          currentWiki = makeFakeWikiState({
+            pages: [
+              s1BrokenV2,
+              s1PagesV1[1]!,
+              s1PagesV1[2]!,
+              s2ValidV2,
+              s2PagesV1[1]!,
+              s2PagesV1[2]!,
+              s3StillBrokenV2,
+              s3PagesV1[1]!,
+              s3PagesV1[2]!,
+              calebV2,
+              ...s1CastawaysV1.filter((c) => c.pageId !== 70101),
+              ...s2Castaways,
+              tribecolor,
+            ],
+            historicalRevisions: [s1PagesV1[0]!, s2PagesV1[0]!, s3PagesV1[0]!, s1CastawaysV1[0]!],
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["update"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          // Season 1 is KEPT: old manifest, old data, and exclusive Castaway survive byte for byte.
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "1.json"))).toBe(
+            s1ManifestBefore,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            s1DataBefore,
+          );
+
+          const sharedAfterRound1 = yield* Schema.decodeEffect(SharedManifestFromJson)(
+            yield* fs.readFileString(path.join(env.sourcesDir, "shared.json")),
+          );
+
+          expect(sharedAfterRound1.castaways.find((c) => c.pageId === 70101)?.revId).toBe(701001);
+
+          const castawaysAfterRound1 = yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "castaways.json")),
+          );
+
+          expect(castawaysAfterRound1.castaways.find((c) => c.wikiPageId === 70101)).toEqual(
+            calebBefore,
+          );
+
+          // Season 2 is PUBLISHED at its new revision.
+          const s2ManifestAfterRound1 = yield* Schema.decodeEffect(SeasonManifestFromJson)(
+            yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "2.json")),
+          );
+
+          expect(s2ManifestAfterRound1.pages.find((p) => p.role === "season")?.revId).toBe(720011);
+
+          const s2DataAfterRound1 = yield* Schema.decodeEffect(AuthoredSeasonFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "seasons", "2.json")),
+          );
+
+          expect(s2DataAfterRound1.location).toBe("Sapphire Bay");
+
+          // Season 3 is BLOCKED at its old pins and still absent from data/seasons/.
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "3.json"))).toBe(
+            s3ManifestBefore,
+          );
+          expect(yield* fs.exists(path.join(env.dataDir, "seasons", "3.json"))).toBe(false);
+
+          const round1Report = yield* fs.readFileString(env.reportPath);
+
+          expect(round1Report).toContain("**Published:** 1");
+          expect(round1Report).toContain("**Kept:** 1");
+          expect(round1Report).toContain("**Blocked:** 1");
+          expect(round1Report).toContain("## Kept Seasons");
+          expect(round1Report).toContain("### Season 1: Crestfall");
+          expect(round1Report).toContain("votes_against_vs_votes");
+          expect(round1Report).toContain("rev 710011");
+          expect(round1Report).toContain("## Blocked Seasons");
+          expect(round1Report).toContain("### Season 3: Stormfront");
+          expect(Result.isSuccess(generateSeedSqlFromDir(env.dataDir))).toBe(true);
+
+          // Round 2: wiki fixes Season 3 (valid!) and breaks Season 2 with a missing castaway link.
+          const s2BrokenLinkV3 = {
+            ...s2ValidV2,
+            revId: 720021,
+            revTimestamp: "2026-11-22T12:00:00Z",
+            wikitext: "S2 v3 broken link",
+            parsoidHtml: s2CastHtml
+              .replaceAll('title="Caleb Vance"', 'title="Missing Castaway Link"')
+              .replaceAll("./Caleb_Vance", "./Missing_Castaway_Link"),
+          };
+
+          const s3FixedV3 = {
+            ...s3PagesV1[0]!,
+            revId: 730021,
+            revTimestamp: "2026-11-22T12:00:00Z",
+            wikitext: "S3 v3 fixed",
+            parsoidHtml: s2CastHtml,
+          };
+
+          const s2ManifestBeforeRound2 = yield* fs.readFileString(
+            path.join(env.sourcesDir, "seasons", "2.json"),
+          );
+
+          const s2DataBeforeRound2 = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "2.json"),
+          );
+
+          currentWiki = makeFakeWikiState({
+            pages: [
+              s1BrokenV2,
+              s1PagesV1[1]!,
+              s1PagesV1[2]!,
+              s2BrokenLinkV3,
+              s2PagesV1[1]!,
+              s2PagesV1[2]!,
+              s3FixedV3,
+              s3PagesV1[1]!,
+              s3PagesV1[2]!,
+              calebV2,
+              ...s1CastawaysV1.filter((c) => c.pageId !== 70101),
+              ...s2Castaways,
+              tribecolor,
+            ],
+            historicalRevisions: [
+              s1PagesV1[0]!,
+              s2PagesV1[0]!,
+              s2ValidV2,
+              s3PagesV1[0]!,
+              s3StillBrokenV2,
+              s1CastawaysV1[0]!,
+            ],
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["update"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          // Season 3 publishes with advanced pins; Seasons 1 & 2 are both kept byte for byte!
+          const s3ManifestAfterRound2 = yield* Schema.decodeEffect(SeasonManifestFromJson)(
+            yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "3.json")),
+          );
+
+          expect(s3ManifestAfterRound2.pages.find((p) => p.role === "season")?.revId).toBe(730021);
+          expect(yield* fs.exists(path.join(env.dataDir, "seasons", "3.json"))).toBe(true);
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "2.json"))).toBe(
+            s2ManifestBeforeRound2,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "2.json"))).toBe(
+            s2DataBeforeRound2,
+          );
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "1.json"))).toBe(
+            s1ManifestBefore,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            s1DataBefore,
+          );
+
+          const round2Report = yield* fs.readFileString(env.reportPath);
+
+          expect(round2Report).toContain("**Published:** 1");
+          expect(round2Report).toContain("**Kept:** 2");
+          expect(round2Report).toContain("**Blocked:** 0");
+          expect(round2Report).toContain("link:missing_page");
+          expect(round2Report).toContain("Missing Castaway Link");
+          expect(Result.isSuccess(generateSeedSqlFromDir(env.dataDir))).toBe(true);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "update discovers new castaway pins, drops castaway pins no Season references any more, preserves excluded Seasons' pins, and leaves shared.json untouched when a discovery revision fails",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const seasonInfoboxProps = {
+            infoboxes: JSON.stringify([
+              {
+                type: "infobox",
+                data: [
+                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
+                  { type: "data", data: { source: "days", value: "16" } },
+                ],
+              },
+            ]),
+          };
+
+          const s2Castaways = [
+            makeCastawayPage({ title: "Caleb Stone", pageId: 80101, revId: 801001 }),
+            makeCastawayPage({ title: "Nadia Reid", pageId: 80102, revId: 801002 }),
+            makeCastawayPage({ title: "Owen Brooks", pageId: 80103, revId: 801003 }),
+            makeCastawayPage({ title: "Tessa Cole", pageId: 80104, revId: 801004 }),
+            makeCastawayPage({ title: "Devon Park", pageId: 80105, revId: 801005 }),
+            makeCastawayPage({ title: "Maya Lin", pageId: 80106, revId: 801006 }),
+          ];
+
+          // Season 1 initially links to Zane Mercer (80199) in a broken cast table (blocked).
+          const zaneMercer = makeCastawayPage({
+            title: "Zane Mercer",
+            pageId: 80199,
+            revId: 801991,
+          });
+
+          const irisVance = makeCastawayPage({
+            title: "Iris Vance",
+            pageId: 80107,
+            revId: 801071,
+            birthDateHtml: "1991-09-22",
+          });
+
+          const ghostPlayer = makeCastawayPage({
+            title: "Ghost Player",
+            pageId: 80198,
+            revId: 801981,
+          });
+
+          const nonCastawayPage = makeCastawayPage({
+            title: "Kestrel Tribe",
+            pageId: 80197,
+            revId: 801971,
+            templates: [],
+          });
+
+          const s1BlockedCastHtml = castHtml
+            .replaceAll("Caleb Stone", "Zane Mercer")
+            .replaceAll("Caleb_Stone", "Zane_Mercer")
+            .replace("<td>4</td>", "<td>99</td>");
+
+          const s1FixedCastHtml = castHtml
+            .replaceAll("Caleb Stone", "Iris Vance")
+            .replaceAll("Caleb_Stone", "Iris_Vance")
+            .replaceAll(">Caleb<", ">Iris<");
+
+          const s1FixedEpguideHtml = epguideHtml.replaceAll("Caleb", "Iris");
+
+          const s1FixedVotetableHtml = votetableHtml
+            .replaceAll("Caleb Stone", "Iris Vance")
+            .replaceAll("Caleb_Stone", "Iris_Vance")
+            .replaceAll("Caleb", "Iris");
+
+          const s1PagesV1 = [
+            {
+              title: "Survivor: Crestfall",
+              pageId: 81001,
+              ns: 0,
+              revId: 810001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "S1 v1",
+              parsoidHtml: s1BlockedCastHtml,
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S1epguide",
+              pageId: 81002,
+              ns: 10,
+              revId: 810002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S1ep v1",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S1votetable",
+              pageId: 81003,
+              ns: 10,
+              revId: 810003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S1vt v1",
+              parsoidHtml: votetableHtml,
+            },
+          ];
+
+          const s2Pages = [
+            {
+              title: "Survivor: Tidebreak",
+              pageId: 82001,
+              ns: 0,
+              revId: 820001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "S2 v1",
+              parsoidHtml: castHtml,
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S2epguide",
+              pageId: 82002,
+              ns: 10,
+              revId: 820002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S2ep v1",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S2votetable",
+              pageId: 82003,
+              ns: 10,
+              revId: 820003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S2vt v1",
+              parsoidHtml: votetableHtml,
+            },
+          ];
+
+          const tribecolor = makeTribecolorPage({ pageId: 900, revId: 9000 });
+
+          let currentWiki = makeFakeWikiState({
+            pages: [...s1PagesV1, ...s2Pages, ...s2Castaways, zaneMercer, tribecolor],
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(currentWiki, req, url)),
+          });
+
+          for (const args of [
+            ["add-season", "1", "Survivor: Crestfall"],
+            ["add-season", "2", "Survivor: Tidebreak"],
+          ]) {
+            expect(
+              Exit.isSuccess(
+                yield* runWithTestClock(runScraperCli(args).pipe(Effect.provide(env.layer))),
+              ),
+            ).toBe(true);
+          }
+
+          // Initial build: Season 2 publishes; Season 1 blocks (Zane Mercer is pinned in shared.json).
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const sharedInitial = yield* Schema.decodeEffect(SharedManifestFromJson)(
+            yield* fs.readFileString(path.join(env.sourcesDir, "shared.json")),
+          );
+
+          expect(sharedInitial.castaways.some((c) => c.pageId === 80199)).toBe(true);
+          expect(sharedInitial.castaways.some((c) => c.pageId === 80107)).toBe(false);
+
+          // Wiki fixes Season 1: drops Zane Mercer (80199), introduces Iris Vance (80107).
+          const s1PagesV2 = [
+            {
+              ...s1PagesV1[0]!,
+              revId: 810011,
+              revTimestamp: "2026-11-20T12:00:00Z",
+              wikitext: "S1 v2 fixed",
+              parsoidHtml: s1FixedCastHtml,
+            },
+            {
+              ...s1PagesV1[1]!,
+              revId: 810012,
+              revTimestamp: "2026-11-20T12:05:00Z",
+              wikitext: "S1ep v2 fixed",
+              parsoidHtml: s1FixedEpguideHtml,
+            },
+            {
+              ...s1PagesV1[2]!,
+              revId: 810013,
+              revTimestamp: "2026-11-20T12:10:00Z",
+              wikitext: "S1vt v2 fixed",
+              parsoidHtml: s1FixedVotetableHtml,
+            },
+          ];
+
+          currentWiki = makeFakeWikiState({
+            pages: [
+              ...s1PagesV2,
+              ...s2Pages,
+              ...s2Castaways,
+              zaneMercer,
+              irisVance,
+              ghostPlayer,
+              nonCastawayPage,
+              tribecolor,
+            ],
+            historicalRevisions: [...s1PagesV1],
+          });
+
+          // Run filtered `update 1`: Season 1 publishes, discovers Iris Vance, drops Zane Mercer,
+          // and keeps Season 2's exclusive castaway Caleb Stone (80101) pinned!
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["update", "1"]).pipe(Effect.provide(env.layer)),
+              ),
+            ),
+          ).toBe(true);
+
+          const sharedAfterPublish = yield* Schema.decodeEffect(SharedManifestFromJson)(
+            yield* fs.readFileString(path.join(env.sourcesDir, "shared.json")),
+          );
+
+          expect(sharedAfterPublish.castaways.some((c) => c.pageId === 80107)).toBe(true);
+          expect(sharedAfterPublish.castaways.some((c) => c.pageId === 80199)).toBe(false);
+          expect(sharedAfterPublish.castaways.some((c) => c.pageId === 80101)).toBe(true);
+
+          const castawaysAfterPublish = yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "castaways.json")),
+          );
+
+          expect(castawaysAfterPublish.castaways.some((c) => c.wikiPageId === 80107)).toBe(true);
+          expect(castawaysAfterPublish.castaways.some((c) => c.wikiPageId === 80199)).toBe(false);
+          expect(castawaysAfterPublish.castaways.some((c) => c.wikiPageId === 80101)).toBe(true);
+
+          // Now Season 1 gets a broken revision linking Ghost Player (80198) instead of Iris Vance:
+          // Season 1 is kept -> Ghost Player MUST NOT be added and Iris Vance MUST NOT be dropped!
+          const sharedBeforeFail = yield* fs.readFileString(
+            path.join(env.sourcesDir, "shared.json"),
+          );
+
+          const s1ManifestBeforeFail = yield* fs.readFileString(
+            path.join(env.sourcesDir, "seasons", "1.json"),
+          );
+
+          const s1DataBeforeFail = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "1.json"),
+          );
+
+          const castawaysBeforeFail = yield* fs.readFileString(
+            path.join(env.dataDir, "castaways.json"),
+          );
+
+          const s1BrokenDiscoveryV3 = {
+            ...s1PagesV2[0]!,
+            revId: 810021,
+            revTimestamp: "2026-11-22T12:00:00Z",
+            wikitext: "S1 v3 broken discovery",
+            parsoidHtml: s1FixedCastHtml
+              .replaceAll("Iris Vance", "Ghost Player")
+              .replaceAll("Iris_Vance", "Ghost_Player")
+              .replace("<td>4</td>", "<td>99</td>"),
+          };
+
+          currentWiki = makeFakeWikiState({
+            pages: [
+              s1BrokenDiscoveryV3,
+              s1PagesV2[1]!,
+              s1PagesV2[2]!,
+              ...s2Pages,
+              ...s2Castaways,
+              irisVance,
+              ghostPlayer,
+              nonCastawayPage,
+              tribecolor,
+            ],
+            historicalRevisions: [...s1PagesV1, s1PagesV2[0]!],
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["update", "1"]).pipe(Effect.provide(env.layer)),
+              ),
+            ),
+          ).toBe(true);
+
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "shared.json"))).toBe(
+            sharedBeforeFail,
+          );
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "1.json"))).toBe(
+            s1ManifestBeforeFail,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            s1DataBeforeFail,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "castaways.json"))).toBe(
+            castawaysBeforeFail,
+          );
+
+          // Non-castaway link in new revision also keeps Season 1 cleanly with link:non_castaway_page.
+          const s1NonCastawayV4 = {
+            ...s1PagesV2[0]!,
+            revId: 810031,
+            revTimestamp: "2026-11-23T12:00:00Z",
+            wikitext: "S1 v4 non-castaway",
+            parsoidHtml: s1FixedCastHtml
+              .replaceAll("Iris Vance", "Kestrel Tribe")
+              .replaceAll("Iris_Vance", "Kestrel_Tribe"),
+          };
+
+          currentWiki = makeFakeWikiState({
+            pages: [
+              s1NonCastawayV4,
+              s1PagesV2[1]!,
+              s1PagesV2[2]!,
+              ...s2Pages,
+              ...s2Castaways,
+              irisVance,
+              nonCastawayPage,
+              tribecolor,
+            ],
+            historicalRevisions: [...s1PagesV1, s1PagesV2[0]!, s1BrokenDiscoveryV3],
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["update", "1"]).pipe(Effect.provide(env.layer)),
+              ),
+            ),
+          ).toBe(true);
+
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "shared.json"))).toBe(
+            sharedBeforeFail,
+          );
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "1.json"))).toBe(
+            s1ManifestBeforeFail,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            s1DataBeforeFail,
+          );
+
+          const nonCastawayReport = yield* fs.readFileString(env.reportPath);
+
+          expect(nonCastawayReport).toContain("**Kept:** 1");
+          expect(nonCastawayReport).toContain("link:non_castaway_page");
+          expect(nonCastawayReport).toContain("Kestrel Tribe");
+          expect(Result.isSuccess(generateSeedSqlFromDir(env.dataDir))).toBe(true);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "update <season> rebuilds other Seasons sharing a moved castaway pin, keeps disjoint Seasons left out, and preserves old pins when all sharing Seasons fail",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const seasonInfoboxProps = {
+            infoboxes: JSON.stringify([
+              {
+                type: "infobox",
+                data: [
+                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
+                  { type: "data", data: { source: "days", value: "16" } },
+                ],
+              },
+            ]),
+          };
+
+          const renameNonDevon = (html: string, suffix: string): string =>
+            html
+              .replaceAll("Caleb Stone", `Caleb ${suffix}`)
+              .replaceAll("Caleb_Stone", `Caleb_${suffix}`)
+              .replaceAll("Nadia Reid", `Nadia ${suffix}`)
+              .replaceAll("Nadia_Reid", `Nadia_${suffix}`)
+              .replaceAll("Owen Brooks", `Owen ${suffix}`)
+              .replaceAll("Owen_Brooks", `Owen_${suffix}`)
+              .replaceAll("Tessa Cole", `Tessa ${suffix}`)
+              .replaceAll("Tessa_Cole", `Tessa_${suffix}`)
+              .replaceAll("Maya Lin", `Maya ${suffix}`)
+              .replaceAll("Maya_Lin", `Maya_${suffix}`);
+
+          const renameAllCast = (html: string, suffix: string): string =>
+            renameNonDevon(html, suffix)
+              .replaceAll("Devon Park", `Devon ${suffix}`)
+              .replaceAll("Devon_Park", `Devon_${suffix}`);
+
+          // Season 1 & Season 2 share Returnee Devon Park (90105); Season 3 has a completely disjoint cast.
+          const sharedDevonV1 = makeCastawayPage({
+            title: "Devon Park",
+            pageId: 90105,
+            revId: 901005,
+            birthDateHtml: "1994-11-03",
+          });
+
+          const s1OtherCastaways = [
+            makeCastawayPage({ title: "Caleb Stone", pageId: 90101, revId: 901001 }),
+            makeCastawayPage({ title: "Nadia Reid", pageId: 90102, revId: 901002 }),
+            makeCastawayPage({ title: "Owen Brooks", pageId: 90103, revId: 901003 }),
+            makeCastawayPage({ title: "Tessa Cole", pageId: 90104, revId: 901004 }),
+            makeCastawayPage({ title: "Maya Lin", pageId: 90106, revId: 901006 }),
+          ];
+
+          const s2OtherCastaways = [
+            makeCastawayPage({ title: "Caleb Vance", pageId: 90201, revId: 902001 }),
+            makeCastawayPage({ title: "Nadia Vance", pageId: 90202, revId: 902002 }),
+            makeCastawayPage({ title: "Owen Vance", pageId: 90203, revId: 902003 }),
+            makeCastawayPage({ title: "Tessa Vance", pageId: 90204, revId: 902004 }),
+            makeCastawayPage({ title: "Maya Vance", pageId: 90206, revId: 902006 }),
+          ];
+
+          const s3Castaways = [
+            makeCastawayPage({ title: "Caleb Marsh", pageId: 90301, revId: 903001 }),
+            makeCastawayPage({ title: "Nadia Marsh", pageId: 90302, revId: 903002 }),
+            makeCastawayPage({ title: "Owen Marsh", pageId: 90303, revId: 903003 }),
+            makeCastawayPage({ title: "Tessa Marsh", pageId: 90304, revId: 903004 }),
+            makeCastawayPage({ title: "Devon Marsh", pageId: 90305, revId: 903005 }),
+            makeCastawayPage({ title: "Maya Marsh", pageId: 90306, revId: 903006 }),
+          ];
+
+          const makeSeasonSpec = (
+            season: number,
+            title: string,
+            pageBase: number,
+            revBase: number,
+            seasonCastHtml: string,
+            seasonVoteHtml: string,
+          ) => [
+            {
+              title,
+              pageId: pageBase + 1,
+              ns: 0,
+              revId: revBase + 1,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: `S${season} cast`,
+              parsoidHtml: seasonCastHtml,
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: `Template:S${season}epguide`,
+              pageId: pageBase + 2,
+              ns: 10,
+              revId: revBase + 2,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: `S${season} ep`,
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: `Template:S${season}votetable`,
+              pageId: pageBase + 3,
+              ns: 10,
+              revId: revBase + 3,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: `S${season} vt`,
+              parsoidHtml: seasonVoteHtml,
+            },
+          ];
+
+          const s1Pages = makeSeasonSpec(
+            1,
+            "Survivor: Crestfall",
+            91000,
+            910000,
+            castHtml,
+            votetableHtml,
+          );
+
+          const s2Pages = makeSeasonSpec(
+            2,
+            "Survivor: Tidebreak",
+            92000,
+            920000,
+            renameNonDevon(castHtml, "Vance"),
+            renameNonDevon(votetableHtml, "Vance"),
+          );
+
+          const s3Pages = makeSeasonSpec(
+            3,
+            "Survivor: Stormfront",
+            93000,
+            930000,
+            renameAllCast(castHtml, "Marsh"),
+            renameAllCast(votetableHtml, "Marsh"),
+          );
+
+          const tribecolor = makeTribecolorPage({ pageId: 900, revId: 9000 });
+
+          let currentWiki = makeFakeWikiState({
+            pages: [
+              ...s1Pages,
+              ...s2Pages,
+              ...s3Pages,
+              sharedDevonV1,
+              ...s1OtherCastaways,
+              ...s2OtherCastaways,
+              ...s3Castaways,
+              tribecolor,
+            ],
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(currentWiki, req, url)),
+          });
+
+          for (const args of [
+            ["add-season", "1", "Survivor: Crestfall"],
+            ["add-season", "2", "Survivor: Tidebreak"],
+            ["add-season", "3", "Survivor: Stormfront"],
+          ]) {
+            expect(
+              Exit.isSuccess(
+                yield* runWithTestClock(runScraperCli(args).pipe(Effect.provide(env.layer))),
+              ),
+            ).toBe(true);
+          }
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const castawaysInitial = yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "castaways.json")),
+          );
+
+          const devonInitial = castawaysInitial.castaways.find((c) => c.wikiPageId === 90105)!;
+
+          const s2ManifestInitial = yield* fs.readFileString(
+            path.join(env.sourcesDir, "seasons", "2.json"),
+          );
+
+          const s3DataInitial = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "3.json"),
+          );
+
+          // 1. Rename Devon Park -> Devon Park-Chen (new rev & birthDate) and run filtered `update 1`.
+          //    Season 2 MUST be rebuilt alongside Season 1; Season 3 stays left out!
+          const sharedDevonV2 = makeCastawayPage({
+            title: "Devon Park-Chen",
+            pageId: 90105,
+            revId: 901505,
+            revTimestamp: "2026-11-20T11:30:00Z",
+            birthDateHtml: "1994-11-05",
+          });
+
+          currentWiki = makeFakeWikiState({
+            pages: [
+              ...s1Pages,
+              ...s2Pages,
+              ...s3Pages,
+              sharedDevonV2,
+              ...s1OtherCastaways,
+              ...s2OtherCastaways,
+              ...s3Castaways,
+              tribecolor,
+            ],
+            historicalRevisions: [sharedDevonV1],
+            redirects: {
+              "Devon Park": "Devon Park-Chen",
+            },
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["update", "1"]).pipe(Effect.provide(env.layer)),
+              ),
+            ),
+          ).toBe(true);
+
+          const report1 = yield* fs.readFileString(env.reportPath);
+
+          expect(report1).toContain("**Published:** 2");
+          expect(report1).toContain("**Kept:** 0");
+          expect(report1).toContain("**Left out:** 1");
+          expect(report1).toContain("### Season 1: Crestfall");
+          expect(report1).toContain("### Season 2: Tidebreak");
+          expect(report1).toContain("Season 3: Excluded by Season filter");
+
+          const sharedAfterRename = yield* Schema.decodeEffect(SharedManifestFromJson)(
+            yield* fs.readFileString(path.join(env.sourcesDir, "shared.json")),
+          );
+
+          expect(sharedAfterRename.castaways.find((c) => c.pageId === 90105)?.title).toBe(
+            "Devon Park-Chen",
+          );
+          expect(sharedAfterRename.castaways.find((c) => c.pageId === 90105)?.revId).toBe(901505);
+
+          const castawaysAfterRename = yield* Schema.decodeEffect(AuthoredCastawaysFromJson)(
+            yield* fs.readFileString(path.join(env.dataDir, "castaways.json")),
+          );
+
+          const devonAfterRename = castawaysAfterRename.castaways.find(
+            (c) => c.wikiPageId === 90105,
+          )!;
+
+          expect(devonAfterRename.id).toBe(devonInitial.id);
+          expect(devonAfterRename.name).toBe("Devon Park-Chen");
+          expect(devonAfterRename.birthDate).toBe("1994-11-05");
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "2.json"))).toBe(
+            s2ManifestInitial,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "3.json"))).toBe(
+            s3DataInitial,
+          );
+
+          // 2. Add a Season 2 birthDate Correction expecting 1994-11-05 -> 1994-11-06, build, then
+          //    update Devon's wiki page to 1994-11-06 (making Season 2's Correction stale).
+          //    Running `update 1` rebuilds Season 2, publishes Season 1, and marks Season 2 `kept`!
+          yield* fs.makeDirectory(env.overridesDir, { recursive: true });
+          yield* fs.writeFileString(
+            path.join(env.overridesDir, "2.json"),
+            JSON.stringify(
+              {
+                overrides: [
+                  {
+                    kind: "correction",
+                    revision: 901505,
+                    reason: "Fix Devon's birth date until wiki updates.",
+                    patch: {
+                      table: "castaway",
+                      wikiPageId: 90105,
+                      field: "birthDate",
+                      expected: "1994-11-05",
+                      value: "1994-11-06",
+                    },
+                  },
+                ],
+              },
+              null,
+              2,
+            ),
+          );
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["build"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const s2DataBeforeStale = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "2.json"),
+          );
+
+          const sharedDevonV3 = makeCastawayPage({
+            title: "Devon Park-Chen",
+            pageId: 90105,
+            revId: 901605,
+            revTimestamp: "2026-11-21T11:30:00Z",
+            birthDateHtml: "1994-11-06",
+          });
+
+          currentWiki = makeFakeWikiState({
+            pages: [
+              ...s1Pages,
+              ...s2Pages,
+              ...s3Pages,
+              sharedDevonV3,
+              ...s1OtherCastaways,
+              ...s2OtherCastaways,
+              ...s3Castaways,
+              tribecolor,
+            ],
+            historicalRevisions: [sharedDevonV1, sharedDevonV2],
+            redirects: {
+              "Devon Park": "Devon Park-Chen",
+            },
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["update", "1"]).pipe(Effect.provide(env.layer)),
+              ),
+            ),
+          ).toBe(true);
+
+          const report2 = yield* fs.readFileString(env.reportPath);
+
+          expect(report2).toContain("**Published:** 1");
+          expect(report2).toContain("**Kept:** 1");
+          expect(report2).toContain("**Left out:** 1");
+          expect(report2).toContain("## Kept Seasons");
+          expect(report2).toContain("### Season 2: Tidebreak");
+          expect(report2).toContain("override:override_redundant");
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "2.json"))).toBe(
+            s2DataBeforeStale,
+          );
+
+          // 3. Move Devon to a malformed birthDate so BOTH Season 1 and Season 2 fail:
+          //    both are kept, and Devon's pin in shared.json + data/ survive byte for byte!
+          const sharedBeforeBrokenDevon = yield* fs.readFileString(
+            path.join(env.sourcesDir, "shared.json"),
+          );
+
+          const castawaysBeforeBrokenDevon = yield* fs.readFileString(
+            path.join(env.dataDir, "castaways.json"),
+          );
+
+          const s1DataBeforeBrokenDevon = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "1.json"),
+          );
+
+          const sharedDevonV4Broken = makeCastawayPage({
+            title: "Devon Park-Chen",
+            pageId: 90105,
+            revId: 901705,
+            revTimestamp: "2026-11-22T11:30:00Z",
+            birthDateHtml: "not-a-valid-date",
+          });
+
+          currentWiki = makeFakeWikiState({
+            pages: [
+              ...s1Pages,
+              ...s2Pages,
+              ...s3Pages,
+              sharedDevonV4Broken,
+              ...s1OtherCastaways,
+              ...s2OtherCastaways,
+              ...s3Castaways,
+              tribecolor,
+            ],
+            historicalRevisions: [sharedDevonV1, sharedDevonV2, sharedDevonV3],
+            redirects: {
+              "Devon Park": "Devon Park-Chen",
+            },
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["update", "1"]).pipe(Effect.provide(env.layer)),
+              ),
+            ),
+          ).toBe(true);
+
+          const report3 = yield* fs.readFileString(env.reportPath);
+
+          expect(report3).toContain("**Published:** 0");
+          expect(report3).toContain("**Kept:** 2");
+          expect(report3).toContain("**Left out:** 1");
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "shared.json"))).toBe(
+            sharedBeforeBrokenDevon,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "castaways.json"))).toBe(
+            castawaysBeforeBrokenDevon,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            s1DataBeforeBrokenDevon,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "2.json"))).toBe(
+            s2DataBeforeStale,
+          );
+          expect(Result.isSuccess(generateSeedSqlFromDir(env.dataDir))).toBe(true);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "update batches lastrevid checks by 50 pageIds per request, skips fetches when unchanged, and aborts cleanly on a challenge without touching manifests or data/",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const seasonInfoboxProps = {
+            infoboxes: JSON.stringify([
+              {
+                type: "infobox",
+                data: [
+                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
+                  { type: "data", data: { source: "days", value: "16" } },
+                ],
+              },
+            ]),
+          };
+
+          const s1Castaways = [
+            makeCastawayPage({ title: "Caleb Stone", pageId: 100101, revId: 1001001 }),
+            makeCastawayPage({ title: "Nadia Reid", pageId: 100102, revId: 1001002 }),
+            makeCastawayPage({ title: "Owen Brooks", pageId: 100103, revId: 1001003 }),
+            makeCastawayPage({ title: "Tessa Cole", pageId: 100104, revId: 1001004 }),
+            makeCastawayPage({ title: "Devon Park", pageId: 100105, revId: 1001005 }),
+            makeCastawayPage({ title: "Maya Lin", pageId: 100106, revId: 1001006 }),
+          ];
+
+          const s1PagesV1 = [
+            {
+              title: "Survivor: Crestfall",
+              pageId: 101001,
+              ns: 0,
+              revId: 1010001,
+              revTimestamp: "2026-11-15T12:00:00Z",
+              wikitext: "S1 v1",
+              parsoidHtml: castHtml,
+              properties: seasonInfoboxProps,
+            },
+            {
+              title: "Template:S1epguide",
+              pageId: 101002,
+              ns: 10,
+              revId: 1010002,
+              revTimestamp: "2026-11-15T12:05:00Z",
+              wikitext: "S1ep v1",
+              parsoidHtml: epguideHtml,
+            },
+            {
+              title: "Template:S1votetable",
+              pageId: 101003,
+              ns: 10,
+              revId: 1010003,
+              revTimestamp: "2026-11-15T12:10:00Z",
+              wikitext: "S1vt v1",
+              parsoidHtml: votetableHtml,
+            },
+          ];
+
+          // Add 11 more Seasons (3 pages + 2 castaways each = 55 extra pages; total 65 pinned pages > 50).
+          const extraFixtures = Array.from({ length: 11 }, (_, idx) =>
+            makeSeasonWithSharedPages(idx + 2, {
+              title: `Survivor: Batch ${idx + 2}`,
+              pageIdBase: 110000 + idx * 1000,
+              revIdBase: 1100000 + idx * 10000,
+            }),
+          );
+
+          const tribecolor = makeTribecolorPage({ pageId: 900, revId: 9000 });
+
+          let currentWiki = makeFakeWikiState({
+            pages: [
+              ...s1PagesV1,
+              ...s1Castaways,
+              ...extraFixtures.flatMap((f) => [...f.seasonPages, ...f.castawayPages]),
+              tribecolor,
+            ],
+          });
+
+          let challengeOnParse = false;
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => {
+              if (challengeOnParse && url.searchParams.get("action") === "parse") {
+                return Effect.succeed(
+                  textWebResponse(req, "<html>Challenge</html>", {
+                    status: 403,
+                    headers: { "cf-mitigated": "challenge" },
+                  }),
+                );
+              }
+
+              return Effect.succeed(handleMediaWikiApi(currentWiki, req, url));
+            },
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["add-season", "1", "Survivor: Crestfall"]).pipe(
+                  Effect.provide(env.layer),
+                ),
+              ),
+            ),
+          ).toBe(true);
+
+          for (let idx = 0; idx < extraFixtures.length; idx++) {
+            expect(
+              Exit.isSuccess(
+                yield* runWithTestClock(
+                  runScraperCli(["add-season", String(idx + 2), `Survivor: Batch ${idx + 2}`]).pipe(
+                    Effect.provide(env.layer),
+                  ),
+                ),
+              ),
+            ).toBe(true);
+          }
+
+          // Warm the entire cache and build Season 1.
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["fetch"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["build", "1"]).pipe(Effect.provide(env.layer)),
+              ),
+            ),
+          ).toBe(true);
+
+          const requestsBeforeUpdate = (yield* env.http.requests).length;
+
+          // Unfiltered `update` with no wiki changes: must check all 65 pinned pageIds in 2 batches
+          // (50 + 15), spaced >= 1000ms apart, with 0 revids= or parse requests!
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(runScraperCli(["update"]).pipe(Effect.provide(env.layer))),
+            ),
+          ).toBe(true);
+
+          const updateRequests = (yield* env.http.requests).slice(requestsBeforeUpdate);
+          const pageIdRequests = updateRequests.filter((r) => r.url.searchParams.has("pageids"));
+
+          expect(pageIdRequests).toHaveLength(2);
+          expect(
+            pageIdRequests.map((r) => r.url.searchParams.get("pageids")!.split("|").length),
+          ).toEqual([50, 15]);
+          expect(
+            pageIdRequests[1]!.timestampMs - pageIdRequests[0]!.timestampMs,
+          ).toBeGreaterThanOrEqual(1000);
+          expect(updateRequests.some((r) => r.url.searchParams.has("revids"))).toBe(false);
+          expect(updateRequests.some((r) => r.url.searchParams.get("action") === "parse")).toBe(
+            false,
+          );
+
+          // Now move Season 1 to a new revision and inject a Cloudflare challenge during parse:
+          // `update 1` must abort cleanly without touching manifests or data/.
+          const s1ManifestBeforeChallenge = yield* fs.readFileString(
+            path.join(env.sourcesDir, "seasons", "1.json"),
+          );
+
+          const sharedBeforeChallenge = yield* fs.readFileString(
+            path.join(env.sourcesDir, "shared.json"),
+          );
+
+          const s1DataBeforeChallenge = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "1.json"),
+          );
+
+          const castawaysBeforeChallenge = yield* fs.readFileString(
+            path.join(env.dataDir, "castaways.json"),
+          );
+
+          const s1PagesV2 = [
+            {
+              ...s1PagesV1[0]!,
+              revId: 1010011,
+              revTimestamp: "2026-11-20T12:00:00Z",
+              wikitext: "S1 v2",
+            },
+            s1PagesV1[1]!,
+            s1PagesV1[2]!,
+          ];
+
+          currentWiki = makeFakeWikiState({
+            pages: [
+              ...s1PagesV2,
+              ...s1Castaways,
+              ...extraFixtures.flatMap((f) => [...f.seasonPages, ...f.castawayPages]),
+              tribecolor,
+            ],
+            historicalRevisions: [s1PagesV1[0]!],
+          });
+
+          challengeOnParse = true;
+
+          const challengeExit = yield* runWithTestClock(
+            runScraperCli(["update", "1"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isFailure(challengeExit)).toBe(true);
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "1.json"))).toBe(
+            s1ManifestBeforeChallenge,
+          );
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "shared.json"))).toBe(
+            sharedBeforeChallenge,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            s1DataBeforeChallenge,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "castaways.json"))).toBe(
+            castawaysBeforeChallenge,
+          );
+
+          // Also verify deleted-and-recreated castaway page during `update` triggers ADR 0007
+          // guard and keeps Season 1 byte for byte with fix guidance.
+          challengeOnParse = false;
+
+          const recreatedCaleb = makeCastawayPage({
+            title: "Caleb Stone",
+            pageId: 109999,
+            revId: 1099991,
+          });
+
+          currentWiki = makeFakeWikiState({
+            pages: [
+              ...s1PagesV1,
+              recreatedCaleb,
+              ...s1Castaways.filter((c) => c.pageId !== 100101),
+              ...extraFixtures.flatMap((f) => [...f.seasonPages, ...f.castawayPages]),
+              tribecolor,
+            ],
+            historicalRevisions: [s1Castaways[0]!],
+          });
+
+          expect(
+            Exit.isSuccess(
+              yield* runWithTestClock(
+                runScraperCli(["update", "1"]).pipe(Effect.provide(env.layer)),
+              ),
+            ),
+          ).toBe(true);
+
+          const recreatedReport = yield* fs.readFileString(env.reportPath);
+
+          expect(recreatedReport).toContain("**Kept:** 1");
+          expect(recreatedReport).toContain("castaway_page_id_changed");
+          expect(recreatedReport).toContain("100101");
+          expect(recreatedReport).toContain("109999");
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "seasons", "1.json"))).toBe(
+            s1ManifestBeforeChallenge,
+          );
+          expect(yield* fs.readFileString(path.join(env.sourcesDir, "shared.json"))).toBe(
+            sharedBeforeChallenge,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            s1DataBeforeChallenge,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "castaways.json"))).toBe(
+            castawaysBeforeChallenge,
+          );
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
   );

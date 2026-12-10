@@ -3439,11 +3439,24 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
           const takedownVsCorrectionReport = yield* fs.readFileString(env.reportPath);
 
           expect(takedownVsCorrectionReport).toContain("**Published:** 1");
-          expect(takedownVsCorrectionReport).toContain("**Blocked:** 1");
+          expect(takedownVsCorrectionReport).toContain("**Kept:** 1");
+          expect(takedownVsCorrectionReport).toContain("**Blocked:** 0");
           expect(takedownVsCorrectionReport).toContain("override:override_conflict");
           expect(yield* readCalebBirthDate()).toBeNull();
 
-          // Conflict 2: disagreeing Corrections across Seasons 1 & 2 -> both blocked with override_conflict.
+          const castawaysBeforeConflict2 = yield* fs.readFileString(
+            path.join(env.dataDir, "castaways.json"),
+          );
+
+          const season1BeforeConflict2 = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "1.json"),
+          );
+
+          const season2BeforeConflict2 = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "2.json"),
+          );
+
+          // Conflict 2: disagreeing Corrections across Seasons 1 & 2 -> both kept with override_conflict.
           yield* fs.writeFileString(s1OverridesPath, correctionOverrideA);
           yield* fs.writeFileString(s2OverridesPath, correctionOverrideB);
 
@@ -3456,8 +3469,18 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
           const disagreeingReport = yield* fs.readFileString(env.reportPath);
 
           expect(disagreeingReport).toContain("**Published:** 0");
-          expect(disagreeingReport).toContain("**Blocked:** 2");
+          expect(disagreeingReport).toContain("**Kept:** 2");
+          expect(disagreeingReport).toContain("**Blocked:** 0");
           expect(disagreeingReport).toContain("override:override_conflict");
+          expect(yield* fs.readFileString(path.join(env.dataDir, "castaways.json"))).toBe(
+            castawaysBeforeConflict2,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            season1BeforeConflict2,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "2.json"))).toBe(
+            season2BeforeConflict2,
+          );
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
   );
@@ -3607,7 +3630,15 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
           expect(repairedReport).toContain("**Blocked:** 0");
           expect(yield* fs.exists(path.join(env.dataDir, "seasons", "1.json"))).toBe(true);
 
-          // 2. Stale Voted Out Correction blocks Season 1 and still reports its stale key.
+          const season1BeforeStale = yield* fs.readFileString(
+            path.join(env.dataDir, "seasons", "1.json"),
+          );
+
+          const castawaysBeforeStale = yield* fs.readFileString(
+            path.join(env.dataDir, "castaways.json"),
+          );
+
+          // 2. Stale Voted Out Correction keeps previously published Season 1 and still reports its stale key.
           yield* fs.writeFileString(
             overridesPath,
             JSON.stringify(
@@ -3652,11 +3683,19 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
           const staleReport = yield* fs.readFileString(env.reportPath);
 
           expect(staleReport).toContain("**Published:** 0");
-          expect(staleReport).toContain("**Blocked:** 1");
+          expect(staleReport).toContain("**Kept:** 1");
+          expect(staleReport).toContain("**Blocked:** 0");
+          expect(staleReport).toContain("## Kept Seasons");
           expect(staleReport).toContain("override:override_stale");
           expect(staleReport).toContain("Template:S1votetable");
           expect(staleReport).toContain("rev 810003");
           expect(staleReport).toContain("correction:votetable:ep=1,ord=1:votedOut");
+          expect(yield* fs.readFileString(path.join(env.dataDir, "seasons", "1.json"))).toBe(
+            season1BeforeStale,
+          );
+          expect(yield* fs.readFileString(path.join(env.dataDir, "castaways.json"))).toBe(
+            castawaysBeforeStale,
+          );
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
   );

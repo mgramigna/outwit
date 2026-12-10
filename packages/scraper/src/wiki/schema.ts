@@ -30,7 +30,7 @@ const MetadataTemplate = Schema.Struct({
 const MetadataPage = Schema.Struct({
   pageid: Schema.optionalKey(PositiveInt),
   ns: Schema.optionalKey(Schema.Int),
-  title: Schema.String,
+  title: Schema.optionalKey(Schema.String),
   missing: Schema.optionalKey(Schema.Boolean),
   invalid: Schema.optionalKey(Schema.Boolean),
   invalidreason: Schema.optionalKey(Schema.String),
@@ -127,3 +127,36 @@ export const ParsedRevision = Schema.Struct({
 });
 
 export interface ParsedRevision extends Schema.Schema.Type<typeof ParsedRevision> {}
+
+export const FoundPageLatestRevision = Schema.Struct({
+  status: Schema.tag("found"),
+  pageId: PositiveInt,
+  title: Schema.NonEmptyString,
+  ns: Schema.optionalKey(Schema.Int),
+  lastRevId: PositiveInt,
+  revId: PositiveInt,
+  sha1: Sha1Hex,
+  revTimestamp: Schema.NonEmptyString,
+  templates: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
+});
+
+export interface FoundPageLatestRevision extends Schema.Schema.Type<
+  typeof FoundPageLatestRevision
+> {}
+
+export const MissingPageLatestRevision = Schema.Struct({
+  status: Schema.tag("missing"),
+  pageId: PositiveInt,
+  reason: Schema.String,
+});
+
+export interface MissingPageLatestRevision extends Schema.Schema.Type<
+  typeof MissingPageLatestRevision
+> {}
+
+export const PageLatestRevision = Schema.Union([
+  FoundPageLatestRevision,
+  MissingPageLatestRevision,
+]).pipe(Schema.toTaggedUnion("status"));
+
+export type PageLatestRevision = typeof PageLatestRevision.Type;

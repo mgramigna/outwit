@@ -55,6 +55,7 @@ export interface FakePageSpec {
 
 export interface FakeWikiState {
   readonly pagesByTitle: ReadonlyMap<string, FakePageSpec>;
+  readonly pagesByPageId: ReadonlyMap<number, FakePageSpec>;
   readonly pagesByRevId: ReadonlyMap<number, FakePageSpec>;
   readonly redirects: ReadonlyMap<string, string>;
   readonly normalized: ReadonlyMap<string, string>;
@@ -132,16 +133,30 @@ export const transportError = (
 
 export const makeFakeWikiState = (options: {
   readonly pages: ReadonlyArray<FakePageSpec>;
+  readonly historicalRevisions?: ReadonlyArray<FakePageSpec> | undefined;
   readonly redirects?: Readonly<Record<string, string>> | undefined;
   readonly normalized?: Readonly<Record<string, string>> | undefined;
   readonly invalidTitles?: ReadonlyArray<string> | undefined;
-}): FakeWikiState => ({
-  pagesByTitle: new Map(options.pages.map((page) => [page.title, page] as const)),
-  pagesByRevId: new Map(options.pages.map((page) => [page.revId, page] as const)),
-  redirects: new Map(Object.entries(options.redirects ?? {})),
-  normalized: new Map(Object.entries(options.normalized ?? {})),
-  invalidTitles: new Set(options.invalidTitles ?? []),
-});
+}): FakeWikiState => {
+  const pagesByRevId = new Map<number, FakePageSpec>();
+
+  for (const rev of options.historicalRevisions ?? []) {
+    pagesByRevId.set(rev.revId, rev);
+  }
+
+  for (const page of options.pages) {
+    pagesByRevId.set(page.revId, page);
+  }
+
+  return {
+    pagesByTitle: new Map(options.pages.map((page) => [page.title, page] as const)),
+    pagesByPageId: new Map(options.pages.map((page) => [page.pageId, page] as const)),
+    pagesByRevId,
+    redirects: new Map(Object.entries(options.redirects ?? {})),
+    normalized: new Map(Object.entries(options.normalized ?? {})),
+    invalidTitles: new Set(options.invalidTitles ?? []),
+  };
+};
 
 export const makeCastTableHtml = (castLinks: ReadonlyArray<string>): string => {
   const rows = castLinks
@@ -525,6 +540,73 @@ export const handleMediaWikiApi = (
                 };
 
       return jsonWebResponse(request, { batchcomplete: true, query });
+    }
+
+    const pageIdsParam = url.searchParams.get("pageids");
+
+    if (pageIdsParam !== null) {
+      const requestedPageIds = pageIdsParam.split("|").map((value) => Number.parseInt(value, 10));
+      const requestedProps = (url.searchParams.get("prop") ?? "").split("|");
+      const includeTemplates = requestedProps.includes("templates");
+      const tlTitlesParam = url.searchParams.get("tltitles");
+      const tlFilter = tlTitlesParam === null ? null : new Set(tlTitlesParam.split("|"));
+      const pages: Array<Schema.Json> = [];
+
+      for (const pageId of requestedPageIds) {
+        const page = state.pagesByPageId.get(pageId);
+
+        if (page === undefined) {
+          pages.push({
+            pageid: pageId,
+            missing: true,
+          });
+
+          continue;
+        }
+
+        const matchedTemplates = includeTemplates
+          ? (page.templates ?? []).filter(
+              (templateTitle) => tlFilter === null || tlFilter.has(templateTitle),
+            )
+          : [];
+
+        const pageEntry =
+          matchedTemplates.length > 0
+            ? {
+                pageid: page.pageId,
+                ns: page.ns ?? defaultNamespaceForTitle(page.title),
+                title: page.title,
+                lastrevid: page.revId,
+                revisions: [
+                  {
+                    revid: page.revId,
+                    timestamp: page.revTimestamp,
+                    sha1: page.sha1Override ?? sha1Hex(page.wikitext),
+                  },
+                ],
+                templates: matchedTemplates.map((templateTitle) => ({
+                  ns: 10,
+                  title: templateTitle,
+                })),
+              }
+            : {
+                pageid: page.pageId,
+                ns: page.ns ?? defaultNamespaceForTitle(page.title),
+                title: page.title,
+                lastrevid: page.revId,
+                revisions: [
+                  {
+                    revid: page.revId,
+                    timestamp: page.revTimestamp,
+                    sha1: page.sha1Override ?? sha1Hex(page.wikitext),
+                  },
+                ],
+              };
+
+        pages.push(pageEntry);
+      }
+
+      return jsonWebResponse(request, { batchcomplete: true, query: { pages } });
     }
 
     const revIdsParam = url.searchParams.get("revids");

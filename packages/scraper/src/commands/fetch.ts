@@ -10,7 +10,7 @@ import {
 import { Manifests } from "../manifest.ts";
 import { WIKI_BATCH_LIMIT, WikiClient } from "../wiki/client.ts";
 
-interface PinnedRevisionTarget {
+export interface PinnedRevisionTarget {
   readonly revId: number;
   readonly sha1: string;
   readonly needsProperties: boolean;
@@ -63,59 +63,25 @@ const registerTarget = Effect.fn("Scraper.registerFetchTarget")(function* (
   targetsByRevId.set(target.revId, target);
 });
 
-export interface FetchRevisionsOptions {
-  readonly seasons?: ReadonlySet<number> | undefined;
+export interface FetchRevisionTargetsOptions {
+  readonly silent?: boolean | undefined;
 }
 
-export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (
-  options?: FetchRevisionsOptions,
+export const fetchRevisionTargets = Effect.fn("Scraper.fetchRevisionTargets")(function* (
+  inputTargets: ReadonlyArray<PinnedRevisionTarget>,
+  options?: FetchRevisionTargetsOptions,
 ): Effect.fn.Return<
   FetchSummary,
-  ManifestError | CacheError | Sha1MismatchError | WikiClientError,
-  Manifests | RevisionCache | WikiClient
+  CacheError | Sha1MismatchError | WikiClientError,
+  RevisionCache | WikiClient
 > {
-  const manifests = yield* Manifests;
   const cache = yield* RevisionCache;
   const wikiClient = yield* WikiClient;
 
-  const allSeasons = yield* manifests.listSeasons();
-  const seasonFilter = options?.seasons;
-
-  const seasons =
-    seasonFilter === undefined
-      ? allSeasons
-      : allSeasons.filter((manifest) => seasonFilter.has(manifest.season));
-
-  const shared = yield* manifests.readShared();
-
   const targetsByRevId = new Map<number, PinnedRevisionTarget>();
 
-  for (const manifest of seasons) {
-    for (const page of manifest.pages) {
-      yield* registerTarget(targetsByRevId, {
-        revId: page.revId,
-        sha1: page.sha1,
-        needsProperties: page.role === "season",
-      });
-    }
-  }
-
-  if (Option.isSome(shared)) {
-    for (const castaway of shared.value.castaways) {
-      yield* registerTarget(targetsByRevId, {
-        revId: castaway.revId,
-        sha1: castaway.sha1,
-        needsProperties: true,
-      });
-    }
-
-    for (const template of shared.value.templates) {
-      yield* registerTarget(targetsByRevId, {
-        revId: template.revId,
-        sha1: template.sha1,
-        needsProperties: false,
-      });
-    }
+  for (const target of inputTargets) {
+    yield* registerTarget(targetsByRevId, target);
   }
 
   const targets = Array.from(targetsByRevId.values());
@@ -177,11 +143,69 @@ export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (
     alreadyCached,
   };
 
-  yield* Console.log(
-    `Fetched ${summary.wikitextsFetched} wikitext(s) and ${summary.parsesFetched} Parsoid parse(s) across ${summary.totalRevisions} pinned revision(s) (${summary.alreadyCached} already cached).`,
-  );
+  if (options?.silent !== true) {
+    yield* Console.log(
+      `Fetched ${summary.wikitextsFetched} wikitext(s) and ${summary.parsesFetched} Parsoid parse(s) across ${summary.totalRevisions} pinned revision(s) (${summary.alreadyCached} already cached).`,
+    );
+  }
 
   return summary;
+});
+
+export interface FetchRevisionsOptions {
+  readonly seasons?: ReadonlySet<number> | undefined;
+}
+
+export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (
+  options?: FetchRevisionsOptions,
+): Effect.fn.Return<
+  FetchSummary,
+  ManifestError | CacheError | Sha1MismatchError | WikiClientError,
+  Manifests | RevisionCache | WikiClient
+> {
+  const manifests = yield* Manifests;
+
+  const allSeasons = yield* manifests.listSeasons();
+  const seasonFilter = options?.seasons;
+
+  const seasons =
+    seasonFilter === undefined
+      ? allSeasons
+      : allSeasons.filter((manifest) => seasonFilter.has(manifest.season));
+
+  const shared = yield* manifests.readShared();
+
+  const targets: Array<PinnedRevisionTarget> = [];
+
+  for (const manifest of seasons) {
+    for (const page of manifest.pages) {
+      targets.push({
+        revId: page.revId,
+        sha1: page.sha1,
+        needsProperties: page.role === "season",
+      });
+    }
+  }
+
+  if (Option.isSome(shared)) {
+    for (const castaway of shared.value.castaways) {
+      targets.push({
+        revId: castaway.revId,
+        sha1: castaway.sha1,
+        needsProperties: true,
+      });
+    }
+
+    for (const template of shared.value.templates) {
+      targets.push({
+        revId: template.revId,
+        sha1: template.sha1,
+        needsProperties: false,
+      });
+    }
+  }
+
+  return yield* fetchRevisionTargets(targets);
 });
 
 export const fetchCommand = Command.make("fetch", {}, () =>
