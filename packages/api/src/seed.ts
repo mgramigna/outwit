@@ -94,11 +94,12 @@ function episodeInsert(seasonId: SeasonId, episode: Episode): string {
     sqlString(episode.id),
     sqlString(seasonId),
     String(episode.number),
+    sqlString(episode.kind),
     sqlNullableString(episode.title),
     sqlNullableString(episode.airDate),
   ];
 
-  return `INSERT INTO episode (id, season_id, number, title, air_date) VALUES (${values.join(", ")});`;
+  return `INSERT INTO episode (id, season_id, number, kind, title, air_date) VALUES (${values.join(", ")});`;
 }
 
 function tribeInsert(seasonId: SeasonId, tribe: DerivedTribe): string {

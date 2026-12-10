@@ -13,36 +13,42 @@
     {
       "id": "epi_01M9C1Z72HBH78K0PNA6ABMA0V",
       "number": 1,
+      "kind": "regular",
       "title": "Driftwood",
       "airDate": "2026-09-16"
     },
     {
       "id": "epi_01M9C1Z6ZYQMC4GT9M298ZGWVZ",
       "number": 2,
+      "kind": "regular",
       "title": "High Tide",
       "airDate": "2026-09-23"
     },
     {
       "id": "epi_01M9C1Z71N8HGJP28AK4GKVN6B",
       "number": 3,
+      "kind": "regular",
       "title": "Low Visibility",
       "airDate": "2026-09-30"
     },
     {
       "id": "epi_01M9C1Z742GG7CEF18DD43ZQJS",
       "number": 4,
+      "kind": "regular",
       "title": "Squall Line",
       "airDate": null
     },
     {
       "id": "epi_01M9C1Z74X0N11WZZTM9NRBMM6",
       "number": 5,
+      "kind": "regular",
       "title": null,
       "airDate": null
     },
     {
       "id": "epi_01M9C1Z71RBPTQ20BZ4HGJX91H",
       "number": 6,
+      "kind": "regular",
       "title": null,
       "airDate": null
     }

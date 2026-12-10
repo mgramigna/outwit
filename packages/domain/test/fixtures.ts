@@ -36,6 +36,7 @@ export interface MutableCastaway {
 export interface MutableEpisode {
   id: string;
   number: number;
+  kind: "regular" | "recap";
   title: string | null;
   airDate: string | null;
 }
@@ -216,24 +217,28 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
       {
         id: s1Ep1,
         number: 1,
+        kind: "regular",
         title: "Marooned",
         airDate: "2024-09-18",
       },
       {
         id: s1Ep2,
         number: 2,
+        kind: "regular",
         title: "Shifting Tides",
         airDate: "2024-09-25",
       },
       {
         id: s1Ep3,
         number: 3,
+        kind: "regular",
         title: "One Beach",
         airDate: "2024-10-02",
       },
       {
         id: s1Ep4,
         number: 4,
+        kind: "regular",
         title: "Final Plea",
         airDate: "2024-10-09",
       },
@@ -518,12 +523,14 @@ export function createBaseDatasetFixture(): BaseDatasetFixture {
       {
         id: s2Ep1,
         number: 1,
+        kind: "regular",
         title: "New Dawn",
         airDate: "2025-09-17",
       },
       {
         id: s2Ep2,
         number: 2,
+        kind: "regular",
         title: "Double Trouble",
         airDate: "2025-09-24",
       },

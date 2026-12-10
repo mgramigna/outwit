@@ -98,7 +98,7 @@ const SEASON_2_FTC = {
   },
   episode: {
     id: "epi_01M9C1Z6XZTR3T3ZN5MQNZ2GNQ",
-    number: 8,
+    number: 9,
     title: "After the Tempest",
   },
   day: 37,

@@ -13,42 +13,49 @@
     {
       "id": "epi_01M9C1Z6FRXR1KCKDAQDS0JFWB",
       "number": 1,
+      "kind": "regular",
       "title": "Marooned on the Reef",
       "airDate": "2024-09-18"
     },
     {
       "id": "epi_01M9C1Z6BDJVAZN2DRZ3GP8BEB",
       "number": 2,
+      "kind": "regular",
       "title": "Salt and Fever",
       "airDate": "2024-10-02"
     },
     {
       "id": "epi_01M9C1Z6FVKDNAYT71NCEKE8CB",
       "number": 3,
+      "kind": "regular",
       "title": "Breaking Point",
       "airDate": "2024-10-16"
     },
     {
       "id": "epi_01M9C1Z6KS8NDFCR41MQ3ZWXJM",
       "number": 4,
+      "kind": "regular",
       "title": "Shadows at Camp",
       "airDate": "2024-10-30"
     },
     {
       "id": "epi_01M9C1Z6HCTKENV0YVFE7ED83N",
       "number": 5,
+      "kind": "regular",
       "title": "Dead Reckoning",
       "airDate": "2024-11-13"
     },
     {
       "id": "epi_01M9C1Z6KF1TV1WZ2KYDBC925M",
       "number": 6,
+      "kind": "regular",
       "title": "High Water Mark",
       "airDate": "2024-11-27"
     },
     {
       "id": "epi_01M9C1Z6KWCG7T933WRBAWSZRE",
       "number": 7,
+      "kind": "regular",
       "title": "The Final Tide",
       "airDate": "2024-12-11"
     }

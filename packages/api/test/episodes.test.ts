@@ -40,6 +40,7 @@ const S1_EP1_DETAIL = {
   id: "epi_01M9C1Z6FRXR1KCKDAQDS0JFWB",
   season: SEASON_1_SUMMARY,
   number: 1,
+  kind: "regular",
   title: "Marooned on the Reef",
   airDate: "2024-09-18",
   tribalCouncils: [{ id: "tc_01M9C1ZA44F0WP2T0ZAC8XXNN7", number: 1 }],
@@ -68,6 +69,7 @@ const S1_EP2_MEDEVAC_DETAIL = {
   id: "epi_01M9C1Z6BDJVAZN2DRZ3GP8BEB",
   season: SEASON_1_SUMMARY,
   number: 2,
+  kind: "regular",
   title: "Salt and Fever",
   airDate: "2024-10-02",
   tribalCouncils: [],
@@ -96,6 +98,7 @@ const S2_EP4_DOUBLE_BOOT_DETAIL = {
   id: "epi_01M9C1Z6RYVYPP0MBDPZVHM7HT",
   season: SEASON_2_SUMMARY,
   number: 4,
+  kind: "regular",
   title: "Mutiny in the Squall",
   airDate: "2025-10-29",
   tribalCouncils: [
@@ -140,10 +143,22 @@ const S2_EP4_DOUBLE_BOOT_DETAIL = {
   ],
 } as const;
 
+const S2_EP6_RECAP_DETAIL = {
+  id: "epi_01M9EPMWVJYBGD7BCW9RCET6EZ",
+  season: SEASON_2_SUMMARY,
+  number: 6,
+  kind: "recap",
+  title: "The Storm So Far",
+  airDate: "2025-11-19",
+  tribalCouncils: [],
+  exits: [],
+} as const;
+
 const S3_EP5_AIRING_DETAIL = {
   id: "epi_01M9C1Z74X0N11WZZTM9NRBMM6",
   season: SEASON_3_SUMMARY,
   number: 5,
+  kind: "regular",
   title: null,
   airDate: null,
   tribalCouncils: [],
@@ -245,6 +260,33 @@ describe("GET /api/v1/seasons/{id}/episodes", () => {
       expect(uniqueIds.size).toBe(combined.length);
       expect(combined).toEqual(fullList.data);
     }),
+  );
+
+  it.effect(
+    "lists a mid-season recap Episode in number order with kind 'recap' and no game events",
+    () =>
+      Effect.gen(function* () {
+        const response = yield* get(web, `/api/v1/seasons/${SEASON_2_ID}/episodes`);
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get("content-type")).toBe("application/json");
+
+        const listBody = yield* decodeEpisodeList(yield* json(response));
+
+        expect(listBody.nextCursor).toBeNull();
+        expect(listBody.data.map((episode) => [episode.number, episode.kind])).toEqual([
+          [1, "regular"],
+          [2, "regular"],
+          [3, "regular"],
+          [4, "regular"],
+          [5, "regular"],
+          [6, "recap"],
+          [7, "regular"],
+          [8, "regular"],
+          [9, "regular"],
+        ]);
+        expect(listBody.data[5]).toEqual(S2_EP6_RECAP_DETAIL);
+      }),
   );
 
   it.effect("returns airing Season 3 Episodes with null airDate and title", () =>
@@ -351,6 +393,16 @@ describe("GET /api/v1/episodes/{id}", () => {
         expect(response.headers.get("content-type")).toBe("application/json");
         expect(yield* json(response)).toEqual(S1_EP2_MEDEVAC_DETAIL);
       }),
+  );
+
+  it.effect("recap Episode (S2 Ep 6) returns kind 'recap' with no Tribal Councils or Exits", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/episodes/${S2_EP6_RECAP_DETAIL.id}`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      expect(yield* json(response)).toEqual(S2_EP6_RECAP_DETAIL);
+    }),
   );
 
   it.effect("airing Season 3 Episode returns null airDate and title", () =>

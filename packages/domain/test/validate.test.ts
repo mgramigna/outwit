@@ -474,6 +474,117 @@ describe("validateDataset", () => {
         expect.objectContaining({ path: "seasons/1.json › tribeMemberships[0].startDay" }),
       );
     });
+
+    it("accepts a mid-season recap Episode with no game events in contiguous 1…n numbering", () => {
+      const fixture = createBaseDatasetFixture();
+      const recapId = makeId("epi", 199);
+
+      // Insert a mid-season recap as Episode 3 and shift Episodes 3 and 4 to 4 and 5.
+      at(fixture.season1.episodes, 2).number = 4;
+      at(fixture.season1.episodes, 3).number = 5;
+      fixture.season1.episodes.splice(2, 0, {
+        id: recapId,
+        number: 3,
+        kind: "recap",
+        title: "Closer Look",
+        airDate: "2024-09-29",
+      });
+
+      const result = validateDataset(fixture.toFiles());
+
+      expect(Result.isSuccess(result)).toBe(true);
+    });
+
+    it("rejects missing or unknown Episode kind with field path", () => {
+      const fixture = createBaseDatasetFixture();
+      const [first, second, ...rest] = fixture.season1.episodes;
+
+      if (first === undefined || second === undefined) {
+        throw new Error("Expected at least two episodes in fixture");
+      }
+
+      const seasonWithBadKinds = {
+        ...fixture.season1,
+        episodes: [
+          { id: first.id, number: first.number, title: first.title, airDate: first.airDate },
+          { ...second, kind: "reunion" },
+          ...rest,
+        ],
+      };
+
+      const violations = expectViolations([
+        { path: "castaways.json", content: fixture.castawaysFile },
+        { path: "seasons/1.json", content: seasonWithBadKinds },
+        { path: "seasons/2.json", content: fixture.season2 },
+      ]);
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({ path: "seasons/1.json › episodes[0].kind" }),
+      );
+      expect(violations).toContainEqual(
+        expect.objectContaining({ path: "seasons/1.json › episodes[1].kind" }),
+      );
+    });
+
+    it("rejects a recap Episode referenced by a Tribal Council, Exit, Final Tribal Council, Phase start, or Tribe Membership start", () => {
+      const fixture = createBaseDatasetFixture();
+
+      // Ep 1: Phase 1 start, TC 1, Exit 1
+      // Ep 2: Phase 2 start, Tribe Membership within-phase move start, Exit 2
+      // Ep 4: Final Tribal Council
+      at(fixture.season1.episodes, 0).kind = "recap";
+      at(fixture.season1.episodes, 1).kind = "recap";
+      at(fixture.season1.episodes, 3).kind = "recap";
+
+      const moveIndex = fixture.season1.tribeMemberships.findIndex(
+        (m) => m.startEpisodeId !== null,
+      );
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › phases[0].startEpisodeId",
+          message: expect.stringContaining("recap Episode 1"),
+        }),
+      );
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › phases[1].startEpisodeId",
+          message: expect.stringContaining("recap Episode 2"),
+        }),
+      );
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: `seasons/1.json › tribeMemberships[${moveIndex}].startEpisodeId`,
+          message: expect.stringContaining("recap Episode 2"),
+        }),
+      );
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › tribalCouncils[0].episodeId",
+          message: expect.stringContaining("recap Episode 1"),
+        }),
+      );
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › exits[0].episodeId",
+          message: expect.stringContaining("recap Episode 1"),
+        }),
+      );
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › exits[1].episodeId",
+          message: expect.stringContaining("recap Episode 2"),
+        }),
+      );
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › finalTribalCouncil.episodeId",
+          message: expect.stringContaining("recap Episode 4"),
+        }),
+      );
+    });
   });
 
   describe("phase rules", () => {
@@ -1182,6 +1293,18 @@ describe("JSON schema generators", () => {
       "exits",
       "finalTribalCouncil",
     ]);
+    expect(schema.properties).toMatchObject({
+      episodes: {
+        items: {
+          required: ["id", "number", "kind", "title", "airDate"],
+          properties: {
+            kind: {
+              enum: ["regular", "recap"],
+            },
+          },
+        },
+      },
+    });
   });
 
   it("generates castawaysJsonSchema as Draft 2020-12 allowing $schema and rejecting excess keys", () => {

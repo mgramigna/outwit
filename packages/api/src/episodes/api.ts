@@ -13,6 +13,7 @@ export const EpisodeDetail = Schema.Struct({
   id: Episode.fields.id,
   season: SeasonSummary,
   number: Episode.fields.number,
+  kind: Episode.fields.kind,
   title: Episode.fields.title,
   airDate: Episode.fields.airDate,
   tribalCouncils: Schema.Array(TribalCouncilSummary),

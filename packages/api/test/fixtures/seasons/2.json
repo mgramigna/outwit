@@ -13,48 +13,63 @@
     {
       "id": "epi_01M9C1Z6PHWHY40XP6KBMC9RBS",
       "number": 1,
+      "kind": "regular",
       "title": "Three Fronts",
       "airDate": "2025-09-17"
     },
     {
       "id": "epi_01M9C1Z6RKMR9FRWEXQZM4EZ2H",
       "number": 2,
+      "kind": "regular",
       "title": "Crosswinds",
       "airDate": "2025-10-01"
     },
     {
       "id": "epi_01M9C1Z6SGT33TTGERTY13RMEQ",
       "number": 3,
+      "kind": "regular",
       "title": "Broken Ranks",
       "airDate": "2025-10-15"
     },
     {
       "id": "epi_01M9C1Z6RYVYPP0MBDPZVHM7HT",
       "number": 4,
+      "kind": "regular",
       "title": "Mutiny in the Squall",
       "airDate": "2025-10-29"
     },
     {
       "id": "epi_01M9C1Z6S25HJ7JE347B6NRWYV",
       "number": 5,
+      "kind": "regular",
       "title": "Eye of the Storm",
       "airDate": "2025-11-12"
     },
     {
-      "id": "epi_01M9C1Z6V3HTER2A01HF80XJ0W",
+      "id": "epi_01M9EPMWVJYBGD7BCW9RCET6EZ",
       "number": 6,
+      "kind": "recap",
+      "title": "The Storm So Far",
+      "airDate": "2025-11-19"
+    },
+    {
+      "id": "epi_01M9C1Z6V3HTER2A01HF80XJ0W",
+      "number": 7,
+      "kind": "regular",
       "title": "Deadlock",
       "airDate": "2025-11-26"
     },
     {
       "id": "epi_01M9C1Z710HB2BASWMHFS899N0",
-      "number": 7,
+      "number": 8,
+      "kind": "regular",
       "title": "No Shelter Left",
       "airDate": "2025-12-03"
     },
     {
       "id": "epi_01M9C1Z6XZTR3T3ZN5MQNZ2GNQ",
-      "number": 8,
+      "number": 9,
+      "kind": "regular",
       "title": "After the Tempest",
       "airDate": "2025-12-10"
     }
