@@ -40,6 +40,8 @@ import type {
   VoteCell,
   VoteColumn,
 } from "../extract/schema.ts";
+import { emptyIdLedger, type IdLedger } from "../ledger.ts";
+import { matchSeasonIds } from "./ids.ts";
 import {
   AssembledSeason,
   type CastawayFact,
@@ -56,8 +58,10 @@ export interface AssembleSeasonInput {
   readonly pageIdByTitle: ReadonlyMap<string, number>;
   readonly castawaysByPageId: ReadonlyMap<number, CastawayFact>;
   readonly tribeColors: ReadonlyMap<string, string>;
+  // Committed dataset snapshot used as the ID ledger for re-scrapes (ADR 0007).
+  readonly ledger?: IdLedger | undefined;
   // Optional Castaway records already minted for earlier Seasons in the same build run,
-  // so Returnees share one CastawayId across published Seasons.
+  // so Returnees share one CastawayId across newly-published Seasons.
   readonly existingCastawaysByPageId?: ReadonlyMap<number, Castaway> | undefined;
 }
 
@@ -330,16 +334,12 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
       continue;
     }
 
-    const existingCastaway = input.existingCastawaysByPageId?.get(wikiPageId);
-
-    const castaway =
-      existingCastaway ??
-      Castaway.make({
-        id: yield* mintId(random, "cst", CastawayId),
-        name: fact.name,
-        birthDate: fact.birthDate,
-        wikiPageId: fact.wikiPageId,
-      });
+    const castaway = Castaway.make({
+      id: yield* mintId(random, "cst", CastawayId),
+      name: fact.name,
+      birthDate: fact.birthDate,
+      wikiPageId: fact.wikiPageId,
+    });
 
     const appearanceId = yield* mintId(random, "apr", AppearanceId);
 
@@ -1493,8 +1493,8 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
   });
 });
 
-// Seam 2: pure Season pipeline — typed rows + castaway facts in, validated/derived Season or
-// every assembly/validation failure out. No I/O, no HTML.
+// Seam 2: pure Season pipeline — typed rows + castaway facts + ID ledger in, validated/derived
+// Season or every assembly/ID-match/validation failure out. No I/O, no HTML.
 export const runSeasonPipeline = Effect.fn("Assemble.runSeasonPipeline")(function* (
   input: AssembleSeasonInput,
 ): Effect.fn.Return<SeasonPipelineResult, never, SecureRandom.SecureRandom> {
@@ -1513,7 +1513,27 @@ export const runSeasonPipeline = Effect.fn("Assemble.runSeasonPipeline")(functio
     });
   }
 
-  const { castaways, season, notices } = assembled.success;
+  const matched = yield* matchSeasonIds({
+    assembled: assembled.success,
+    seasonSource: input.tables.pages.season,
+    ledger: input.ledger ?? emptyIdLedger,
+    runCastawaysByPageId: input.existingCastawaysByPageId,
+  }).pipe(Effect.result);
+
+  if (Result.isFailure(matched)) {
+    const [firstIssue, ...restIssues] = matched.failure;
+
+    if (firstIssue === undefined) {
+      return yield* Effect.die("matchSeasonIds failed with an empty issue list");
+    }
+
+    return SeasonPipelineResult.cases.blocked.make({
+      seasonNumber: input.tables.season,
+      issues: [firstIssue, ...restIssues],
+    });
+  }
+
+  const { castaways, season, notices } = matched.success;
 
   const validated = validateDataset([
     { path: "castaways.json", content: { castaways } },

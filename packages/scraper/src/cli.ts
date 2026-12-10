@@ -8,6 +8,7 @@ import { fetchCommand } from "./commands/fetch.ts";
 import { inspectCommand } from "./commands/inspect.ts";
 import { SCRAPER_VERSION, ScraperConfigLive, WikiPolicyLive } from "./config.ts";
 import { HtmlParserLive } from "./html/parser.ts";
+import { LedgerLive } from "./ledger.ts";
 import { ManifestsLive } from "./manifest.ts";
 import { WikiClientLive } from "./wiki/client.ts";
 
@@ -21,6 +22,7 @@ export const scraperCommand = Command.make("scraper").pipe(
 export const ScraperServicesLive = Layer.mergeAll(
   WikiClientLive,
   ManifestsLive,
+  LedgerLive,
   RevisionCacheLive,
   HtmlParserLive,
   SecureRandom.layerWebCrypto,
