@@ -31,7 +31,6 @@ const SEASON_1_PHASES = [
       number: 1,
       title: "Marooned on the Reef",
     },
-    startDay: 1,
     tribeMemberships: [
       {
         id: "mbr_01M9C1Z7R7811GXR2S3TRX8ZGH",
@@ -42,7 +41,6 @@ const SEASON_1_PHASES = [
         },
         tribe: MAREA,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z809374M3804W81XWJQ8",
@@ -53,7 +51,6 @@ const SEASON_1_PHASES = [
         },
         tribe: MAREA,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z82AMDFQQQWZTJQJ533G",
@@ -64,7 +61,6 @@ const SEASON_1_PHASES = [
         },
         tribe: MAREA,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z7SFBGJV0NM0WMYH1ZN5",
@@ -75,7 +71,6 @@ const SEASON_1_PHASES = [
         },
         tribe: MAREA,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z7XYVYMMDJTQ6H6XZSRW",
@@ -86,7 +81,6 @@ const SEASON_1_PHASES = [
         },
         tribe: MAREA,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z89Z18EQ4ZP5ZD3ZWTBT",
@@ -97,7 +91,6 @@ const SEASON_1_PHASES = [
         },
         tribe: SIROCCO,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z80810HMNHCZSKVR2GN2",
@@ -108,7 +101,6 @@ const SEASON_1_PHASES = [
         },
         tribe: SIROCCO,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z7ZVRM67H4V4ZB5BWB2W",
@@ -119,7 +111,6 @@ const SEASON_1_PHASES = [
         },
         tribe: SIROCCO,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z814S239HDB5ZSJT796B",
@@ -130,7 +121,6 @@ const SEASON_1_PHASES = [
         },
         tribe: SIROCCO,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z84QW8HTX8ZZVMDXYQCV",
@@ -141,7 +131,6 @@ const SEASON_1_PHASES = [
         },
         tribe: SIROCCO,
         startEpisode: null,
-        startDay: null,
       },
     ],
   },
@@ -154,7 +143,6 @@ const SEASON_1_PHASES = [
       number: 3,
       title: "Breaking Point",
     },
-    startDay: 10,
     tribeMemberships: [
       {
         id: "mbr_01M9C1Z87ZE739VCAHEJWHZG33",
@@ -165,7 +153,6 @@ const SEASON_1_PHASES = [
         },
         tribe: ARRECIFE,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z8866WPR4J4MCYBQZHGW",
@@ -176,7 +163,6 @@ const SEASON_1_PHASES = [
         },
         tribe: ARRECIFE,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z89DWQG0TMDSECBPNRYQ",
@@ -187,7 +173,6 @@ const SEASON_1_PHASES = [
         },
         tribe: ARRECIFE,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z8CPEK6HC7S5K1R0PG5N",
@@ -198,7 +183,6 @@ const SEASON_1_PHASES = [
         },
         tribe: ARRECIFE,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z8EYY02NRF7ZZZY8M5A4",
@@ -209,7 +193,6 @@ const SEASON_1_PHASES = [
         },
         tribe: ARRECIFE,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z8BXBFQ4AT8T9RV1Z250",
@@ -220,7 +203,6 @@ const SEASON_1_PHASES = [
         },
         tribe: ARRECIFE,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z8H6QHEEVJWV04WXW7VA",
@@ -231,7 +213,6 @@ const SEASON_1_PHASES = [
         },
         tribe: ARRECIFE,
         startEpisode: null,
-        startDay: null,
       },
       {
         id: "mbr_01M9C1Z8DCDX7H027B7GPJYJE3",
@@ -242,7 +223,6 @@ const SEASON_1_PHASES = [
         },
         tribe: ARRECIFE,
         startEpisode: null,
-        startDay: null,
       },
     ],
   },
@@ -302,7 +282,7 @@ describe("GET /api/v1/seasons/{id}/phases", () => {
   );
 
   it.effect(
-    "dissolves Kava in Season 2 swap Phase (Kava absent from swap memberships) and records Sora's mutiny as a second swap-Phase membership with its own startEpisode and startDay",
+    "dissolves Kava in Season 2 swap Phase (Kava absent from swap memberships) and records Sora's mutiny as a second swap-Phase membership with its own startEpisode",
     () =>
       Effect.gen(function* () {
         const response = yield* get(web, `/api/v1/seasons/${SEASON_2_ID}/phases`);
@@ -358,7 +338,6 @@ describe("GET /api/v1/seasons/{id}/phases", () => {
               name: "Tanoa",
             },
             startEpisode: null,
-            startDay: null,
           },
           {
             id: "mbr_01M9C1Z9DXKMKGHRNFPS30TJ86",
@@ -376,7 +355,6 @@ describe("GET /api/v1/seasons/{id}/phases", () => {
               number: 4,
               title: "Mutiny in the Squall",
             },
-            startDay: 12,
           },
         ]);
       }),

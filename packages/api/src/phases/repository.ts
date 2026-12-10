@@ -45,7 +45,6 @@ const PhaseRow = Schema.Struct({
   id: PhaseId,
   sequence: PositiveInt,
   kind: PhaseKind,
-  startDay: Schema.NullOr(PositiveInt),
   startEpisodeId: EpisodeId,
   startEpisodeNumber: PositiveInt,
   startEpisodeTitle: Schema.NullOr(Schema.String),
@@ -62,7 +61,6 @@ const MembershipRow = Schema.Struct({
   startEpisodeId: Schema.NullOr(EpisodeId),
   startEpisodeNumber: Schema.NullOr(PositiveInt),
   startEpisodeTitle: Schema.NullOr(Schema.String),
-  startDay: Schema.NullOr(PositiveInt),
 });
 
 interface MembershipRow extends Schema.Schema.Type<typeof MembershipRow> {}
@@ -87,7 +85,6 @@ const toPhaseTribeMembership = (row: MembershipRow): PhaseTribeMembership =>
             title: row.startEpisodeTitle,
           })
         : null,
-    startDay: row.startDay,
   });
 
 export const PhaseRepositoryLive = Layer.effect(
@@ -119,7 +116,6 @@ export const PhaseRepositoryLive = Layer.effect(
             p.id,
             p.ordinal AS sequence,
             p.kind,
-            p.start_day AS startDay,
             e.id AS startEpisodeId,
             e.number AS startEpisodeNumber,
             e.title AS startEpisodeTitle
@@ -147,8 +143,7 @@ export const PhaseRepositoryLive = Layer.effect(
             t.name AS tribeName,
             se.id AS startEpisodeId,
             se.number AS startEpisodeNumber,
-            se.title AS startEpisodeTitle,
-            tm.start_day AS startDay
+            se.title AS startEpisodeTitle
           FROM tribe_membership tm
           JOIN appearance a ON a.id = tm.appearance_id
           JOIN tribe t ON t.id = tm.tribe_id
@@ -179,7 +174,6 @@ export const PhaseRepositoryLive = Layer.effect(
               number: phase.startEpisodeNumber,
               title: phase.startEpisodeTitle,
             }),
-            startDay: phase.startDay,
             tribeMemberships: (membershipsByPhase[phase.id] ?? []).map(toPhaseTribeMembership),
           }),
         );

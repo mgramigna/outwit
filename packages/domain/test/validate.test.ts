@@ -452,20 +452,26 @@ describe("validateDataset", () => {
       );
     });
 
-    it("reports Episode with firstDay greater than lastDay", () => {
+    it("rejects removed unsourced Day fields on Episode, Phase, and TribeMembership", () => {
       const fixture = createBaseDatasetFixture();
-      const episode = at(fixture.season1.episodes, 0);
 
-      episode.firstDay = 5;
-      episode.lastDay = 3;
+      Object.assign(at(fixture.season1.episodes, 0), { firstDay: 1, lastDay: 3 });
+      Object.assign(at(fixture.season1.phases, 0), { startDay: 1 });
+      Object.assign(at(fixture.season1.tribeMemberships, 0), { startDay: 1 });
 
       const violations = expectViolations(fixture.toFiles());
 
       expect(violations).toContainEqual(
-        expect.objectContaining({
-          path: "seasons/1.json › episodes[0].lastDay",
-          message: expect.stringContaining("lastDay (3) cannot be earlier than firstDay (5)"),
-        }),
+        expect.objectContaining({ path: "seasons/1.json › episodes[0].firstDay" }),
+      );
+      expect(violations).toContainEqual(
+        expect.objectContaining({ path: "seasons/1.json › episodes[0].lastDay" }),
+      );
+      expect(violations).toContainEqual(
+        expect.objectContaining({ path: "seasons/1.json › phases[0].startDay" }),
+      );
+      expect(violations).toContainEqual(
+        expect.objectContaining({ path: "seasons/1.json › tribeMemberships[0].startDay" }),
       );
     });
   });
@@ -640,7 +646,6 @@ describe("validateDataset", () => {
         phaseId: swapPhaseId,
         tribeId: coralTribeId,
         startEpisodeId: null,
-        startDay: null,
       });
 
       const membershipIndex = fixture.season1.tribeMemberships.length - 1;
@@ -654,20 +659,19 @@ describe("validateDataset", () => {
       );
     });
 
-    it("reports a membership starting after its Appearance's Exit by Day in the same Episode", () => {
+    it("reports a membership with startEpisodeId after its Appearance's Exit Episode", () => {
       const fixture = createBaseDatasetFixture();
-      const eliId = at(fixture.season1.appearances, 4).id; // exited Ep 2 Day 6
-      const swapPhaseId = at(fixture.season1.phases, 1).id;
+      const zaraId = at(fixture.season1.appearances, 5).id; // exited in Ep 1
+      const swapPhaseId = at(fixture.season1.phases, 1).id; // starts Ep 2
       const coralTribeId = at(fixture.season1.tribes, 0).id;
       const ep2Id = at(fixture.season1.episodes, 1).id;
 
       fixture.season1.tribeMemberships.push({
         id: makeId("mbr", 902),
-        appearanceId: eliId,
+        appearanceId: zaraId,
         phaseId: swapPhaseId,
         tribeId: coralTribeId,
         startEpisodeId: ep2Id,
-        startDay: 7,
       });
 
       const membershipIndex = fixture.season1.tribeMemberships.length - 1;
@@ -675,10 +679,42 @@ describe("validateDataset", () => {
 
       expect(violations).toContainEqual(
         expect.objectContaining({
-          path: `seasons/1.json › tribeMemberships[${membershipIndex}].startDay`,
-          message: expect.stringContaining("starts on Day 7, after its Exit on Day 6"),
+          path: `seasons/1.json › tribeMemberships[${membershipIndex}].startEpisodeId`,
+          message: expect.stringContaining("starts at Episode 2, after its Exit in Episode 1"),
         }),
       );
+    });
+
+    it("allows a membership starting in the same Episode as its Appearance's Exit", () => {
+      const fixture = createBaseDatasetFixture();
+      const eliId = at(fixture.season1.appearances, 4).id; // exited in Ep 2
+      const swapPhaseId = at(fixture.season1.phases, 1).id; // Ep 2
+      const coralTribeId = at(fixture.season1.tribes, 0).id;
+      const ep2Id = at(fixture.season1.episodes, 1).id;
+
+      fixture.season1.tribeMemberships.push({
+        id: makeId("mbr", 903),
+        appearanceId: eliId,
+        phaseId: swapPhaseId,
+        tribeId: coralTribeId,
+        startEpisodeId: ep2Id,
+      });
+
+      const result = validateDataset(fixture.toFiles());
+
+      expect(Result.isSuccess(result)).toBe(true);
+    });
+
+    it("allows a single Phase 1 membership with a non-null startEpisodeId for a late join", () => {
+      const fixture = createBaseDatasetFixture();
+      const ep2Id = at(fixture.season2.episodes, 1).id;
+
+      // Season 2 has only Phase 1 (Ep 1..Ep 2), so starting in Ep 2 is a late join (e.g. from Exile).
+      at(fixture.season2.tribeMemberships, 0).startEpisodeId = ep2Id;
+
+      const result = validateDataset(fixture.toFiles());
+
+      expect(Result.isSuccess(result)).toBe(true);
     });
 
     it("reports a within-Phase move starting outside its Phase bounds", () => {
