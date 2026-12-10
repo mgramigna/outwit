@@ -31,6 +31,7 @@ const SORA_S2_ID = "apr_01M9C1Z5MC908FH0ATXR4QP864";
 const CAMILA_S1_ID = "apr_01M9C1Z5BMQKG58253Y59JV505";
 const MEI_LING_S2_ID = "apr_01M9C1Z632YJGC1NG4PQJGMW9T";
 const ELENA_S2_ID = "apr_01M9C1Z5NDVXP10MJTFQVCWS4Q";
+const MILO_S3_ID = "apr_01M9EQA57Q17N5YCS7EH9F73Q1";
 const VATU_TRIBE_ID = "trb_01M9C1Z7EDKJQREZNQSSTYC394";
 
 const EXPECTED_PRIYA_S1 = {
@@ -464,6 +465,7 @@ describe("GET /api/v1/seasons/{id}/appearances", () => {
 
         expect(body.nextCursor).toBeNull();
         expect(body.data.map((item) => item.billedName)).toEqual([
+          "Milo Grant",
           "Cole Whitaker",
           "Zoe Beaumont",
           "Victor Kowalski",
@@ -476,12 +478,15 @@ describe("GET /api/v1/seasons/{id}/appearances", () => {
           "Talia O'Connor",
         ]);
 
-        const exited = body.data.slice(0, 3);
-        const stillInGame = body.data.slice(3);
+        const exited = body.data.slice(0, 4);
+        const stillInGame = body.data.slice(4);
 
-        expect(exited.map((item) => item.placement)).toEqual([10, 9, 8]);
-        expect(exited.map((item) => item.bootOrder)).toEqual([1, 2, 3]);
-        expect(exited[2]?.exit?.day).toBeNull();
+        expect(exited.map((item) => item.placement)).toEqual([11, 10, 9, 8]);
+        expect(exited.map((item) => item.bootOrder)).toEqual([1, 2, 3, 4]);
+        expect(exited[0]?.exit?.kind).toBe("unpicked");
+        expect(exited[0]?.exit?.tribalCouncil).toBeNull();
+        expect(exited[0]?.tribeMemberships).toEqual([]);
+        expect(exited[3]?.exit?.day).toBeNull();
 
         for (const item of stillInGame) {
           expect(item.placement).toBeNull();
@@ -585,6 +590,52 @@ describe("GET /api/v1/appearances/{id}", () => {
         expect(tessaS2.hometown).toBe("Denver, CO");
         expect(tessaS1.occupation).toBe("ER Nurse");
         expect(tessaS2.occupation).toBe("Flight Nurse");
+      }),
+  );
+
+  it.effect(
+    "returns an unpicked Exit with tribalCouncil null and no tribeMemberships for Milo Grant in Season 3",
+    () =>
+      Effect.gen(function* () {
+        const response = yield* get(web, `/api/v1/appearances/${MILO_S3_ID}`);
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get("content-type")).toBe("application/json");
+        expect(yield* json(response)).toEqual({
+          id: MILO_S3_ID,
+          season: {
+            id: SEASON_3_ID,
+            number: 3,
+            title: null,
+          },
+          castaway: {
+            id: "cst_01M9EQA515X5N9ZFAE34P7GNV2",
+            name: "Milo Grant",
+          },
+          billedName: "Milo Grant",
+          age: 39,
+          hometown: "Boise, ID",
+          occupation: "Carpenter",
+          placement: 11,
+          bootOrder: 1,
+          isFinalist: false,
+          isWinner: false,
+          isJuror: false,
+          isReturnee: false,
+          exit: {
+            id: "ext_01M9EQA5DK4SSFAXV0WTY0DFZG",
+            kind: "unpicked",
+            order: 1,
+            day: 2,
+            episode: {
+              id: "epi_01M9C1Z72HBH78K0PNA6ABMA0V",
+              number: 1,
+              title: "Driftwood",
+            },
+            tribalCouncil: null,
+          },
+          tribeMemberships: [],
+        });
       }),
   );
 

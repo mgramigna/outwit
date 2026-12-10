@@ -538,7 +538,14 @@
               "medevac",
               "quit",
               "removed",
-              "other"
+              "past_votes",
+              "tiebreaker_challenge",
+              "coin_flip",
+              "default",
+              "unpicked",
+              "duel",
+              "return_challenge",
+              "switched"
             ]
           },
           "episodeId": {

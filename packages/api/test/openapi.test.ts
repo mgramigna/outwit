@@ -190,6 +190,42 @@ describe("GET /api/openapi.json", () => {
       });
     }),
   );
+
+  it.effect(
+    "documents AppearanceExit.kind and ExitSummary.kind as the closed ExitKind enum without 'other'",
+    () =>
+      Effect.gen(function* () {
+        const spec = yield* fetchOpenApiSpec;
+
+        const expectedExitKinds = [
+          "voted_out",
+          "rock_draw",
+          "fire_making",
+          "medevac",
+          "quit",
+          "removed",
+          "past_votes",
+          "tiebreaker_challenge",
+          "coin_flip",
+          "default",
+          "unpicked",
+          "duel",
+          "return_challenge",
+          "switched",
+        ];
+
+        for (const schemaName of ["AppearanceExit", "ExitSummary"] as const) {
+          expect(spec.components.schemas[schemaName]).toMatchObject({
+            required: expect.arrayContaining(["kind"]),
+            properties: {
+              kind: {
+                enum: expectedExitKinds,
+              },
+            },
+          });
+        }
+      }),
+  );
 });
 
 describe("query parameters", () => {

@@ -153,6 +153,14 @@
       "age": null,
       "hometown": "Savannah, GA",
       "occupation": null
+    },
+    {
+      "id": "apr_01M9EQA57Q17N5YCS7EH9F73Q1",
+      "castawayId": "cst_01M9EQA515X5N9ZFAE34P7GNV2",
+      "billedName": "Milo Grant",
+      "age": 39,
+      "hometown": "Boise, ID",
+      "occupation": "Carpenter"
     }
   ],
   "tribeMemberships": [
@@ -356,9 +364,18 @@
   ],
   "exits": [
     {
+      "id": "ext_01M9EQA5DK4SSFAXV0WTY0DFZG",
+      "appearanceId": "apr_01M9EQA57Q17N5YCS7EH9F73Q1",
+      "order": 1,
+      "kind": "unpicked",
+      "episodeId": "epi_01M9C1Z72HBH78K0PNA6ABMA0V",
+      "day": 2,
+      "tribalCouncilId": null
+    },
+    {
       "id": "ext_01M9C1ZEXABW0Y9EN2F684Y4PY",
       "appearanceId": "apr_01M9C1Z60NAWYB5WCWVSRV2W4P",
-      "order": 1,
+      "order": 2,
       "kind": "voted_out",
       "episodeId": "epi_01M9C1Z72HBH78K0PNA6ABMA0V",
       "day": 3,
@@ -367,7 +384,7 @@
     {
       "id": "ext_01M9C1ZF56KRBTA5Z01GESX8K3",
       "appearanceId": "apr_01M9C1Z6C29J59BJEJY42B40B8",
-      "order": 2,
+      "order": 3,
       "kind": "voted_out",
       "episodeId": "epi_01M9C1Z6ZYQMC4GT9M298ZGWVZ",
       "day": 6,
@@ -376,7 +393,7 @@
     {
       "id": "ext_01M9C1ZF73BDR4DC5M4BBEQARV",
       "appearanceId": "apr_01M9C1Z68NPXHJRMSCRFGJK2AW",
-      "order": 3,
+      "order": 4,
       "kind": "voted_out",
       "episodeId": "epi_01M9C1Z71N8HGJP28AK4GKVN6B",
       "day": null,

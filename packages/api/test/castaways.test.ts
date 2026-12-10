@@ -84,6 +84,7 @@ const EXPECTED_CASTAWAY_NAMES = [
   "Marcus Delgado",
   "Mateo Silva",
   "Mei-Ling Zhou",
+  "Milo Grant",
   "Nadia Okafor",
   "Noah Sterling",
   "Owen Gallagher",
@@ -198,7 +199,7 @@ describe("GET /api/v1/castaways", () => {
         const fullList = yield* decodeCastawayList(yield* json(fullResponse));
         const pages = yield* walkCastawayPages(7);
 
-        expect(pages.map((page) => page.data.length)).toEqual([7, 7, 7, 7, 1]);
+        expect(pages.map((page) => page.data.length)).toEqual([7, 7, 7, 7, 2]);
         expect(pages.slice(0, -1).every((page) => page.nextCursor !== null)).toBe(true);
         expect(pages.at(-1)?.nextCursor).toBeNull();
 

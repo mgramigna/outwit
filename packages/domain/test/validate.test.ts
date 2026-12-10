@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Result } from "effect";
 import {
   castawaysJsonSchema,
+  ExitKind,
   seasonJsonSchema,
   validateDataset,
   type DatasetViolation,
@@ -745,6 +746,143 @@ describe("validateDataset", () => {
       );
     });
 
+    it("reports an Appearance that merely lacks its Phase 1 membership while having later memberships", () => {
+      const fixture = createBaseDatasetFixture();
+      const alice = at(fixture.season1.appearances, 0);
+      const firstPhaseId = at(fixture.season1.phases, 0).id;
+
+      fixture.season1.tribeMemberships = fixture.season1.tribeMemberships.filter(
+        (m) => !(m.appearanceId === alice.id && m.phaseId === firstPhaseId),
+      );
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › appearances[0].id",
+          message: expect.stringContaining(alice.id),
+        }),
+      );
+    });
+
+    it("allows an Appearance with no Tribe Memberships when it exits in Phase 1 with no Tribal Council", () => {
+      const fixture = createBaseDatasetFixture();
+      const unpickedCastawayId = makeId("cst", 910);
+      const unpickedAppearanceId = makeId("apr", 910);
+      const s1Ep1Id = at(fixture.season1.episodes, 0).id;
+
+      fixture.castawaysFile.castaways.push({
+        id: unpickedCastawayId,
+        name: "Wanda Unpicked",
+        birthDate: null,
+        wikiPageId: 10910,
+      });
+
+      fixture.season1.appearances.push({
+        id: unpickedAppearanceId,
+        castawayId: unpickedCastawayId,
+        billedName: "Wanda",
+        age: 55,
+        hometown: "Ulysses, PA",
+        occupation: "English Teacher",
+      });
+
+      for (const exit of fixture.season1.exits) {
+        exit.order += 1;
+      }
+
+      fixture.season1.exits.unshift({
+        id: makeId("ext", 910),
+        appearanceId: unpickedAppearanceId,
+        order: 1,
+        kind: "unpicked",
+        episodeId: s1Ep1Id,
+        day: 2,
+        tribalCouncilId: null,
+      });
+
+      const multiPhaseResult = validateDataset(fixture.toFiles());
+
+      expect(Result.isSuccess(multiPhaseResult)).toBe(true);
+
+      // Also passes in a single-phase airing Season (no Phase 2 yet).
+      const singlePhaseCastawayId = makeId("cst", 911);
+      const singlePhaseAppearanceId = makeId("apr", 911);
+      const s2Ep1Id = at(fixture.season2.episodes, 0).id;
+
+      fixture.castawaysFile.castaways.push({
+        id: singlePhaseCastawayId,
+        name: "Jonathan Unpicked",
+        birthDate: null,
+        wikiPageId: 10911,
+      });
+
+      fixture.season2.appearances.push({
+        id: singlePhaseAppearanceId,
+        castawayId: singlePhaseCastawayId,
+        billedName: "Jonathan",
+        age: 23,
+        hometown: "Dallas, TX",
+        occupation: "Sales",
+      });
+
+      for (const exit of fixture.season2.exits) {
+        exit.order += 1;
+      }
+
+      fixture.season2.exits.unshift({
+        id: makeId("ext", 911),
+        appearanceId: singlePhaseAppearanceId,
+        order: 1,
+        kind: "unpicked",
+        episodeId: s2Ep1Id,
+        day: 2,
+        tribalCouncilId: null,
+      });
+
+      const singlePhaseResult = validateDataset(fixture.toFiles());
+
+      expect(Result.isSuccess(singlePhaseResult)).toBe(true);
+    });
+
+    it("rejects an Appearance with no Tribe Memberships whose Phase 1 Exit has a Tribal Council", () => {
+      const fixture = createBaseDatasetFixture();
+      // Zara exited in Phase 1 (Ep 1) at TC 1.
+      const zara = at(fixture.season1.appearances, 5);
+
+      fixture.season1.tribeMemberships = fixture.season1.tribeMemberships.filter(
+        (m) => m.appearanceId !== zara.id,
+      );
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › appearances[5].id",
+          message: expect.stringContaining(zara.id),
+        }),
+      );
+    });
+
+    it("rejects an Appearance with no Tribe Memberships whose non-council Exit is in Phase 2", () => {
+      const fixture = createBaseDatasetFixture();
+      // Eli was medevac'd with no Tribal Council in Ep 2, which starts Phase 2.
+      const eli = at(fixture.season1.appearances, 4);
+
+      fixture.season1.tribeMemberships = fixture.season1.tribeMemberships.filter(
+        (m) => m.appearanceId !== eli.id,
+      );
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › appearances[4].id",
+          message: expect.stringContaining(eli.id),
+        }),
+      );
+    });
+
     it("reports a membership starting after its Appearance's Exit by Episode", () => {
       const fixture = createBaseDatasetFixture();
       const zaraId = at(fixture.season1.appearances, 5).id; // exited in Ep 1
@@ -1045,6 +1183,61 @@ describe("validateDataset", () => {
   });
 
   describe("exit rules", () => {
+    it("accepts every closed ExitKind and rejects 'other' and unknown kinds", () => {
+      const expectedKinds = [
+        "voted_out",
+        "rock_draw",
+        "fire_making",
+        "medevac",
+        "quit",
+        "removed",
+        "past_votes",
+        "tiebreaker_challenge",
+        "coin_flip",
+        "default",
+        "unpicked",
+        "duel",
+        "return_challenge",
+        "switched",
+      ] as const;
+
+      expect(ExitKind.literals).toEqual(expectedKinds);
+
+      for (const kind of expectedKinds) {
+        const fixture = createBaseDatasetFixture();
+
+        at(fixture.season1.exits, 1).kind = kind;
+
+        const result = validateDataset(fixture.toFiles());
+
+        expect(Result.isSuccess(result)).toBe(true);
+      }
+
+      for (const badKind of ["other", "evacuated"]) {
+        const fixture = createBaseDatasetFixture();
+        const [firstExit, ...restExits] = fixture.season1.exits;
+
+        if (firstExit === undefined) {
+          throw new Error("Expected at least one exit in fixture");
+        }
+
+        const seasonWithBadKind = {
+          ...fixture.season1,
+          exits: [{ ...firstExit, kind: badKind }, ...restExits],
+        };
+
+        const violations = expectViolations([
+          { path: "castaways.json", content: fixture.castawaysFile },
+          { path: "seasons/1.json", content: seasonWithBadKind },
+          { path: "seasons/2.json", content: fixture.season2 },
+        ]);
+
+        expect(violations).toContainEqual(
+          expect.objectContaining({ path: "seasons/1.json › exits[0].kind" }),
+        );
+      }
+    });
+
     it("reports gaps in Exit orders", () => {
       const fixture = createBaseDatasetFixture();
 
@@ -1300,6 +1493,30 @@ describe("JSON schema generators", () => {
           properties: {
             kind: {
               enum: ["regular", "recap"],
+            },
+          },
+        },
+      },
+      exits: {
+        items: {
+          properties: {
+            kind: {
+              enum: [
+                "voted_out",
+                "rock_draw",
+                "fire_making",
+                "medevac",
+                "quit",
+                "removed",
+                "past_votes",
+                "tiebreaker_challenge",
+                "coin_flip",
+                "default",
+                "unpicked",
+                "duel",
+                "return_challenge",
+                "switched",
+              ],
             },
           },
         },

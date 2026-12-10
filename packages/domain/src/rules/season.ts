@@ -828,27 +828,81 @@ function validateTribeMemberships(
 ): void {
   const { path, season } = entry;
 
-  // Every Appearance has a membership in the first Phase (ordinal 1).
+  // Every Appearance has a membership in the first Phase (ordinal 1), except one that leaves in
+  // Phase 1 with no Tribal Council and never joins a Tribe (e.g. Season 10's unpicked castaways, #49).
   const firstPhaseItem = index.indexedPhasesByOrdinal.find((item) => item.phase.ordinal === 1);
 
   if (firstPhaseItem !== undefined) {
+    const appearancesWithAnyMembership = new Set<AppearanceId>();
     const appearancesInFirstPhase = new Set<AppearanceId>();
 
     for (const membership of season.tribeMemberships) {
+      appearancesWithAnyMembership.add(membership.appearanceId);
+
       if (membership.phaseId === firstPhaseItem.phase.id) {
         appearancesInFirstPhase.add(membership.appearanceId);
       }
     }
 
+    const firstPhaseStartEpisode = index.episodeById.get(firstPhaseItem.phase.startEpisodeId);
+    const nextPhase = findNextPhase(index.indexedPhasesByOrdinal, firstPhaseItem.phase.ordinal);
+
+    const nextPhaseStartEpisode =
+      nextPhase !== undefined ? index.episodeById.get(nextPhase.startEpisodeId) : undefined;
+
+    const exitedPhase1WithoutCouncil = (appearanceId: AppearanceId): boolean => {
+      const exits = index.exitsByAppearanceId.get(appearanceId);
+
+      if (exits === undefined) {
+        return false;
+      }
+
+      if (nextPhase !== undefined && nextPhaseStartEpisode === undefined) {
+        return false;
+      }
+
+      return exits.some((exit) => {
+        if (exit.tribalCouncilId !== null) {
+          return false;
+        }
+
+        const exitEpisode = index.episodeById.get(exit.episodeId);
+
+        if (exitEpisode === undefined) {
+          return false;
+        }
+
+        if (
+          firstPhaseStartEpisode !== undefined &&
+          exitEpisode.number < firstPhaseStartEpisode.number
+        ) {
+          return false;
+        }
+
+        return (
+          nextPhaseStartEpisode === undefined || exitEpisode.number < nextPhaseStartEpisode.number
+        );
+      });
+    };
+
     for (let i = 0; i < season.appearances.length; i++) {
       const appearance = season.appearances[i];
 
-      if (appearance !== undefined && !appearancesInFirstPhase.has(appearance.id)) {
-        violations.push({
-          path: formatViolationPath(path, `appearances[${i}].id`),
-          message: `Appearance "${appearance.id}" (${appearance.billedName}) has no Tribe Membership in Phase 1 ("${firstPhaseItem.phase.id}")`,
-        });
+      if (appearance === undefined || appearancesInFirstPhase.has(appearance.id)) {
+        continue;
       }
+
+      if (
+        !appearancesWithAnyMembership.has(appearance.id) &&
+        exitedPhase1WithoutCouncil(appearance.id)
+      ) {
+        continue;
+      }
+
+      violations.push({
+        path: formatViolationPath(path, `appearances[${i}].id`),
+        message: `Appearance "${appearance.id}" (${appearance.billedName}) has no Tribe Membership in Phase 1 ("${firstPhaseItem.phase.id}")`,
+      });
     }
   }
 

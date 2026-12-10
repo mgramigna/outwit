@@ -1,4 +1,5 @@
 import type { IdPrefix } from "../src/ids.ts";
+import type { ExitKind } from "../src/tribal-council.ts";
 import type { RawDatasetFile } from "../src/validate.ts";
 
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -92,7 +93,7 @@ export interface MutableExit {
   id: string;
   appearanceId: string;
   order: number;
-  kind: "voted_out" | "rock_draw" | "fire_making" | "medevac" | "quit" | "removed" | "other";
+  kind: ExitKind;
   episodeId: string;
   day: number | null;
   tribalCouncilId: string | null;
