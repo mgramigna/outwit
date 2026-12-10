@@ -697,6 +697,7 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
           [3, "voted_out", 12, true],
           [4, "voted_out", 15, true],
         ]);
+        expect(season.returns).toEqual([]);
 
         // Final Tribal Council collapses spanned jury columns into 1 JuryVote per Juror.
         expect(season.finalTribalCouncil).not.toBeNull();

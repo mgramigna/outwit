@@ -250,6 +250,53 @@ describe("GET /api/openapi.json", () => {
         expect(voteSchema?.properties).not.toHaveProperty("target");
       }),
   );
+
+  it.effect(
+    "documents AppearanceDetail.exits and returns (without exit), EpisodeDetail.returns, and the closed ReturnKind enum",
+    () =>
+      Effect.gen(function* () {
+        const spec = yield* fetchOpenApiSpec;
+        const appearanceDetail = spec.components.schemas["AppearanceDetail"];
+        const episodeDetail = spec.components.schemas["EpisodeDetail"];
+        const expectedReturnKinds = ["duel", "return_challenge", "voted_back", "switched"];
+
+        expect(appearanceDetail).toMatchObject({
+          required: expect.arrayContaining(["exits", "returns"]),
+          properties: {
+            exits: {
+              type: "array",
+              items: { $ref: "#/components/schemas/AppearanceExit" },
+            },
+            returns: {
+              type: "array",
+              items: { $ref: "#/components/schemas/AppearanceReturn" },
+            },
+          },
+        });
+        expect(appearanceDetail?.properties).not.toHaveProperty("exit");
+
+        expect(episodeDetail).toMatchObject({
+          required: expect.arrayContaining(["exits", "returns"]),
+          properties: {
+            returns: {
+              type: "array",
+              items: { $ref: "#/components/schemas/ReturnSummary" },
+            },
+          },
+        });
+
+        for (const schemaName of ["AppearanceReturn", "ReturnSummary"] as const) {
+          expect(spec.components.schemas[schemaName]).toMatchObject({
+            required: expect.arrayContaining(["kind"]),
+            properties: {
+              kind: {
+                enum: expectedReturnKinds,
+              },
+            },
+          });
+        }
+      }),
+  );
 });
 
 describe("query parameters", () => {

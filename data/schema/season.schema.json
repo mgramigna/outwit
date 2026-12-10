@@ -612,6 +612,78 @@
         "additionalProperties": false
       }
     },
+    "returns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^ret_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a ret_ ID (ret_ followed by an uppercase ULID)"
+          },
+          "appearanceId": {
+            "type": "string",
+            "pattern": "^apr_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a apr_ ID (apr_ followed by an uppercase ULID)"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "an integer",
+            "allOf": [
+              {
+                "minimum": 1,
+                "description": "a value greater than or equal to 1"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "duel",
+              "return_challenge",
+              "voted_back",
+              "switched"
+            ]
+          },
+          "episodeId": {
+            "type": "string",
+            "pattern": "^epi_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+            "description": "a epi_ ID (epi_ followed by an uppercase ULID)"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "an integer",
+                "allOf": [
+                  {
+                    "minimum": 1,
+                    "description": "a value greater than or equal to 1"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "appearanceId",
+          "order",
+          "kind",
+          "episodeId",
+          "day"
+        ],
+        "additionalProperties": false
+      }
+    },
     "finalTribalCouncil": {
       "anyOf": [
         {
@@ -716,6 +788,7 @@
     "tribeMemberships",
     "tribalCouncils",
     "exits",
+    "returns",
     "finalTribalCouncil"
   ],
   "additionalProperties": false,

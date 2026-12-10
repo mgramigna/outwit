@@ -14,6 +14,7 @@ export const ID_PREFIXES = [
   "tc",
   "vot",
   "ext",
+  "ret",
   "ftc",
   "jvt",
 ] as const;
@@ -76,6 +77,10 @@ export type VoteId = typeof VoteId.Type;
 export const ExitId = prefixedId("ext").pipe(Schema.brand("ExitId"));
 
 export type ExitId = typeof ExitId.Type;
+
+export const ReturnId = prefixedId("ret").pipe(Schema.brand("ReturnId"));
+
+export type ReturnId = typeof ReturnId.Type;
 
 export const FinalTribalCouncilId = prefixedId("ftc").pipe(Schema.brand("FinalTribalCouncilId"));
 

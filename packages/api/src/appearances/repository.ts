@@ -8,6 +8,8 @@ import {
   PhaseId,
   PhaseKind,
   PositiveInt,
+  ReturnId,
+  ReturnKind,
   SeasonId,
   TribalCouncilId,
   TribeId,
@@ -27,6 +29,7 @@ import {
 import {
   AppearanceDetail,
   AppearanceExit,
+  AppearanceReturn,
   AppearanceTribeMembership,
   type CastawayAppearancesCursorKey,
   type SeasonAppearancesCursorKey,
@@ -100,6 +103,17 @@ const EXIT_COLUMNS = `
   tc.number AS tribalCouncilNumber
 `;
 
+const RETURN_COLUMNS = `
+  r.id,
+  r.appearance_id AS appearanceId,
+  r.kind,
+  r.return_order AS "order",
+  r.day,
+  ep.id AS episodeId,
+  ep.number AS episodeNumber,
+  ep.title AS episodeTitle
+`;
+
 const TRIBE_MEMBERSHIP_COLUMNS = `
   tm.id,
   tm.appearance_id AS appearanceId,
@@ -165,6 +179,19 @@ const ExitRow = Schema.Struct({
 
 interface ExitRow extends Schema.Schema.Type<typeof ExitRow> {}
 
+const ReturnRow = Schema.Struct({
+  id: ReturnId,
+  appearanceId: AppearanceId,
+  kind: ReturnKind,
+  order: PositiveInt,
+  day: Schema.NullOr(PositiveInt),
+  episodeId: EpisodeId,
+  episodeNumber: PositiveInt,
+  episodeTitle: Schema.NullOr(Schema.String),
+});
+
+interface ReturnRow extends Schema.Schema.Type<typeof ReturnRow> {}
+
 const TribeMembershipRow = Schema.Struct({
   id: TribeMembershipId,
   appearanceId: AppearanceId,
@@ -200,6 +227,19 @@ const toAppearanceExit = (row: ExitRow): AppearanceExit =>
         : null,
   });
 
+const toAppearanceReturn = (row: ReturnRow): AppearanceReturn =>
+  AppearanceReturn.make({
+    id: row.id,
+    kind: row.kind,
+    order: row.order,
+    day: row.day,
+    episode: EpisodeSummary.make({
+      id: row.episodeId,
+      number: row.episodeNumber,
+      title: row.episodeTitle,
+    }),
+  });
+
 const toAppearanceTribeMembership = (row: TribeMembershipRow): AppearanceTribeMembership =>
   AppearanceTribeMembership.make({
     id: row.id,
@@ -224,7 +264,8 @@ const toAppearanceTribeMembership = (row: TribeMembershipRow): AppearanceTribeMe
 
 const toAppearanceDetail = (
   row: AppearanceRow,
-  exit: AppearanceExit | null,
+  exits: ReadonlyArray<AppearanceExit>,
+  returns: ReadonlyArray<AppearanceReturn>,
   tribeMemberships: ReadonlyArray<AppearanceTribeMembership>,
 ): AppearanceDetail =>
   AppearanceDetail.make({
@@ -248,21 +289,10 @@ const toAppearanceDetail = (
     isWinner: row.isWinner,
     isJuror: row.isJuror,
     isReturnee: row.isReturnee,
-    exit,
+    exits,
+    returns,
     tribeMemberships,
   });
-
-const indexExitsByAppearance = (
-  rows: ReadonlyArray<ExitRow>,
-): ReadonlyMap<AppearanceId, AppearanceExit> => {
-  const byAppearance = new Map<AppearanceId, AppearanceExit>();
-
-  for (const row of rows) {
-    byAppearance.set(row.appearanceId, toAppearanceExit(row));
-  }
-
-  return byAppearance;
-};
 
 export const AppearanceRepositoryLive = Layer.effect(
   AppearanceRepository,
@@ -315,6 +345,20 @@ export const AppearanceRepositoryLive = Layer.effect(
         JOIN episode ep ON ep.id = e.episode_id
         LEFT JOIN tribal_council tc ON tc.id = e.tribal_council_id
         WHERE a.castaway_id = ${castawayId}
+        ORDER BY e.exit_order, e.id
+      `,
+    });
+
+    const listReturnsByCastaway = SqlSchema.findAll({
+      Request: CastawayId,
+      Result: ReturnRow,
+      execute: (castawayId) => sql`
+        SELECT ${sql.literal(RETURN_COLUMNS)}
+        FROM return r
+        JOIN appearance a ON a.id = r.appearance_id
+        JOIN episode ep ON ep.id = r.episode_id
+        WHERE a.castaway_id = ${castawayId}
+        ORDER BY r.return_order, r.id
       `,
     });
 
@@ -367,6 +411,19 @@ export const AppearanceRepositoryLive = Layer.effect(
         JOIN episode ep ON ep.id = e.episode_id
         LEFT JOIN tribal_council tc ON tc.id = e.tribal_council_id
         WHERE e.season_id = ${seasonId}
+        ORDER BY e.exit_order, e.id
+      `,
+    });
+
+    const listReturnsBySeason = SqlSchema.findAll({
+      Request: SeasonId,
+      Result: ReturnRow,
+      execute: (seasonId) => sql`
+        SELECT ${sql.literal(RETURN_COLUMNS)}
+        FROM return r
+        JOIN episode ep ON ep.id = r.episode_id
+        WHERE r.season_id = ${seasonId}
+        ORDER BY r.return_order, r.id
       `,
     });
 
@@ -396,7 +453,7 @@ export const AppearanceRepositoryLive = Layer.effect(
       `,
     });
 
-    const findExitByAppearanceId = SqlSchema.findOneOption({
+    const listExitsByAppearanceId = SqlSchema.findAll({
       Request: AppearanceId,
       Result: ExitRow,
       execute: (id) => sql`
@@ -405,6 +462,19 @@ export const AppearanceRepositoryLive = Layer.effect(
         JOIN episode ep ON ep.id = e.episode_id
         LEFT JOIN tribal_council tc ON tc.id = e.tribal_council_id
         WHERE e.appearance_id = ${id}
+        ORDER BY e.exit_order, e.id
+      `,
+    });
+
+    const listReturnsByAppearanceId = SqlSchema.findAll({
+      Request: AppearanceId,
+      Result: ReturnRow,
+      execute: (id) => sql`
+        SELECT ${sql.literal(RETURN_COLUMNS)}
+        FROM return r
+        JOIN episode ep ON ep.id = r.episode_id
+        WHERE r.appearance_id = ${id}
+        ORDER BY r.return_order, r.id
       `,
     });
 
@@ -425,11 +495,12 @@ export const AppearanceRepositoryLive = Layer.effect(
     const listByCastaway = Effect.fn("AppearanceRepository.listByCastaway")(function* (
       query: CastawayAppearancesQuery,
     ) {
-      const [castaway, appearanceRows, exitRows, membershipRows] = yield* Effect.all(
+      const [castaway, appearanceRows, exitRows, returnRows, membershipRows] = yield* Effect.all(
         [
           findCastawayExists(query.castawayId),
           listCastawayAppearances(query),
           listExitsByCastaway(query.castawayId),
+          listReturnsByCastaway(query.castawayId),
           listMembershipsByCastaway(query.castawayId),
         ],
         { concurrency: "unbounded" },
@@ -439,14 +510,16 @@ export const AppearanceRepositoryLive = Layer.effect(
         return Option.none();
       }
 
-      const exitsByAppearance = indexExitsByAppearance(exitRows);
+      const exitsByAppearance = Arr.groupBy(exitRows, (row) => row.appearanceId);
+      const returnsByAppearance = Arr.groupBy(returnRows, (row) => row.appearanceId);
       const membershipsByAppearance = Arr.groupBy(membershipRows, (row) => row.appearanceId);
 
       return Option.some(
         appearanceRows.map((row) =>
           toAppearanceDetail(
             row,
-            exitsByAppearance.get(row.id) ?? null,
+            (exitsByAppearance[row.id] ?? []).map(toAppearanceExit),
+            (returnsByAppearance[row.id] ?? []).map(toAppearanceReturn),
             (membershipsByAppearance[row.id] ?? []).map(toAppearanceTribeMembership),
           ),
         ),
@@ -456,11 +529,12 @@ export const AppearanceRepositoryLive = Layer.effect(
     const listBySeason = Effect.fn("AppearanceRepository.listBySeason")(function* (
       query: SeasonAppearancesQuery,
     ) {
-      const [season, appearanceRows, exitRows, membershipRows] = yield* Effect.all(
+      const [season, appearanceRows, exitRows, returnRows, membershipRows] = yield* Effect.all(
         [
           findSeasonExists(query.seasonId),
           listSeasonAppearances(query),
           listExitsBySeason(query.seasonId),
+          listReturnsBySeason(query.seasonId),
           listMembershipsBySeason(query.seasonId),
         ],
         { concurrency: "unbounded" },
@@ -470,7 +544,8 @@ export const AppearanceRepositoryLive = Layer.effect(
         return Option.none();
       }
 
-      const exitsByAppearance = indexExitsByAppearance(exitRows);
+      const exitsByAppearance = Arr.groupBy(exitRows, (row) => row.appearanceId);
+      const returnsByAppearance = Arr.groupBy(returnRows, (row) => row.appearanceId);
       const membershipsByAppearance = Arr.groupBy(membershipRows, (row) => row.appearanceId);
 
       return Option.some(
@@ -478,7 +553,8 @@ export const AppearanceRepositoryLive = Layer.effect(
           sortKey: row.bootOrder,
           appearance: toAppearanceDetail(
             row,
-            exitsByAppearance.get(row.id) ?? null,
+            (exitsByAppearance[row.id] ?? []).map(toAppearanceExit),
+            (returnsByAppearance[row.id] ?? []).map(toAppearanceReturn),
             (membershipsByAppearance[row.id] ?? []).map(toAppearanceTribeMembership),
           ),
         })),
@@ -486,15 +562,21 @@ export const AppearanceRepositoryLive = Layer.effect(
     });
 
     const findById = Effect.fn("AppearanceRepository.findById")(function* (id: AppearanceId) {
-      const [appearance, exit, membershipRows] = yield* Effect.all(
-        [findAppearanceById(id), findExitByAppearanceId(id), listMembershipsByAppearanceId(id)],
+      const [appearance, exitRows, returnRows, membershipRows] = yield* Effect.all(
+        [
+          findAppearanceById(id),
+          listExitsByAppearanceId(id),
+          listReturnsByAppearanceId(id),
+          listMembershipsByAppearanceId(id),
+        ],
         { concurrency: "unbounded" },
       ).pipe(persistenceError("AppearanceRepository.findById"));
 
       return Option.map(appearance, (row) =>
         toAppearanceDetail(
           row,
-          Option.getOrNull(Option.map(exit, toAppearanceExit)),
+          exitRows.map(toAppearanceExit),
+          returnRows.map(toAppearanceReturn),
           membershipRows.map(toAppearanceTribeMembership),
         ),
       );

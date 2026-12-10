@@ -7,7 +7,7 @@ import {
   InvalidRequestProblemSchema,
   NotFoundProblemSchema,
 } from "../http/problems.ts";
-import { ExitSummary, SeasonSummary, TribalCouncilSummary } from "../summaries.ts";
+import { ExitSummary, ReturnSummary, SeasonSummary, TribalCouncilSummary } from "../summaries.ts";
 
 export const EpisodeDetail = Schema.Struct({
   id: Episode.fields.id,
@@ -18,6 +18,7 @@ export const EpisodeDetail = Schema.Struct({
   airDate: Episode.fields.airDate,
   tribalCouncils: Schema.Array(TribalCouncilSummary),
   exits: Schema.Array(ExitSummary),
+  returns: Schema.Array(ReturnSummary),
 }).annotate({ identifier: "EpisodeDetail" });
 
 export interface EpisodeDetail extends Schema.Schema.Type<typeof EpisodeDetail> {}

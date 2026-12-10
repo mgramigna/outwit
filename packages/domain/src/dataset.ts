@@ -4,7 +4,7 @@ import { Castaway } from "./castaway.ts";
 import { Episode } from "./episode.ts";
 import { FinalTribalCouncil } from "./final-tribal-council.ts";
 import { Season } from "./season.ts";
-import { Exit, TribalCouncil } from "./tribal-council.ts";
+import { Exit, Return, TribalCouncil } from "./tribal-council.ts";
 import { Phase, Tribe, TribeMembership } from "./tribes.ts";
 
 // The import contract (#14): what hand-written fixtures and, later, the scraper produce.
@@ -37,6 +37,7 @@ export const SeasonDataset = Season.pipe(
     tribeMemberships: Schema.Array(TribeMembership),
     tribalCouncils: Schema.Array(TribalCouncil),
     exits: Schema.Array(Exit),
+    returns: Schema.Array(Return),
     finalTribalCouncil: Schema.NullOr(FinalTribalCouncil),
   }),
 );

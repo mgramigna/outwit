@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Result } from "effect";
 import { deriveDataset, validateDataset, type Dataset } from "../src/index.ts";
-import { createBaseDatasetFixture, makeId } from "./fixtures.ts";
+import { at, createBaseDatasetFixture, makeId } from "./fixtures.ts";
 
 function validatedDatasetFrom(
   files: ReturnType<ReturnType<typeof createBaseDatasetFixture>["toFiles"]>,
@@ -322,5 +322,334 @@ describe("deriveDataset", () => {
     expect(byName.get("Tide")).toBe(2);
     // Atoll first appears in Phase 3 (merged) -> 3
     expect(byName.get("Atoll")).toBe(3);
+  });
+
+  it("places a Redemption Island returnee voted out again by their later vote-out and ignores a subsequent duel loss", () => {
+    const fixture = createBaseDatasetFixture();
+    // Base Season 1 (cast of 6): Zara (order 1, Ep 1), Eli (order 2, Ep 2), Devon (order 3, Ep 3).
+    // Zara wins a duel and Returns in Ep 3 (order 3), Devon is voted out at TC 2 (order 4),
+    // Zara is voted out again at a new TC 3 in Ep 3 (order 5), and later loses an RI duel in Ep 4 (order 6).
+    const zara = at(fixture.season1.appearances, 5);
+    const devon = at(fixture.season1.appearances, 3);
+    const eli = at(fixture.season1.appearances, 4);
+    const alice = at(fixture.season1.appearances, 0);
+    const ep3 = at(fixture.season1.episodes, 2);
+    const ep4 = at(fixture.season1.episodes, 3);
+    const mergePhase = at(fixture.season1.phases, 2);
+    const atollTribe = at(fixture.season1.tribes, 3);
+    const tc3Id = makeId("tc", 199);
+
+    at(fixture.season1.exits, 2).order = 4; // Devon voted out at order 4
+    fixture.season1.returns.push({
+      id: makeId("ret", 101),
+      appearanceId: zara.id,
+      order: 3,
+      kind: "duel",
+      episodeId: ep3.id,
+      day: 9,
+    });
+    fixture.season1.tribeMemberships.push({
+      id: makeId("mbr", 199),
+      appearanceId: zara.id,
+      phaseId: mergePhase.id,
+      tribeId: atollTribe.id,
+      startEpisodeId: null,
+    });
+    fixture.season1.tribalCouncils.push({
+      id: tc3Id,
+      number: 3,
+      episodeId: ep3.id,
+      day: 11,
+      tribeIds: [atollTribe.id],
+      votes: [
+        {
+          id: makeId("vot", 199),
+          round: 1,
+          voterId: alice.id,
+          targetIds: [zara.id],
+          nullified: false,
+        },
+      ],
+    });
+    fixture.season1.exits.push(
+      {
+        id: makeId("ext", 198),
+        appearanceId: zara.id,
+        order: 5,
+        kind: "voted_out",
+        episodeId: ep3.id,
+        day: 11,
+        tribalCouncilId: tc3Id,
+      },
+      {
+        id: makeId("ext", 199),
+        appearanceId: zara.id,
+        order: 6,
+        kind: "duel",
+        episodeId: ep4.id,
+        day: 12,
+        tribalCouncilId: null,
+      },
+    );
+
+    const derived = deriveDataset(validatedDatasetFrom(fixture.toFiles()));
+    const season1 = at(derived.seasons, 0);
+    const byName = new Map(season1.appearances.map((a) => [a.billedName, a]));
+
+    // Last game-Exit order: Eli (2) -> Devon (4) -> Zara (5). Zara's duel loss (6) is ignored.
+    expect(byName.get(eli.billedName)).toMatchObject({
+      placement: 6,
+      bootOrder: 1,
+      isFinalist: false,
+    });
+    expect(byName.get(devon.billedName)).toMatchObject({
+      placement: 5,
+      bootOrder: 2,
+      isFinalist: false,
+    });
+    expect(byName.get(zara.billedName)).toMatchObject({
+      placement: 4,
+      bootOrder: 3,
+      isFinalist: false,
+    });
+    expect(byName.get("Alice Chen")).toMatchObject({
+      placement: 1,
+      bootOrder: 6,
+      isFinalist: true,
+      isWinner: true,
+    });
+  });
+
+  it("places an Edge of Extinction loser by their original vote-out, not their return_challenge Exit", () => {
+    const fixture = createBaseDatasetFixture();
+    // Zara voted out at order 1 (Ep 1), Eli medevac'd at order 2 (Ep 2), Devon voted out at order 3 (Ep 3).
+    // Zara loses the EoE return challenge at order 4 (Ep 4) -> still places 6th (bootOrder 1)!
+    const zara = at(fixture.season1.appearances, 5);
+    const eli = at(fixture.season1.appearances, 4);
+    const devon = at(fixture.season1.appearances, 3);
+    const ep4 = at(fixture.season1.episodes, 3);
+
+    fixture.season1.exits.push({
+      id: makeId("ext", 299),
+      appearanceId: zara.id,
+      order: 4,
+      kind: "return_challenge",
+      episodeId: ep4.id,
+      day: 11,
+      tribalCouncilId: null,
+    });
+
+    const derived = deriveDataset(validatedDatasetFrom(fixture.toFiles()));
+    const season1 = at(derived.seasons, 0);
+    const byName = new Map(season1.appearances.map((a) => [a.billedName, a]));
+
+    expect(byName.get(zara.billedName)).toMatchObject({
+      placement: 6,
+      bootOrder: 1,
+      isFinalist: false,
+    });
+    expect(byName.get(eli.billedName)).toMatchObject({
+      placement: 5,
+      bootOrder: 2,
+      isFinalist: false,
+    });
+    expect(byName.get(devon.billedName)).toMatchObject({
+      placement: 4,
+      bootOrder: 3,
+      isFinalist: false,
+    });
+  });
+
+  it("treats a returned Appearance with no later Exit as a Finalist placed by Jury Votes", () => {
+    const fixture = createBaseDatasetFixture();
+    // Zara voted out at order 1 (Ep 1), returns via voted_back at order 3 (Ep 3), joins Atoll.
+    // Devon is voted out at order 4 (Ep 3). Now Final 4: Alice (2 votes), Zara (1 vote), Bob (0), Cara (0).
+    // Only Eli (order 2) and Devon (order 4) end out of the game -> placements 6 & 5 (bootOrder 1 & 2).
+    const zara = at(fixture.season1.appearances, 5);
+    const alice = at(fixture.season1.appearances, 0);
+    const bob = at(fixture.season1.appearances, 1);
+    const cara = at(fixture.season1.appearances, 2);
+    const devon = at(fixture.season1.appearances, 3);
+    const eli = at(fixture.season1.appearances, 4);
+    const ep3 = at(fixture.season1.episodes, 2);
+    const mergePhase = at(fixture.season1.phases, 2);
+    const atollTribe = at(fixture.season1.tribes, 3);
+
+    at(fixture.season1.exits, 2).order = 4;
+    fixture.season1.returns.push({
+      id: makeId("ret", 301),
+      appearanceId: zara.id,
+      order: 3,
+      kind: "voted_back",
+      episodeId: ep3.id,
+      day: 9,
+    });
+    fixture.season1.tribeMemberships.push({
+      id: makeId("mbr", 301),
+      appearanceId: zara.id,
+      phaseId: mergePhase.id,
+      tribeId: atollTribe.id,
+      startEpisodeId: null,
+    });
+
+    if (fixture.season1.finalTribalCouncil === null) {
+      throw new Error("Expected FTC");
+    }
+
+    // Vote out Bob at TC 3 so we have Final 3 (Alice, Zara, Cara) with 3 Jurors (Eli, Devon, Bob).
+    const tc3Id = makeId("tc", 301);
+
+    fixture.season1.tribalCouncils.push({
+      id: tc3Id,
+      number: 3,
+      episodeId: ep3.id,
+      day: 11,
+      tribeIds: [atollTribe.id],
+      votes: [
+        {
+          id: makeId("vot", 301),
+          round: 1,
+          voterId: zara.id,
+          targetIds: [bob.id],
+          nullified: false,
+        },
+      ],
+    });
+    fixture.season1.exits.push({
+      id: makeId("ext", 301),
+      appearanceId: bob.id,
+      order: 5,
+      kind: "voted_out",
+      episodeId: ep3.id,
+      day: 11,
+      tribalCouncilId: tc3Id,
+    });
+    fixture.season1.finalTribalCouncil.juryVotes = [
+      { id: makeId("jvt", 301), jurorId: eli.id, finalistId: alice.id },
+      { id: makeId("jvt", 302), jurorId: devon.id, finalistId: alice.id },
+      { id: makeId("jvt", 303), jurorId: bob.id, finalistId: zara.id },
+    ];
+
+    const derived = deriveDataset(validatedDatasetFrom(fixture.toFiles()));
+    const season1 = at(derived.seasons, 0);
+    const byName = new Map(season1.appearances.map((a) => [a.billedName, a]));
+
+    expect(byName.get(eli.billedName)).toMatchObject({ placement: 6, bootOrder: 1 });
+    expect(byName.get(devon.billedName)).toMatchObject({ placement: 5, bootOrder: 2 });
+    expect(byName.get(bob.billedName)).toMatchObject({ placement: 4, bootOrder: 3 });
+    expect(byName.get(cara.billedName)).toMatchObject({
+      placement: 3,
+      bootOrder: 4,
+      isFinalist: true,
+      isWinner: false,
+    });
+    expect(byName.get(zara.billedName)).toMatchObject({
+      placement: 2,
+      bootOrder: 5,
+      isFinalist: true,
+      isWinner: false,
+    });
+    expect(byName.get(alice.billedName)).toMatchObject({
+      placement: 1,
+      bootOrder: 6,
+      isFinalist: true,
+      isWinner: true,
+    });
+  });
+
+  it("derives placement 1, bootOrder last, isFinalist, and isWinner for a returnee Winner", () => {
+    const fixture = createBaseDatasetFixture();
+    // Zara voted out at order 1 (Ep 1), returns via return_challenge at order 3 (Ep 3), wins FTC!
+    // Vote out Bob at order 5 so Final 3 is Zara (2 votes, Winner), Alice (1 vote, 2nd), Cara (0 votes, 3rd).
+    const zara = at(fixture.season1.appearances, 5);
+    const alice = at(fixture.season1.appearances, 0);
+    const bob = at(fixture.season1.appearances, 1);
+    const cara = at(fixture.season1.appearances, 2);
+    const devon = at(fixture.season1.appearances, 3);
+    const eli = at(fixture.season1.appearances, 4);
+    const ep3 = at(fixture.season1.episodes, 2);
+    const mergePhase = at(fixture.season1.phases, 2);
+    const atollTribe = at(fixture.season1.tribes, 3);
+    const tc3Id = makeId("tc", 401);
+
+    at(fixture.season1.exits, 2).order = 4;
+    fixture.season1.returns.push({
+      id: makeId("ret", 401),
+      appearanceId: zara.id,
+      order: 3,
+      kind: "return_challenge",
+      episodeId: ep3.id,
+      day: 9,
+    });
+    fixture.season1.tribeMemberships.push({
+      id: makeId("mbr", 401),
+      appearanceId: zara.id,
+      phaseId: mergePhase.id,
+      tribeId: atollTribe.id,
+      startEpisodeId: null,
+    });
+    fixture.season1.tribalCouncils.push({
+      id: tc3Id,
+      number: 3,
+      episodeId: ep3.id,
+      day: 11,
+      tribeIds: [atollTribe.id],
+      votes: [
+        {
+          id: makeId("vot", 401),
+          round: 1,
+          voterId: zara.id,
+          targetIds: [bob.id],
+          nullified: false,
+        },
+      ],
+    });
+    fixture.season1.exits.push({
+      id: makeId("ext", 401),
+      appearanceId: bob.id,
+      order: 5,
+      kind: "voted_out",
+      episodeId: ep3.id,
+      day: 11,
+      tribalCouncilId: tc3Id,
+    });
+
+    if (fixture.season1.finalTribalCouncil === null) {
+      throw new Error("Expected FTC");
+    }
+
+    fixture.season1.finalTribalCouncil.winnerId = zara.id;
+    fixture.season1.finalTribalCouncil.juryVotes = [
+      { id: makeId("jvt", 401), jurorId: eli.id, finalistId: zara.id },
+      { id: makeId("jvt", 402), jurorId: devon.id, finalistId: zara.id },
+      { id: makeId("jvt", 403), jurorId: bob.id, finalistId: alice.id },
+    ];
+
+    const derived = deriveDataset(validatedDatasetFrom(fixture.toFiles()));
+    const season1 = at(derived.seasons, 0);
+    const byName = new Map(season1.appearances.map((a) => [a.billedName, a]));
+
+    expect(byName.get(eli.billedName)).toMatchObject({ placement: 6, bootOrder: 1 });
+    expect(byName.get(devon.billedName)).toMatchObject({ placement: 5, bootOrder: 2 });
+    expect(byName.get(bob.billedName)).toMatchObject({ placement: 4, bootOrder: 3 });
+    expect(byName.get(cara.billedName)).toMatchObject({
+      placement: 3,
+      bootOrder: 4,
+      isFinalist: true,
+      isWinner: false,
+    });
+    expect(byName.get(alice.billedName)).toMatchObject({
+      placement: 2,
+      bootOrder: 5,
+      isFinalist: true,
+      isWinner: false,
+    });
+    expect(byName.get(zara.billedName)).toMatchObject({
+      placement: 1,
+      bootOrder: 6,
+      isFinalist: true,
+      isWinner: true,
+      isJuror: false,
+    });
   });
 });

@@ -7,6 +7,8 @@ import {
   PhaseId,
   PhaseKind,
   PositiveInt,
+  ReturnId,
+  ReturnKind,
   SeasonId,
   TribalCouncilId,
   TribeId,
@@ -80,3 +82,14 @@ export const ExitSummary = Schema.Struct({
 }).annotate({ identifier: "ExitSummary" });
 
 export interface ExitSummary extends Schema.Schema.Type<typeof ExitSummary> {}
+
+export const ReturnSummary = Schema.Struct({
+  id: ReturnId,
+  appearance: AppearanceSummary,
+  kind: ReturnKind,
+  order: PositiveInt,
+  day: Schema.NullOr(PositiveInt),
+  episode: EpisodeSummary,
+}).annotate({ identifier: "ReturnSummary" });
+
+export interface ReturnSummary extends Schema.Schema.Type<typeof ReturnSummary> {}
