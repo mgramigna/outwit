@@ -3,7 +3,7 @@ import { ExtractError } from "../errors.ts";
 import { type HtmlDocument, type HtmlElement, HtmlParser } from "../html/parser.ts";
 import { parsePlainFinish } from "./finish.ts";
 import { expandTable, type GridCell, headerPaths } from "./grid.ts";
-import { CastRow, CastTribeCell, type PageSource } from "./schema.ts";
+import { CastLink, CastRow, CastTribeCell, type PageSource } from "./schema.ts";
 
 const PLAIN_PHASE_LABELS = new Set(["Original", "Merged"]);
 
@@ -381,6 +381,132 @@ const readCastTribeCell = Effect.fn("Extract.readCastTribeCell")(function* (
     name,
     status: null,
   });
+});
+
+const findContestantNameCol = Effect.fn("Extract.findContestantNameCol")(function* (
+  paths: ReadonlyArray<string>,
+  source: PageSource,
+): Effect.fn.Return<number, ExtractError> {
+  const contestantCols: Array<number> = [];
+
+  for (let col = 0; col < paths.length; col++) {
+    if (paths[col] === "Contestant") {
+      contestantCols.push(col);
+    }
+  }
+
+  // The Contestant header spans thumbnail (col 0) and name/bio (col 1).
+  if (contestantCols.length !== 2) {
+    return yield* new ExtractError({
+      kind: "unknown_header",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: "header",
+      detail: `Expected 2 "Contestant" columns (thumbnail + bio), found ${contestantCols.length}`,
+    });
+  }
+
+  return contestantCols[1]!;
+});
+
+export const extractCastLinks = Effect.fn("Extract.extractCastLinks")(function* (
+  html: string,
+  source: PageSource,
+): Effect.fn.Return<ReadonlyArray<CastLink>, ExtractError, HtmlParser> {
+  const parser = yield* HtmlParser;
+
+  const doc = yield* parser.parseDocument(html).pipe(
+    Effect.mapError(
+      (cause) =>
+        new ExtractError({
+          kind: "html_parse",
+          table: "cast",
+          page: source.page,
+          revId: source.revId,
+          cell: "document",
+          detail: cause.detail,
+          cause,
+        }),
+    ),
+  );
+
+  const table = yield* locateCastTable(doc, source);
+  const expanded = yield* expandTable(table, { table: "cast", source });
+
+  if (expanded.rows.length < 3) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: "header",
+      detail: `Cast table has only ${expanded.rows.length} row(s); expected 2 header rows plus castaway rows`,
+    });
+  }
+
+  const paths = headerPaths(expanded.rows, 2);
+  const nameCol = yield* findContestantNameCol(paths, source);
+  const links: Array<CastLink> = [];
+
+  for (let rowIndex = 2; rowIndex < expanded.rows.length; rowIndex++) {
+    const row = expanded.rows[rowIndex]!;
+    const nameCell = row[nameCol];
+
+    // An empty trailing <tr> covered entirely by clamped rowspans carries no originating cells.
+    if (
+      (nameCell === undefined || nameCell.origin.row !== rowIndex) &&
+      row.every((cell) => cell === undefined || cell.origin.row !== rowIndex)
+    ) {
+      continue;
+    }
+
+    if (nameCell === undefined || nameCell.origin.row !== rowIndex) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "cast",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${rowIndex} col ${nameCol}`,
+        detail: "Cast row is missing an originating Contestant name cell",
+      });
+    }
+
+    const page = nameCell.links[0];
+
+    if (page === undefined || page === "") {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "cast",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${rowIndex} col ${nameCol}`,
+        detail: `Contestant cell "${nameCell.text}" has no wiki page link`,
+      });
+    }
+
+    links.push(
+      CastLink.make({
+        row: rowIndex,
+        col: nameCol,
+        cell: `row ${rowIndex} (${page}) col ${nameCol}`,
+        link: page,
+      }),
+    );
+  }
+
+  if (links.length === 0) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: "body",
+      detail: "Cast table has no castaway rows",
+    });
+  }
+
+  return links;
 });
 
 export const extractCastTable = Effect.fn("Extract.extractCastTable")(function* (

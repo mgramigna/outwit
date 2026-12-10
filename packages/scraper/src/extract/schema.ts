@@ -1,4 +1,4 @@
-import { EpisodeKind, NonNegativeInt, PositiveInt } from "@outwit/domain";
+import { CalendarDate, EpisodeKind, NonNegativeInt, PositiveInt } from "@outwit/domain";
 import { Schema } from "effect";
 
 export const PageSource = Schema.Struct({
@@ -47,6 +47,21 @@ export const CastTribeCell = Schema.Struct({
 });
 
 export interface CastTribeCell extends Schema.Schema.Type<typeof CastTribeCell> {}
+
+export const CastLink = Schema.Struct({
+  row: PositiveInt,
+  col: NonNegativeInt,
+  cell: Schema.NonEmptyString,
+  link: Schema.NonEmptyString,
+});
+
+export interface CastLink extends Schema.Schema.Type<typeof CastLink> {}
+
+export const CastawayInfobox = Schema.Struct({
+  birthDate: Schema.NullOr(CalendarDate),
+});
+
+export interface CastawayInfobox extends Schema.Schema.Type<typeof CastawayInfobox> {}
 
 export const CastRow = Schema.Struct({
   row: PositiveInt,

@@ -188,7 +188,7 @@ export class HtmlParseError extends Schema.TaggedError<
   }
 }
 
-export const ExtractTableKind = Schema.Literals(["cast", "epguide", "votetable"]);
+export const ExtractTableKind = Schema.Literals(["cast", "epguide", "votetable", "infobox"]);
 
 export type ExtractTableKind = typeof ExtractTableKind.Type;
 
@@ -216,6 +216,30 @@ export class ExtractError extends Schema.TaggedError<
   cause: Schema.optionalKey(Schema.Defect()),
 }) {
   override get [CliError.userMessage](): string {
-    return `Extract error [${this.kind}] in ${this.table} table (${this.page} @ rev ${this.revId}, ${this.cell}): ${this.detail}`;
+    return `Extract error [${this.kind}] in ${this.table} (${this.page} @ rev ${this.revId}, ${this.cell}): ${this.detail}`;
+  }
+}
+
+export const CastawayLinkErrorKind = Schema.Literals(["missing_page", "non_castaway_page"]);
+
+export type CastawayLinkErrorKind = typeof CastawayLinkErrorKind.Type;
+
+export class CastawayLinkError extends Schema.TaggedError<
+  CastawayLinkError,
+  { readonly brand: unique symbol }
+>()("CastawayLinkError", {
+  kind: CastawayLinkErrorKind,
+  page: Schema.NonEmptyString,
+  revId: PositiveInt,
+  cell: Schema.NonEmptyString,
+  link: Schema.NonEmptyString,
+  resolvedTitle: Schema.String,
+  detail: Schema.String,
+}) {
+  override get [CliError.userMessage](): string {
+    const redirectNote =
+      this.resolvedTitle === this.link ? "" : ` (resolved to "${this.resolvedTitle}")`;
+
+    return `Castaway link error [${this.kind}] (${this.page} @ rev ${this.revId}, ${this.cell}): link "${this.link}"${redirectNote} — ${this.detail}`;
   }
 }

@@ -1,9 +1,12 @@
 import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
-import { Duration, Effect, Exit, Fiber, FileSystem } from "effect";
+import { Duration, Effect, Exit, Fiber, FileSystem, Path, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import {
+  CASTAWAY_INFOBOX_TEMPLATE,
   runScraperCli,
+  SeasonManifest,
+  sha1Hex,
   WIKI_POLICY,
   WikiChallengeError,
   WikiClient,
@@ -12,14 +15,18 @@ import {
 import {
   handleMediaWikiApi,
   jsonWebResponse,
+  makeCastawayPage,
   makeCliTestEnv,
   makeFakeWikiState,
   makeSeasonPages,
+  makeSeasonWithSharedPages,
   runWithTestClock,
   textWebResponse,
   transportError,
   truncatedWebResponse,
 } from "./support/fake-wiki.ts";
+
+const SeasonManifestFromJson = Schema.fromJsonString(SeasonManifest);
 
 describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
   it.effect("sends requests serially at most once per second under TestClock", () =>
@@ -182,24 +189,50 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
         Effect.gen(function* () {
           const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
           const state = makeFakeWikiState({ pages });
-          let injectChallenge = false;
 
           const env = yield* makeCliTestEnv({
-            responder: (req, url) =>
-              Effect.succeed(
-                injectChallenge ? scenario.respond(req) : handleMediaWikiApi(state, req, url),
-              ),
+            responder: (req) => Effect.succeed(scenario.respond(req)),
           });
 
-          const addExit = yield* runWithTestClock(
-            runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
-          );
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const seasonsDir = path.join(env.sourcesDir, "seasons");
 
-          expect(Exit.isSuccess(addExit)).toBe(true);
+          yield* fs.makeDirectory(seasonsDir, { recursive: true });
 
-          const requestsBeforeFetch = (yield* env.http.requests).length;
+          const manifest = SeasonManifest.make({
+            season: 1,
+            pages: [
+              {
+                role: "season",
+                title: pages[0]!.title,
+                pageId: pages[0]!.pageId,
+                revId: pages[0]!.revId,
+                sha1: sha1Hex(pages[0]!.wikitext),
+                revTimestamp: pages[0]!.revTimestamp,
+              },
+              {
+                role: "epguide",
+                title: pages[1]!.title,
+                pageId: pages[1]!.pageId,
+                revId: pages[1]!.revId,
+                sha1: sha1Hex(pages[1]!.wikitext),
+                revTimestamp: pages[1]!.revTimestamp,
+              },
+              {
+                role: "votetable",
+                title: pages[2]!.title,
+                pageId: pages[2]!.pageId,
+                revId: pages[2]!.revId,
+                sha1: sha1Hex(pages[2]!.wikitext),
+                revTimestamp: pages[2]!.revTimestamp,
+              },
+            ],
+          });
 
-          injectChallenge = true;
+          const encoded = yield* Schema.encodeEffect(SeasonManifestFromJson)(manifest);
+
+          yield* fs.writeFileString(path.join(seasonsDir, "1.json"), `${encoded}\n`);
 
           const fetchExit = yield* runWithTestClock(
             runScraperCli(["fetch"]).pipe(Effect.provide(env.layer)),
@@ -222,9 +255,8 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
           }
 
           // Exactly one attempt was made during fetch — zero retries.
-          expect((yield* env.http.requests).length - requestsBeforeFetch).toBe(1);
-
-          const fs = yield* FileSystem.FileSystem;
+          expect(yield* env.http.requests).toHaveLength(1);
+          expect(state.pagesByTitle.size).toBe(3);
 
           expect(yield* fs.exists(env.cacheDir)).toBe(false);
         }).pipe(Effect.provide(NodeServices.layer)),
@@ -235,8 +267,8 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
   it.effect("retries 5xx up to 3 attempts with exponential backoff and succeeds on the 3rd", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
-        const state = makeFakeWikiState({ pages });
+        const fixture = makeSeasonWithSharedPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages: fixture.allPages });
         let attempts = 0;
 
         const env = yield* makeCliTestEnv({
@@ -261,8 +293,9 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
 
         const requests = yield* env.http.requests;
 
-        // Attempt 1 at t=0, backoff 1s -> attempt 2 at t=1000, backoff 2s -> attempt 3 at t=3000.
-        expect(requests.map((req) => req.timestampMs)).toEqual([0, 1000, 3000]);
+        // First query: attempt 1 at t=0, backoff 1s -> attempt 2 at t=1000, backoff 2s -> attempt 3 at t=3000;
+        // then season parse at t=4000 and castaway resolve at t=5000.
+        expect(requests.map((req) => req.timestampMs)).toEqual([0, 1000, 3000, 4000, 5000]);
       }).pipe(Effect.provide(NodeServices.layer)),
     ),
   );
@@ -344,8 +377,8 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
   it.effect("retries MediaWiki maxlag errors and honours Retry-After header", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
-        const state = makeFakeWikiState({ pages });
+        const fixture = makeSeasonWithSharedPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages: fixture.allPages });
         let attempts = 0;
 
         const env = yield* makeCliTestEnv({
@@ -379,8 +412,9 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
 
         const requests = yield* env.http.requests;
 
-        // Backoff would be 1s, but Retry-After: 5 takes precedence -> 2nd attempt at t = 5000ms.
-        expect(requests.map((req) => req.timestampMs)).toEqual([0, 5000]);
+        // Backoff would be 1s, but Retry-After: 5 takes precedence -> 2nd attempt at t = 5000ms,
+        // followed by season parse (6000ms) and castaway resolve (7000ms).
+        expect(requests.map((req) => req.timestampMs)).toEqual([0, 5000, 6000, 7000]);
       }).pipe(Effect.provide(NodeServices.layer)),
     ),
   );
@@ -411,8 +445,8 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
   it.effect("honours Retry-After HTTP-date header on 503 responses", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
-        const state = makeFakeWikiState({ pages });
+        const fixture = makeSeasonWithSharedPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages: fixture.allPages });
         let attempts = 0;
 
         // Start TestClock at 2026-12-10T00:00:00Z and send Retry-After 12 seconds later.
@@ -448,7 +482,9 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
 
         const requests = yield* env.http.requests;
 
-        expect(requests.map((req) => req.timestampMs - startMs)).toEqual([0, 12_000]);
+        expect(requests.map((req) => req.timestampMs - startMs)).toEqual([
+          0, 12_000, 13_000, 14_000,
+        ]);
       }).pipe(Effect.provide(NodeServices.layer)),
     ),
   );
@@ -456,8 +492,8 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
   it.effect("retries a body lost mid-transfer as a network error", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
-        const state = makeFakeWikiState({ pages });
+        const fixture = makeSeasonWithSharedPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages: fixture.allPages });
         let attempts = 0;
 
         const env = yield* makeCliTestEnv({
@@ -475,9 +511,68 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
         );
 
         expect(Exit.isSuccess(exit)).toBe(true);
-        expect((yield* env.http.requests).map((req) => req.timestampMs)).toEqual([0, 1000]);
+        expect((yield* env.http.requests).map((req) => req.timestampMs)).toEqual([
+          0, 1000, 2000, 3000,
+        ]);
       }).pipe(Effect.provide(NodeServices.layer)),
     ),
+  );
+
+  it.effect(
+    "resolvePages supports checkTemplates and reports namespace and matching templates",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const castaway = makeCastawayPage({
+            title: "Caleb Stone",
+            pageId: 3001,
+            revId: 40001,
+          });
+
+          const nonCastaway = {
+            title: "Kestrel",
+            pageId: 3002,
+            ns: 0,
+            revId: 40002,
+            revTimestamp: "2026-11-15T12:00:00Z",
+            wikitext: "{{Tribe|name=Kestrel}}",
+            parsoidHtml: "<p>Kestrel</p>",
+            templates: ["Template:Tribe"],
+          };
+
+          const state = makeFakeWikiState({ pages: [castaway, nonCastaway] });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
+
+          const exit = yield* runWithTestClock(
+            Effect.gen(function* () {
+              const client = yield* WikiClient;
+
+              return yield* client.resolvePages(["Caleb Stone", "Kestrel"], {
+                checkTemplates: [CASTAWAY_INFOBOX_TEMPLATE],
+              });
+            }).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(exit)).toBe(true);
+
+          if (Exit.isSuccess(exit)) {
+            expect(exit.value[0]?.ns).toBe(0);
+            expect(exit.value[0]?.templates).toEqual([CASTAWAY_INFOBOX_TEMPLATE]);
+            expect(exit.value[1]?.ns).toBe(0);
+            expect(exit.value[1]?.templates).toEqual([]);
+          }
+
+          const requests = yield* env.http.requests;
+
+          expect(requests).toHaveLength(1);
+          expect(requests[0]?.url.searchParams.get("prop")).toBe("info|revisions|templates");
+          expect(requests[0]?.url.searchParams.get("tltitles")).toBe(CASTAWAY_INFOBOX_TEMPLATE);
+          expect(requests[0]?.url.searchParams.get("tllimit")).toBe("max");
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
   );
 
   it.effect("does not retry non-5xx 4xx errors or non-maxlag MediaWiki API errors", () =>

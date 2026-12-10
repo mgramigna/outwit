@@ -22,17 +22,25 @@ const MetadataRevision = Schema.Struct({
   sha1: Schema.NonEmptyString,
 });
 
+const MetadataTemplate = Schema.Struct({
+  ns: Schema.Int,
+  title: Schema.NonEmptyString,
+});
+
 const MetadataPage = Schema.Struct({
   pageid: Schema.optionalKey(PositiveInt),
+  ns: Schema.optionalKey(Schema.Int),
   title: Schema.String,
   missing: Schema.optionalKey(Schema.Boolean),
   invalid: Schema.optionalKey(Schema.Boolean),
   invalidreason: Schema.optionalKey(Schema.String),
   lastrevid: Schema.optionalKey(PositiveInt),
   revisions: Schema.optionalKey(Schema.Array(MetadataRevision)),
+  templates: Schema.optionalKey(Schema.Array(MetadataTemplate)),
 });
 
 export const WikiQueryMetadataResponse = Schema.Struct({
+  continue: Schema.optionalKey(Schema.JsonObject),
   query: Schema.Struct({
     normalized: Schema.optionalKey(Schema.Array(TitleMapping)),
     redirects: Schema.optionalKey(Schema.Array(TitleMapping)),
@@ -90,9 +98,11 @@ export const ResolvedPageRevision = Schema.Struct({
   requestedTitle: Schema.NonEmptyString,
   title: Schema.NonEmptyString,
   pageId: PositiveInt,
+  ns: Schema.optionalKey(Schema.Int),
   revId: PositiveInt,
   sha1: Sha1Hex,
   revTimestamp: Schema.NonEmptyString,
+  templates: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
 });
 
 export interface ResolvedPageRevision extends Schema.Schema.Type<typeof ResolvedPageRevision> {}

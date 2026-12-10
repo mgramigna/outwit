@@ -2,12 +2,15 @@ import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import {
+  extractCastawayInfobox,
+  extractCastLinks,
   extractCastTable,
   extractEpisodeGuide,
   ExtractError,
   extractSeasonTables,
   extractVoteTable,
   HtmlParserLive,
+  PageProperties,
   PageSource,
   SeasonExtractedTables,
 } from "../src/index.ts";
@@ -819,5 +822,242 @@ describe("extract: combined Season tables", () => {
       expect(decoded.voteTable.columns).toHaveLength(6);
       expect(decoded.voteTable.voters).toHaveLength(6);
     }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
+
+describe("extract: cast table link discovery", () => {
+  it.effect("discovers castaway links from the cast table while ignoring Notes and Cameos", () =>
+    Effect.gen(function* () {
+      const plainHtml = yield* readFixture("cast", "plain-season.html");
+
+      const plainLinks = yield* extractCastLinks(plainHtml, castSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(plainLinks.map((entry) => entry.link)).toEqual([
+        "Caleb Stone",
+        "Nadia Reid",
+        "Owen Brooks",
+        "Tessa Cole",
+        "Devon Park",
+        "Maya Lin",
+      ]);
+      expect(plainLinks[0]?.cell).toBe("row 2 (Caleb Stone) col 1");
+
+      const cameosHtml = yield* readFixture("cast", "cameos-after-cast.html");
+
+      const cameosLinks = yield* extractCastLinks(cameosHtml, castSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(cameosLinks.map((entry) => entry.link)).toEqual(["Maya Lin"]);
+      expect(cameosLinks[0]?.cell).toBe("row 2 (Maya Lin) col 1");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("discovers castaway links even when the cast table has non-plain phase columns", () =>
+    Effect.gen(function* () {
+      const html = yield* readFixture("cast", "swap-phase-unsupported.html");
+
+      const links = yield* extractCastLinks(html, castSource).pipe(Effect.provide(TestLayer));
+
+      expect(links.length).toBeGreaterThan(0);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("fails loudly when #Castaways only contains a Cameos table under h3", () =>
+    Effect.gen(function* () {
+      const html = yield* readFixture("cast", "cameos-trap-no-cast.html");
+
+      yield* expectExtractError(
+        extractCastLinks(html, castSource).pipe(Effect.provide(TestLayer)),
+        {
+          kind: "table_not_found",
+          table: "cast",
+          source: castSource,
+          cellIncludes: "#Castaways",
+        },
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});
+
+const infoboxSource = PageSource.make({ page: "Caleb Stone", revId: 770001 });
+
+const propsWithBirthDate = (value: Schema.Json): PageProperties =>
+  PageProperties.make({
+    infoboxes: JSON.stringify([
+      {
+        type: "infobox",
+        data: [
+          {
+            type: "group",
+            data: {
+              value: [
+                {
+                  type: "data",
+                  data: {
+                    label: "Born",
+                    source: "birthdate",
+                    value,
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ]),
+  });
+
+describe("extract: castaway infobox birthdate", () => {
+  for (const scenario of [
+    {
+      name: "MediaWiki Birth date and age HTML with .bday span and age",
+      raw: 'June 14, 1984 <span style="display:none"> (<span class="bday">1984-06-14</span>) </span><span class="noprint ForceAgeToShow"> (age 42)</span>',
+      expected: "1984-06-14",
+    },
+    {
+      name: "written date with parenthesized ISO date and footnote",
+      raw: 'March 3, 1990 (1990-03-03)<sup><a href="#cite_note-1">[1]</a></sup>',
+      expected: "1990-03-03",
+    },
+    {
+      name: "plain ISO calendar date",
+      raw: "1979-11-28",
+      expected: "1979-11-28",
+    },
+    {
+      name: "Month D, YYYY with trailing age",
+      raw: "May 5, 1992 (age 34)",
+      expected: "1992-05-05",
+    },
+    {
+      name: "D Month YYYY format",
+      raw: "29 February 1984",
+      expected: "1984-02-29",
+    },
+  ] as const) {
+    it.effect(`decodes ${scenario.name} to CalendarDate`, () =>
+      Effect.gen(function* () {
+        const result = yield* extractCastawayInfobox(
+          propsWithBirthDate(scenario.raw),
+          infoboxSource,
+        ).pipe(Effect.provide(TestLayer));
+
+        expect(result.birthDate).toBe(scenario.expected);
+      }),
+    );
+  }
+
+  it.effect("decodes birthdate nested inside a panel/section container", () =>
+    Effect.gen(function* () {
+      const properties = PageProperties.make({
+        infoboxes: JSON.stringify([
+          {
+            type: "infobox",
+            data: [
+              {
+                type: "panel",
+                data: {
+                  value: [
+                    {
+                      type: "section",
+                      data: {
+                        label: "Bio",
+                        value: [
+                          {
+                            type: "data",
+                            data: {
+                              source: "birthdate",
+                              value: "October 9, 1987 (1987-10-09)",
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ]),
+      });
+
+      const result = yield* extractCastawayInfobox(properties, infoboxSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(result.birthDate).toBe("1987-10-09");
+    }),
+  );
+
+  it.effect("returns null when birthdate or infoboxes is absent or empty", () =>
+    Effect.gen(function* () {
+      const absentInfoboxes = yield* extractCastawayInfobox(
+        PageProperties.make({}),
+        infoboxSource,
+      ).pipe(Effect.provide(TestLayer));
+
+      expect(absentInfoboxes.birthDate).toBeNull();
+
+      const absentField = yield* extractCastawayInfobox(
+        PageProperties.make({
+          infoboxes: JSON.stringify([{ type: "infobox", data: [] }]),
+        }),
+        infoboxSource,
+      ).pipe(Effect.provide(TestLayer));
+
+      expect(absentField.birthDate).toBeNull();
+
+      const emptyFootnoteOnly = yield* extractCastawayInfobox(
+        propsWithBirthDate('  <sup><a href="#cite_note-1">[1]</a></sup>  '),
+        infoboxSource,
+      ).pipe(Effect.provide(TestLayer));
+
+      expect(emptyFootnoteOnly.birthDate).toBeNull();
+    }),
+  );
+
+  for (const scenario of [
+    { name: "non-leap Feb 29", raw: "1985-02-29" },
+    { name: "April 31", raw: "April 31, 1984" },
+    { name: "month 13", raw: "1984-13-01" },
+    { name: "year only", raw: "1984" },
+    { name: "month and year only", raw: "June 1984" },
+    { name: "arbitrary text", raw: "Unknown" },
+    { name: "written date disagreeing with parenthesized ISO", raw: "June 15, 1984 (1984-06-14)" },
+    {
+      name: "written date disagreeing with .bday span",
+      raw: 'June 15, 1984 (<span class="bday">1984-06-14</span>)',
+    },
+  ] as const) {
+    it.effect(`fails loudly on malformed birthdate (${scenario.name})`, () =>
+      expectExtractError(
+        extractCastawayInfobox(propsWithBirthDate(scenario.raw), infoboxSource).pipe(
+          Effect.provide(TestLayer),
+        ),
+        {
+          kind: "invalid_cell",
+          table: "infobox",
+          source: infoboxSource,
+          cellIncludes: "birthdate",
+        },
+      ),
+    );
+  }
+
+  it.effect("fails loudly when properties.infoboxes is malformed JSON", () =>
+    expectExtractError(
+      extractCastawayInfobox(PageProperties.make({ infoboxes: "{not-json" }), infoboxSource).pipe(
+        Effect.provide(TestLayer),
+      ),
+      {
+        kind: "invalid_cell",
+        table: "infobox",
+        source: infoboxSource,
+        cellIncludes: "infoboxes",
+      },
+    ),
   );
 });

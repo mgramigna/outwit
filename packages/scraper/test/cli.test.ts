@@ -3,22 +3,31 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Path, Schema } from "effect";
 import { TestConsole } from "effect/testing";
 import {
+  CastawayLinkError,
+  ExtractError,
+  extractCastawayInfobox,
   PageProperties,
+  PageSource,
   runScraperCli,
   SeasonExtractedTables,
   SeasonManifest,
   sha1Hex,
+  SharedManifest,
 } from "../src/index.ts";
 import {
   handleMediaWikiApi,
+  makeCastawayPage,
   makeCliTestEnv,
   makeFakeWikiState,
   makeSeasonPages,
+  makeSeasonWithSharedPages,
+  makeTribecolorPage,
   runWithTestClock,
   textWebResponse,
 } from "./support/fake-wiki.ts";
 
 const SeasonManifestFromJson = Schema.fromJsonString(SeasonManifest);
+const SharedManifestFromJson = Schema.fromJsonString(SharedManifest);
 const PagePropertiesFromJson = Schema.fromJsonString(PageProperties);
 const SeasonExtractedTablesFromJson = Schema.fromJsonString(SeasonExtractedTables);
 const FIXTURES_DIR = new URL("./fixtures", import.meta.url).pathname;
@@ -49,78 +58,141 @@ describe("scraper CLI", () => {
     ),
   );
 
-  it.effect("add-season resolves redirects and writes the Season manifest", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const pages = makeSeasonPages(50, {
-          title: "Survivor 50: In the Hands of the Fans",
-          pageIdBase: 250000,
-          revIdBase: 900000,
-        });
+  it.effect(
+    "add-season resolves redirects and writes the Season manifest and shared manifest",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const castawayA = makeCastawayPage({
+            title: "Caleb Stone-Wright",
+            pageId: 250202,
+            revId: 900202,
+            birthDateHtml:
+              'June 14, 1984 <span style="display:none"> (<span class="bday">1984-06-14</span>) </span>',
+          });
 
-        const state = makeFakeWikiState({
-          pages,
-          normalized: { Survivor_50: "Survivor 50" },
-          redirects: { "Survivor 50": "Survivor 50: In the Hands of the Fans" },
-        });
+          const castawayB = makeCastawayPage({
+            title: "Nadia Reid",
+            pageId: 250101,
+            revId: 900101,
+          });
 
-        const env = yield* makeCliTestEnv({
-          responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
-        });
+          const fixture = makeSeasonWithSharedPages(50, {
+            title: "Survivor 50: In the Hands of the Fans",
+            pageIdBase: 250000,
+            revIdBase: 900000,
+            castaways: [castawayA, castawayB],
+            castLinks: ["Caleb_Stone", "Nadia Reid"],
+          });
 
-        const exit = yield* runWithTestClock(
-          runScraperCli(["add-season", "50", "Survivor_50"]).pipe(Effect.provide(env.layer)),
-        );
-
-        expect(Exit.isSuccess(exit)).toBe(true);
-
-        const requests = yield* env.http.requests;
-
-        expect(requests).toHaveLength(1);
-        expect(requests[0]?.url.pathname).toBe("/api.php");
-        expect(requests[0]?.url.searchParams.get("maxlag")).toBe("5");
-        expect(requests[0]?.url.searchParams.get("redirects")).toBe("1");
-        expect(requests[0]?.userAgent).toMatch(
-          /^outwit-scraper\/\S+ \(\+https:\/\/github\.com\/mgramigna\/outwit\)$/,
-        );
-
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const manifestPath = path.join(env.sourcesDir, "seasons", "50.json");
-        const rawManifest = yield* fs.readFileString(manifestPath);
-        const manifest = yield* Schema.decodeEffect(SeasonManifestFromJson)(rawManifest);
-
-        expect(manifest).toEqual({
-          season: 50,
-          pages: [
-            {
-              role: "season",
-              title: "Survivor 50: In the Hands of the Fans",
-              pageId: 250001,
-              revId: 900001,
-              sha1: sha1Hex(pages[0]!.wikitext),
-              revTimestamp: "2026-11-15T12:00:00Z",
+          const state = makeFakeWikiState({
+            pages: fixture.allPages,
+            normalized: {
+              Survivor_50: "Survivor 50",
+              Caleb_Stone: "Caleb Stone",
             },
-            {
-              role: "epguide",
-              title: "Template:S50epguide",
-              pageId: 250002,
-              revId: 900002,
-              sha1: sha1Hex(pages[1]!.wikitext),
-              revTimestamp: "2026-11-15T12:05:00Z",
+            redirects: {
+              "Survivor 50": "Survivor 50: In the Hands of the Fans",
+              "Caleb Stone": "Caleb Stone-Wright",
             },
-            {
-              role: "votetable",
-              title: "Template:S50votetable",
-              pageId: 250003,
-              revId: 900003,
-              sha1: sha1Hex(pages[2]!.wikitext),
-              revTimestamp: "2026-11-15T12:10:00Z",
-            },
-          ],
-        });
-      }).pipe(Effect.provide(NodeServices.layer)),
-    ),
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
+
+          const exit = yield* runWithTestClock(
+            runScraperCli(["add-season", "50", "Survivor_50"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(exit)).toBe(true);
+
+          // 1 resolve (season + templates + Tribecolor) + 1 season parse + 1 resolve (castaways).
+          const requests = yield* env.http.requests;
+
+          expect(requests).toHaveLength(3);
+          expect(requests[0]?.url.pathname).toBe("/api.php");
+          expect(requests[0]?.url.searchParams.get("maxlag")).toBe("5");
+          expect(requests[0]?.url.searchParams.get("redirects")).toBe("1");
+          expect(requests[0]?.userAgent).toMatch(
+            /^outwit-scraper\/\S+ \(\+https:\/\/github\.com\/mgramigna\/outwit\)$/,
+          );
+
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const manifestPath = path.join(env.sourcesDir, "seasons", "50.json");
+          const rawManifest = yield* fs.readFileString(manifestPath);
+          const manifest = yield* Schema.decodeEffect(SeasonManifestFromJson)(rawManifest);
+          const pages = fixture.seasonPages;
+
+          expect(manifest).toEqual({
+            season: 50,
+            pages: [
+              {
+                role: "season",
+                title: "Survivor 50: In the Hands of the Fans",
+                pageId: 250001,
+                revId: 900001,
+                sha1: sha1Hex(pages[0]!.wikitext),
+                revTimestamp: "2026-11-15T12:00:00Z",
+              },
+              {
+                role: "epguide",
+                title: "Template:S50epguide",
+                pageId: 250002,
+                revId: 900002,
+                sha1: sha1Hex(pages[1]!.wikitext),
+                revTimestamp: "2026-11-15T12:05:00Z",
+              },
+              {
+                role: "votetable",
+                title: "Template:S50votetable",
+                pageId: 250003,
+                revId: 900003,
+                sha1: sha1Hex(pages[2]!.wikitext),
+                revTimestamp: "2026-11-15T12:10:00Z",
+              },
+            ],
+          });
+
+          const sharedPath = path.join(env.sourcesDir, "shared.json");
+          const rawShared = yield* fs.readFileString(sharedPath);
+          const shared = yield* Schema.decodeEffect(SharedManifestFromJson)(rawShared);
+
+          // Sorted deterministically by pageId (250101 before 250202) with resolved canonical titles.
+          expect(shared).toEqual({
+            castaways: [
+              {
+                pageId: 250101,
+                title: "Nadia Reid",
+                revId: 900101,
+                sha1: sha1Hex(castawayB.wikitext),
+                revTimestamp: castawayB.revTimestamp,
+              },
+              {
+                pageId: 250202,
+                title: "Caleb Stone-Wright",
+                revId: 900202,
+                sha1: sha1Hex(castawayA.wikitext),
+                revTimestamp: castawayA.revTimestamp,
+              },
+            ],
+            templates: [
+              {
+                pageId: fixture.tribecolorPage.pageId,
+                title: "Template:Tribecolor",
+                revId: fixture.tribecolorPage.revId,
+                sha1: sha1Hex(fixture.tribecolorPage.wikitext),
+                revTimestamp: fixture.tribecolorPage.revTimestamp,
+              },
+            ],
+          });
+
+          const sourceEntries = yield* fs.readDirectory(env.sourcesDir);
+
+          expect(sourceEntries.some((entry) => entry.endsWith(".tmp"))).toBe(false);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
   );
 
   it.effect("add-season fails without writing anything when the title is missing", () =>
@@ -174,8 +246,8 @@ describe("scraper CLI", () => {
   it.effect("add-season refuses to overwrite an existing Season manifest", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
-        const state = makeFakeWikiState({ pages });
+        const fixture = makeSeasonWithSharedPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages: fixture.allPages });
 
         const env = yield* makeCliTestEnv({
           responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
@@ -186,25 +258,25 @@ describe("scraper CLI", () => {
         );
 
         expect(Exit.isSuccess(first)).toBe(true);
-        expect(yield* env.http.requests).toHaveLength(1);
+        expect(yield* env.http.requests).toHaveLength(3);
 
         const second = yield* runWithTestClock(
           runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
         );
 
         expect(Exit.isFailure(second)).toBe(true);
-        expect(yield* env.http.requests).toHaveLength(1);
+        expect(yield* env.http.requests).toHaveLength(3);
       }).pipe(Effect.provide(NodeServices.layer)),
     ),
   );
 
   it.effect(
-    "fetch caches wikitext, Parsoid HTML, and season properties atomically, skips cached revisions, and never changes manifests",
+    "fetch caches wikitext, Parsoid HTML, season and castaway properties, and Tribecolor content atomically, skips cached revisions, and never changes manifests",
     () =>
       Effect.scoped(
         Effect.gen(function* () {
-          const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
-          const state = makeFakeWikiState({ pages });
+          const fixture = makeSeasonWithSharedPages(1, { title: "Survivor: Borneo" });
+          const state = makeFakeWikiState({ pages: fixture.allPages });
 
           const env = yield* makeCliTestEnv({
             responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
@@ -216,10 +288,13 @@ describe("scraper CLI", () => {
 
           expect(Exit.isSuccess(addExit)).toBe(true);
 
+          const requestsAfterAdd = (yield* env.http.requests).length;
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
           const manifestPath = path.join(env.sourcesDir, "seasons", "1.json");
+          const sharedPath = path.join(env.sourcesDir, "shared.json");
           const manifestBefore = yield* fs.readFileString(manifestPath);
+          const sharedBefore = yield* fs.readFileString(sharedPath);
 
           const fetchExit = yield* runWithTestClock(
             runScraperCli(["fetch"]).pipe(Effect.provide(env.layer)),
@@ -227,16 +302,17 @@ describe("scraper CLI", () => {
 
           expect(Exit.isSuccess(fetchExit)).toBe(true);
 
-          // 1 add-season query + 1 batched wikitext query + 3 parse requests = 5 total requests.
-          // The 4 requests within the `fetch` invocation are paced at 1 req/s under TestClock.
-          const afterFirstFetch = yield* env.http.requests;
+          // `fetch` makes: 1 batched wikitext query (6 revisions) + 5 parse requests
+          // (epguide, votetable, 2 castaways, Tribecolor — season parse was already cached by add-season).
+          const allRequests = yield* env.http.requests;
+          const fetchRequests = allRequests.slice(requestsAfterAdd);
 
-          expect(afterFirstFetch).toHaveLength(5);
-          expect(afterFirstFetch.slice(1).map((req) => req.timestampMs)).toEqual([
-            0, 1000, 2000, 3000,
+          expect(fetchRequests).toHaveLength(6);
+          expect(fetchRequests.map((req) => req.timestampMs)).toEqual([
+            2000, 3000, 4000, 5000, 6000, 7000,
           ]);
 
-          for (const req of afterFirstFetch) {
+          for (const req of allRequests) {
             expect(req.url.pathname).toBe("/api.php");
             expect(req.url.searchParams.get("maxlag")).toBe("5");
             expect(req.userAgent).toMatch(
@@ -245,30 +321,61 @@ describe("scraper CLI", () => {
           }
 
           // Verify cached artifacts per revision ID.
-          const seasonRev = pages[0]!;
-          const epguideRev = pages[1]!;
-          const votetableRev = pages[2]!;
+          const [seasonRev, epguideRev, votetableRev] = fixture.seasonPages;
+          const [castawayA, castawayB] = fixture.castawayPages;
+          const tribecolorRev = fixture.tribecolorPage;
 
-          expect(
-            yield* fs.readFileString(path.join(env.cacheDir, String(seasonRev.revId), "wikitext")),
-          ).toBe(seasonRev.wikitext);
+          for (const pageWithProps of [seasonRev!, castawayA!, castawayB!]) {
+            expect(
+              yield* fs.readFileString(
+                path.join(env.cacheDir, String(pageWithProps.revId), "wikitext"),
+              ),
+            ).toBe(pageWithProps.wikitext);
 
-          expect(
-            yield* fs.readFileString(
-              path.join(env.cacheDir, String(seasonRev.revId), "parsoid.html"),
-            ),
-          ).toBe(seasonRev.parsoidHtml);
+            expect(
+              yield* fs.readFileString(
+                path.join(env.cacheDir, String(pageWithProps.revId), "parsoid.html"),
+              ),
+            ).toBe(pageWithProps.parsoidHtml);
 
-          const rawProps = yield* fs.readFileString(
-            path.join(env.cacheDir, String(seasonRev.revId), "properties.json"),
+            const rawProps = yield* fs.readFileString(
+              path.join(env.cacheDir, String(pageWithProps.revId), "properties.json"),
+            );
+
+            const props = yield* Schema.decodeEffect(PagePropertiesFromJson)(rawProps);
+
+            expect(props).toEqual(pageWithProps.properties);
+          }
+
+          // Decode cached castaway properties into birthDate (CalendarDate or null).
+          const rawPropsA = yield* fs.readFileString(
+            path.join(env.cacheDir, String(castawayA!.revId), "properties.json"),
           );
 
-          const props = yield* Schema.decodeEffect(PagePropertiesFromJson)(rawProps);
+          const propsA = yield* Schema.decodeEffect(PagePropertiesFromJson)(rawPropsA);
 
-          expect(props).toEqual(seasonRev.properties);
+          const infoboxA = yield* extractCastawayInfobox(
+            propsA,
+            PageSource.make({ page: castawayA!.title, revId: castawayA!.revId }),
+          ).pipe(Effect.provide(env.layer));
 
-          // Templates store wikitext and parsoid.html, but no properties.json.
-          for (const templateRev of [epguideRev, votetableRev]) {
+          expect(infoboxA.birthDate).toBe("1984-06-14");
+
+          const rawPropsB = yield* fs.readFileString(
+            path.join(env.cacheDir, String(castawayB!.revId), "properties.json"),
+          );
+
+          const propsB = yield* Schema.decodeEffect(PagePropertiesFromJson)(rawPropsB);
+
+          const infoboxB = yield* extractCastawayInfobox(
+            propsB,
+            PageSource.make({ page: castawayB!.title, revId: castawayB!.revId }),
+          ).pipe(Effect.provide(env.layer));
+
+          expect(infoboxB.birthDate).toBeNull();
+
+          // Templates (epguide, votetable, Tribecolor) store wikitext and parsoid.html, no properties.json.
+          for (const templateRev of [epguideRev!, votetableRev!, tribecolorRev]) {
             expect(
               yield* fs.readFileString(
                 path.join(env.cacheDir, String(templateRev.revId), "wikitext"),
@@ -289,22 +396,25 @@ describe("scraper CLI", () => {
           }
 
           // No stray atomic temp files remain in any revision directory.
-          for (const page of pages) {
+          for (const page of fixture.allPages) {
             const entries = yield* fs.readDirectory(path.join(env.cacheDir, String(page.revId)));
 
             expect(entries.some((entry) => entry.endsWith(".tmp"))).toBe(false);
           }
 
-          // Manifest was never touched by fetch.
+          // Neither manifest was touched by fetch.
           expect(yield* fs.readFileString(manifestPath)).toBe(manifestBefore);
+          expect(yield* fs.readFileString(sharedPath)).toBe(sharedBefore);
 
           // A second fetch makes zero HTTP requests because every revision is already cached.
+          const totalBeforeSecondFetch = (yield* env.http.requests).length;
+
           const secondFetchExit = yield* runWithTestClock(
             runScraperCli(["fetch"]).pipe(Effect.provide(env.layer)),
           );
 
           expect(Exit.isSuccess(secondFetchExit)).toBe(true);
-          expect(yield* env.http.requests).toHaveLength(5);
+          expect(yield* env.http.requests).toHaveLength(totalBeforeSecondFetch);
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
   );
@@ -315,7 +425,6 @@ describe("scraper CLI", () => {
       Effect.scoped(
         Effect.gen(function* () {
           const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
-          const goodState = makeFakeWikiState({ pages });
 
           const tamperedPages = [
             {
@@ -328,31 +437,56 @@ describe("scraper CLI", () => {
           ];
 
           const tamperedState = makeFakeWikiState({ pages: tamperedPages });
-          let phase: "add" | "fetch" = "add";
 
           const env = yield* makeCliTestEnv({
-            responder: (req, url) =>
-              Effect.succeed(
-                handleMediaWikiApi(phase === "add" ? goodState : tamperedState, req, url),
-              ),
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(tamperedState, req, url)),
           });
 
-          const addExit = yield* runWithTestClock(
-            runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
-          );
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const seasonsDir = path.join(env.sourcesDir, "seasons");
 
-          expect(Exit.isSuccess(addExit)).toBe(true);
+          yield* fs.makeDirectory(seasonsDir, { recursive: true });
 
-          phase = "fetch";
+          const manifest = SeasonManifest.make({
+            season: 1,
+            pages: [
+              {
+                role: "season",
+                title: pages[0]!.title,
+                pageId: pages[0]!.pageId,
+                revId: pages[0]!.revId,
+                sha1: sha1Hex(pages[0]!.wikitext),
+                revTimestamp: pages[0]!.revTimestamp,
+              },
+              {
+                role: "epguide",
+                title: pages[1]!.title,
+                pageId: pages[1]!.pageId,
+                revId: pages[1]!.revId,
+                sha1: sha1Hex(pages[1]!.wikitext),
+                revTimestamp: pages[1]!.revTimestamp,
+              },
+              {
+                role: "votetable",
+                title: pages[2]!.title,
+                pageId: pages[2]!.pageId,
+                revId: pages[2]!.revId,
+                sha1: sha1Hex(pages[2]!.wikitext),
+                revTimestamp: pages[2]!.revTimestamp,
+              },
+            ],
+          });
+
+          const encoded = yield* Schema.encodeEffect(SeasonManifestFromJson)(manifest);
+
+          yield* fs.writeFileString(path.join(seasonsDir, "1.json"), `${encoded}\n`);
 
           const fetchExit = yield* runWithTestClock(
             runScraperCli(["fetch"]).pipe(Effect.provide(env.layer)),
           );
 
           expect(Exit.isFailure(fetchExit)).toBe(true);
-
-          const fs = yield* FileSystem.FileSystem;
-
           expect(yield* fs.exists(env.cacheDir)).toBe(false);
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
@@ -361,8 +495,8 @@ describe("scraper CLI", () => {
   it.effect("fetch detects corrupted cached wikitext against the manifest SHA-1", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
-        const state = makeFakeWikiState({ pages });
+        const fixture = makeSeasonWithSharedPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages: fixture.allPages });
 
         const env = yield* makeCliTestEnv({
           responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
@@ -377,7 +511,12 @@ describe("scraper CLI", () => {
         const requestsAfterFirstFetch = (yield* env.http.requests).length;
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const wikitextFile = path.join(env.cacheDir, String(pages[0]!.revId), "wikitext");
+
+        const wikitextFile = path.join(
+          env.cacheDir,
+          String(fixture.seasonPages[0]!.revId),
+          "wikitext",
+        );
 
         yield* fs.writeFileString(wikitextFile, "corrupted on disk");
 
@@ -494,8 +633,9 @@ describe("scraper CLI", () => {
     () =>
       Effect.scoped(
         Effect.gen(function* () {
-          const pages = makeSeasonPages(1, { title: "Survivor: Borneo" });
-          const state = makeFakeWikiState({ pages });
+          const fixture = makeSeasonWithSharedPages(1, { title: "Survivor: Borneo" });
+          const pages = fixture.seasonPages;
+          const state = makeFakeWikiState({ pages: fixture.allPages });
           let blockSecondParse = true;
 
           const env = yield* makeCliTestEnv({
@@ -530,7 +670,7 @@ describe("scraper CLI", () => {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
 
-          // First revision's parse was cached; the challenged second revision's HTML was NOT cached.
+          // Season page parse was already cached; the challenged epguide revision's HTML was NOT cached.
           expect(
             yield* fs.exists(path.join(env.cacheDir, String(pages[0]!.revId), "parsoid.html")),
           ).toBe(true);
@@ -553,13 +693,15 @@ describe("scraper CLI", () => {
 
           expect(Exit.isSuccess(resumedExit)).toBe(true);
 
-          // Only the two remaining uncached parses should be requested on resume.
+          // Only the remaining uncached parses (epguide, votetable, castaways, Tribecolor) are requested on resume.
           const resumedRequests = (yield* env.http.requests).slice(requestsBeforeResume);
 
-          expect(resumedRequests).toHaveLength(2);
           expect(resumedRequests.map((req) => req.url.searchParams.get("oldid"))).toEqual([
             String(pages[1]!.revId),
             String(pages[2]!.revId),
+            String(fixture.castawayPages[0]!.revId),
+            String(fixture.castawayPages[1]!.revId),
+            String(fixture.tribecolorPage.revId),
           ]);
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
@@ -817,5 +959,451 @@ describe("scraper CLI", () => {
         expect(yield* env.http.requests).toHaveLength(0);
       }).pipe(Effect.provide(NodeServices.layer)),
     ),
+  );
+
+  it.effect(
+    "Returnee linked through different redirects in two Seasons gets one pin in shared.json without moving existing pins",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const returneeV1 = makeCastawayPage({
+            title: "Devon Park",
+            pageId: 5002,
+            revId: 80002,
+            birthDateHtml: "March 10, 1988 (1988-03-10)",
+          });
+
+          const returneeV2 = makeCastawayPage({
+            title: "Devon Park",
+            pageId: 5002,
+            revId: 89999,
+            birthDateHtml: "March 10, 1988 (1988-03-10)",
+          });
+
+          const s1Newbie = makeCastawayPage({
+            title: "Caleb Stone",
+            pageId: 5003,
+            revId: 80003,
+          });
+
+          const s2Newbie = makeCastawayPage({
+            title: "Aria Vance",
+            pageId: 5001,
+            revId: 80001,
+            birthDateHtml: "1991-08-22",
+          });
+
+          const tribecolorV1 = makeTribecolorPage({ pageId: 900, revId: 9000 });
+          const tribecolorV2 = makeTribecolorPage({ pageId: 900, revId: 9999 });
+
+          const s1Pages = makeSeasonPages(1, {
+            title: "Survivor: First",
+            castLinks: ["Dev Park", "Caleb Stone"],
+          });
+
+          const s2Pages = makeSeasonPages(2, {
+            title: "Survivor: Second",
+            castLinks: ["D. Park", "Aria Vance"],
+          });
+
+          const state1 = makeFakeWikiState({
+            pages: [...s1Pages, returneeV1, s1Newbie, tribecolorV1],
+            redirects: { "Dev Park": "Devon Park" },
+          });
+
+          const state2 = makeFakeWikiState({
+            pages: [...s1Pages, ...s2Pages, returneeV2, s1Newbie, s2Newbie, tribecolorV2],
+            redirects: { "Dev Park": "Devon Park", "D. Park": "Devon Park" },
+          });
+
+          let activeState = state1;
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(activeState, req, url)),
+          });
+
+          const addS1 = yield* runWithTestClock(
+            runScraperCli(["add-season", "1", "Survivor: First"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(addS1)).toBe(true);
+
+          // Advance the wiki revisions for the Returnee and Template:Tribecolor before adding Season 2.
+          activeState = state2;
+
+          const addS2 = yield* runWithTestClock(
+            runScraperCli(["add-season", "2", "Survivor: Second"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(addS2)).toBe(true);
+
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const rawShared = yield* fs.readFileString(path.join(env.sourcesDir, "shared.json"));
+          const shared = yield* Schema.decodeEffect(SharedManifestFromJson)(rawShared);
+
+          // One pin per pageId, sorted ascending by pageId (5001, 5002, 5003).
+          // Devon Park stays pinned at rev 80002 (not bumped to 89999), and Tribecolor stays at rev 9000.
+          expect(shared).toEqual({
+            castaways: [
+              {
+                pageId: 5001,
+                title: "Aria Vance",
+                revId: 80001,
+                sha1: sha1Hex(s2Newbie.wikitext),
+                revTimestamp: s2Newbie.revTimestamp,
+              },
+              {
+                pageId: 5002,
+                title: "Devon Park",
+                revId: 80002,
+                sha1: sha1Hex(returneeV1.wikitext),
+                revTimestamp: returneeV1.revTimestamp,
+              },
+              {
+                pageId: 5003,
+                title: "Caleb Stone",
+                revId: 80003,
+                sha1: sha1Hex(s1Newbie.wikitext),
+                revTimestamp: s1Newbie.revTimestamp,
+              },
+            ],
+            templates: [
+              {
+                pageId: 900,
+                title: "Template:Tribecolor",
+                revId: 9000,
+                sha1: sha1Hex(tribecolorV1.wikitext),
+                revTimestamp: tribecolorV1.revTimestamp,
+              },
+            ],
+          });
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "add-season fails with page, revision, and cell without writing anything when a cast-table link resolves to no page",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const validCastaway = makeCastawayPage({
+            title: "Caleb Stone",
+            pageId: 6001,
+            revId: 60001,
+          });
+
+          const tribecolor = makeTribecolorPage();
+
+          const seasonPages = makeSeasonPages(3, {
+            title: "Survivor: Broken Link",
+            castLinks: ["Caleb Stone", "Ghost Redirect"],
+          });
+
+          const state = makeFakeWikiState({
+            pages: [...seasonPages, validCastaway, tribecolor],
+            redirects: { "Ghost Redirect": "Nonexistent Castaway" },
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
+
+          const exit = yield* runWithTestClock(
+            runScraperCli(["add-season", "3", "Survivor: Broken Link"]).pipe(
+              Effect.provide(env.layer),
+            ),
+          );
+
+          expect(Exit.isFailure(exit)).toBe(true);
+
+          if (Exit.isFailure(exit)) {
+            const reason = exit.cause.reasons[0];
+
+            expect(reason?._tag).toBe("Fail");
+
+            if (reason?._tag === "Fail") {
+              expect(reason.error).toBeInstanceOf(CastawayLinkError);
+
+              if (reason.error instanceof CastawayLinkError) {
+                expect(reason.error.kind).toBe("missing_page");
+                expect(reason.error.page).toBe("Survivor: Broken Link");
+                expect(reason.error.revId).toBe(seasonPages[0]!.revId);
+                expect(reason.error.cell).toContain("row 3");
+                expect(reason.error.cell).toContain("Ghost Redirect");
+                expect(reason.error.link).toBe("Ghost Redirect");
+                expect(reason.error.resolvedTitle).toBe("Nonexistent Castaway");
+              }
+            }
+          }
+
+          const fs = yield* FileSystem.FileSystem;
+
+          expect(yield* fs.exists(env.sourcesDir)).toBe(false);
+          expect(yield* fs.exists(env.cacheDir)).toBe(false);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "add-season fails with page, revision, and cell and preserves existing shared.json when a cast-table link resolves to a non-castaway page",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const s1Fixture = makeSeasonWithSharedPages(1, { title: "Survivor: Borneo" });
+
+          const tribePage = {
+            title: "Kestrel",
+            pageId: 7001,
+            ns: 0,
+            revId: 70001,
+            revTimestamp: "2026-11-15T12:00:00Z",
+            wikitext: "{{Tribe|name=Kestrel}}",
+            parsoidHtml: "<p>Kestrel tribe</p>",
+            templates: ["Template:Tribe"],
+          };
+
+          const categoryPage = {
+            title: "Category:Contestants",
+            pageId: 7002,
+            ns: 14,
+            revId: 70002,
+            revTimestamp: "2026-11-15T12:00:00Z",
+            wikitext: "Category page",
+            parsoidHtml: "<p>Category</p>",
+            templates: ["Template:Contestant"],
+          };
+
+          const s2WithTribeLink = makeSeasonPages(2, {
+            title: "Survivor: Bad Tribe Link",
+            castLinks: [s1Fixture.castawayPages[0]!.title, "Kestrel Tribe"],
+          });
+
+          const s3WithCategoryLink = makeSeasonPages(3, {
+            title: "Survivor: Bad Namespace Link",
+            castLinks: [s1Fixture.castawayPages[0]!.title, "Category:Contestants"],
+          });
+
+          const state = makeFakeWikiState({
+            pages: [
+              ...s1Fixture.allPages,
+              ...s2WithTribeLink,
+              ...s3WithCategoryLink,
+              tribePage,
+              categoryPage,
+            ],
+            redirects: { "Kestrel Tribe": "Kestrel" },
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
+
+          const addS1 = yield* runWithTestClock(
+            runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(addS1)).toBe(true);
+
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const sharedPath = path.join(env.sourcesDir, "shared.json");
+          const sharedBefore = yield* fs.readFileString(sharedPath);
+
+          // Failure 1: main-namespace page without Template:Contestant (reached via redirect).
+          const s2Exit = yield* runWithTestClock(
+            runScraperCli(["add-season", "2", "Survivor: Bad Tribe Link"]).pipe(
+              Effect.provide(env.layer),
+            ),
+          );
+
+          expect(Exit.isFailure(s2Exit)).toBe(true);
+
+          if (Exit.isFailure(s2Exit)) {
+            const reason = s2Exit.cause.reasons[0];
+
+            expect(reason?._tag).toBe("Fail");
+
+            if (reason?._tag === "Fail") {
+              expect(reason.error).toBeInstanceOf(CastawayLinkError);
+
+              if (reason.error instanceof CastawayLinkError) {
+                expect(reason.error.kind).toBe("non_castaway_page");
+                expect(reason.error.page).toBe("Survivor: Bad Tribe Link");
+                expect(reason.error.revId).toBe(s2WithTribeLink[0]!.revId);
+                expect(reason.error.cell).toContain("row 3");
+                expect(reason.error.cell).toContain("Kestrel Tribe");
+                expect(reason.error.resolvedTitle).toBe("Kestrel");
+              }
+            }
+          }
+
+          // Failure 2: non-main-namespace page (ns = 14) even if it transcludes Template:Contestant.
+          const s3Exit = yield* runWithTestClock(
+            runScraperCli(["add-season", "3", "Survivor: Bad Namespace Link"]).pipe(
+              Effect.provide(env.layer),
+            ),
+          );
+
+          expect(Exit.isFailure(s3Exit)).toBe(true);
+
+          if (Exit.isFailure(s3Exit)) {
+            const reason = s3Exit.cause.reasons[0];
+
+            expect(reason?._tag).toBe("Fail");
+
+            if (reason?._tag === "Fail") {
+              expect(reason.error).toBeInstanceOf(CastawayLinkError);
+
+              if (reason.error instanceof CastawayLinkError) {
+                expect(reason.error.kind).toBe("non_castaway_page");
+                expect(reason.error.page).toBe("Survivor: Bad Namespace Link");
+                expect(reason.error.revId).toBe(s3WithCategoryLink[0]!.revId);
+                expect(reason.error.cell).toContain("Category:Contestants");
+              }
+            }
+          }
+
+          // Neither failed Season wrote a manifest, and Season 1's shared.json is completely unchanged.
+          expect(yield* fs.exists(path.join(env.sourcesDir, "seasons", "2.json"))).toBe(false);
+          expect(yield* fs.exists(path.join(env.sourcesDir, "seasons", "3.json"))).toBe(false);
+          expect(yield* fs.readFileString(sharedPath)).toBe(sharedBefore);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect("add-season fails without writing anything when Template:Tribecolor is missing", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fixture = makeSeasonWithSharedPages(1, { title: "Survivor: Borneo" });
+        const pagesWithoutTribecolor = [...fixture.seasonPages, ...fixture.castawayPages];
+        const state = makeFakeWikiState({ pages: pagesWithoutTribecolor });
+
+        const env = yield* makeCliTestEnv({
+          responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+        });
+
+        const exit = yield* runWithTestClock(
+          runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+        );
+
+        expect(Exit.isFailure(exit)).toBe(true);
+
+        const fs = yield* FileSystem.FileSystem;
+
+        expect(yield* fs.exists(env.sourcesDir)).toBe(false);
+        expect(yield* fs.exists(env.cacheDir)).toBe(false);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+
+  it.effect("add-season reuses cached season Parsoid HTML without re-requesting action=parse", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fixture = makeSeasonWithSharedPages(1, { title: "Survivor: Borneo" });
+        const state = makeFakeWikiState({ pages: fixture.allPages });
+
+        const env = yield* makeCliTestEnv({
+          responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+        });
+
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const seasonRev = fixture.seasonPages[0]!;
+        const revDir = path.join(env.cacheDir, String(seasonRev.revId));
+
+        yield* fs.makeDirectory(revDir, { recursive: true });
+        yield* fs.writeFileString(path.join(revDir, "wikitext"), seasonRev.wikitext);
+        yield* fs.writeFileString(path.join(revDir, "parsoid.html"), seasonRev.parsoidHtml);
+
+        const exit = yield* runWithTestClock(
+          runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+        );
+
+        expect(Exit.isSuccess(exit)).toBe(true);
+
+        // Only 2 requests: resolve season+templates+Tribecolor, then resolve castaways (zero parse requests).
+        const requests = yield* env.http.requests;
+
+        expect(requests).toHaveLength(2);
+        expect(requests.every((req) => req.url.searchParams.get("action") === "query")).toBe(true);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
+  );
+
+  it.effect(
+    "decoding cached castaway properties fails loudly on a malformed birthdate after fetch",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const badBirthdateCastaway = makeCastawayPage({
+            title: "Samira Vance",
+            pageId: 8001,
+            revId: 80001,
+            birthDateHtml: "February 29, 1985 (1985-02-29)",
+          });
+
+          const fixture = makeSeasonWithSharedPages(1, {
+            title: "Survivor: Borneo",
+            castaways: [badBirthdateCastaway],
+          });
+
+          const state = makeFakeWikiState({ pages: fixture.allPages });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+          });
+
+          const addExit = yield* runWithTestClock(
+            runScraperCli(["add-season", "1", "Survivor: Borneo"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(addExit)).toBe(true);
+
+          const fetchExit = yield* runWithTestClock(
+            runScraperCli(["fetch"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isSuccess(fetchExit)).toBe(true);
+
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const rawProps = yield* fs.readFileString(
+            path.join(env.cacheDir, String(badBirthdateCastaway.revId), "properties.json"),
+          );
+
+          const props = yield* Schema.decodeEffect(PagePropertiesFromJson)(rawProps);
+
+          const decodeExit = yield* Effect.exit(
+            extractCastawayInfobox(
+              props,
+              PageSource.make({
+                page: badBirthdateCastaway.title,
+                revId: badBirthdateCastaway.revId,
+              }),
+            ).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isFailure(decodeExit)).toBe(true);
+
+          if (Exit.isFailure(decodeExit)) {
+            const reason = decodeExit.cause.reasons[0];
+
+            expect(reason?._tag).toBe("Fail");
+
+            if (reason?._tag === "Fail") {
+              expect(reason.error).toBeInstanceOf(ExtractError);
+
+              if (reason.error instanceof ExtractError) {
+                expect(reason.error.table).toBe("infobox");
+                expect(reason.error.page).toBe("Samira Vance");
+                expect(reason.error.revId).toBe(80001);
+                expect(reason.error.cell).toBe("infobox birthdate");
+              }
+            }
+          }
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
   );
 });

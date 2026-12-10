@@ -47,9 +47,14 @@ export interface FetchParsoidHtmlOptions {
   readonly includeProperties?: boolean | undefined;
 }
 
+export interface ResolvePagesOptions {
+  readonly checkTemplates?: ReadonlyArray<string> | undefined;
+}
+
 export interface WikiClientInterface {
   readonly resolvePages: (
     titles: ReadonlyArray<string>,
+    options?: ResolvePagesOptions,
   ) => Effect.Effect<ReadonlyArray<ResolvedPageRevision>, WikiClientError>;
   readonly fetchWikitexts: (
     revIds: ReadonlyArray<number>,
@@ -362,26 +367,46 @@ export const WikiClientLive = Layer.effect(
 
     const resolvePages = Effect.fn("WikiClient.resolvePages")(function* (
       titles: ReadonlyArray<string>,
+      options?: ResolvePagesOptions,
     ): Effect.fn.Return<ReadonlyArray<ResolvedPageRevision>, WikiClientError> {
       if (titles.length === 0) {
         return [];
       }
 
+      const checkTemplates = options?.checkTemplates ?? [];
       const uniqueTitles = Array.from(new Set(titles));
       const resolvedByRequested = new Map<string, ResolvedPageRevision>();
 
       for (const batch of chunkArray(uniqueTitles, WIKI_BATCH_LIMIT)) {
-        const response = yield* requestJson(
-          "api.php",
-          {
-            action: "query",
-            titles: batch.join("|"),
-            redirects: "1",
-            prop: "info|revisions",
-            rvprop: "ids|timestamp|sha1",
-          },
-          WikiQueryMetadataResponse,
-        );
+        const params =
+          checkTemplates.length > 0
+            ? {
+                action: "query",
+                titles: batch.join("|"),
+                redirects: "1",
+                prop: "info|revisions|templates",
+                rvprop: "ids|timestamp|sha1",
+                tltitles: checkTemplates.join("|"),
+                tllimit: "max",
+              }
+            : {
+                action: "query",
+                titles: batch.join("|"),
+                redirects: "1",
+                prop: "info|revisions",
+                rvprop: "ids|timestamp|sha1",
+              };
+
+        const response = yield* requestJson("api.php", params, WikiQueryMetadataResponse);
+
+        // Template checks pass a narrow tltitles filter with tllimit=max so a 50-page batch fits
+        // in one response; a continuation token means results were truncated and cannot be trusted.
+        if (checkTemplates.length > 0 && response.continue !== undefined) {
+          return yield* new WikiDecodeError({
+            url: `${config.wikiBaseUrl}/api.php`,
+            detail: `MediaWiki truncated template check for batch (${checkTemplates.join(", ")})`,
+          });
+        }
 
         const normalized = new Map<string, string>();
 
@@ -440,17 +465,53 @@ export const WikiClientLive = Layer.effect(
 
           const sha1 = yield* decodeSha1(`${config.wikiBaseUrl}/api.php`, revision.sha1);
 
-          resolvedByRequested.set(
-            requestedTitle,
-            ResolvedPageRevision.make({
-              requestedTitle,
-              title: page.title,
-              pageId: page.pageid,
-              revId: revision.revid,
-              sha1,
-              revTimestamp: revision.timestamp,
-            }),
-          );
+          const matchedTemplates =
+            checkTemplates.length > 0
+              ? (page.templates ?? []).map((entry) => entry.title)
+              : undefined;
+
+          const resolvedPage =
+            page.ns !== undefined && matchedTemplates !== undefined
+              ? ResolvedPageRevision.make({
+                  requestedTitle,
+                  title: page.title,
+                  pageId: page.pageid,
+                  ns: page.ns,
+                  revId: revision.revid,
+                  sha1,
+                  revTimestamp: revision.timestamp,
+                  templates: matchedTemplates,
+                })
+              : page.ns !== undefined
+                ? ResolvedPageRevision.make({
+                    requestedTitle,
+                    title: page.title,
+                    pageId: page.pageid,
+                    ns: page.ns,
+                    revId: revision.revid,
+                    sha1,
+                    revTimestamp: revision.timestamp,
+                  })
+                : matchedTemplates !== undefined
+                  ? ResolvedPageRevision.make({
+                      requestedTitle,
+                      title: page.title,
+                      pageId: page.pageid,
+                      revId: revision.revid,
+                      sha1,
+                      revTimestamp: revision.timestamp,
+                      templates: matchedTemplates,
+                    })
+                  : ResolvedPageRevision.make({
+                      requestedTitle,
+                      title: page.title,
+                      pageId: page.pageid,
+                      revId: revision.revid,
+                      sha1,
+                      revTimestamp: revision.timestamp,
+                    });
+
+          resolvedByRequested.set(requestedTitle, resolvedPage);
         }
       }
 
