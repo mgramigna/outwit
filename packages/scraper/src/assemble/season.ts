@@ -674,26 +674,26 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
   for (const episodeRow of tables.episodes) {
     const epCell = `ep ${episodeRow.number}`;
 
-    if (episodeRow.kind !== "regular") {
+    if (episodeRow.kind === "recap" && episodeRow.departures.length > 0) {
       issues.push(
         makeIssue(
           epguideSource,
-          "unsupported_mechanic",
+          "inconsistent_data",
           epCell,
-          `Episode ${episodeRow.number} has kind "${episodeRow.kind}"; recap Episodes are not supported in plain Seasons`,
+          `Recap Episode ${episodeRow.number} cannot have departures in episode guide`,
         ),
       );
-
-      continue;
     }
 
     if (episodeRow.sideDepartures.length > 0) {
       issues.push(
         makeIssue(
           epguideSource,
-          "unsupported_mechanic",
+          episodeRow.kind === "recap" ? "inconsistent_data" : "unsupported_mechanic",
           epCell,
-          `Episode ${episodeRow.number} has side departures (RI/EoE), which are not supported in plain Seasons`,
+          episodeRow.kind === "recap"
+            ? `Recap Episode ${episodeRow.number} cannot have side departures in episode guide`
+            : `Episode ${episodeRow.number} has side departures (RI/EoE), which are not supported in plain Seasons`,
         ),
       );
     }
@@ -733,7 +733,7 @@ export const assembleSeason = Effect.fn("Assemble.assembleSeason")(function* (
     const episode = Episode.make({
       id: yield* mintId(random, "epi", EpisodeId),
       number: episodeRow.number,
-      kind: "regular",
+      kind: episodeRow.kind,
       title: episodeRow.title,
       airDate,
     });

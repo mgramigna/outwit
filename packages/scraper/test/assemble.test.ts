@@ -1045,7 +1045,7 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
   );
 
   it.effect(
-    "blocks loudly on still-unsupported mechanics (Outcasts, Double Duo, recap, ambiguous Eliminated)",
+    "blocks loudly on still-unsupported mechanics (Outcasts, Double Duo, ambiguous Eliminated)",
     () =>
       Effect.gen(function* () {
         const base = makePlainSeasonInput();
@@ -1114,26 +1114,7 @@ describe("Season pipeline (Seam 2: assemble + validate + derive)", () => {
           ).toBe(true);
         }
 
-        // 3. Recap Episode (#72).
-        const recapEpisodes = [
-          ...base.tables.episodes,
-          EpisodeRow.make({
-            number: 5,
-            title: "Closer Look",
-            airDate: "May 29, 2025",
-            kind: "recap",
-            departures: [],
-            sideDepartures: [],
-          }),
-        ];
-
-        const recapResult = yield* runSeasonPipeline(
-          makePlainSeasonInput({ episodes: recapEpisodes }),
-        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
-
-        expect(recapResult.status).toBe("blocked");
-
-        // 4. Ambiguous "Eliminated" Finish cell with no structural rule or exitKind override.
+        // 3. Ambiguous "Eliminated" Finish cell with no structural rule or exitKind override.
         const ambiguousCast = base.tables.cast.map((row) =>
           row.page === "Nadia Reid"
             ? CastRow.make({
@@ -3085,6 +3066,180 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
           expect(nadiaExit?.kind).toBe("rock_draw");
           expect(owenExit?.kind).toBe("fire_making");
           expect(owenExit?.tribalCouncilId).not.toBeNull();
+        }
+      }),
+  );
+
+  it.effect(
+    "assembles a mid-season recap Episode with kind 'recap' and no game events when vote-table columns skip its number",
+    () =>
+      Effect.gen(function* () {
+        const base = makePlainSeasonInput();
+        const [ep1, ep2, ep3, ep4] = base.tables.episodes;
+
+        // Insert a mid-season recap at Episode 3 and shift subsequent Episodes to 4 and 5;
+        // the vote table has no column for Episode 3 (jumps from 2 to 4).
+        const episodes: ReadonlyArray<EpisodeRow> = [
+          ep1!,
+          ep2!,
+          EpisodeRow.make({
+            number: 3,
+            title: "Closer Look",
+            airDate: "May 15, 2025",
+            kind: "recap",
+            departures: [],
+            sideDepartures: [],
+          }),
+          EpisodeRow.make({
+            ...ep3!,
+            number: 4,
+            airDate: "May 22, 2025",
+          }),
+          EpisodeRow.make({
+            ...ep4!,
+            number: 5,
+            airDate: "May 29, 2025",
+          }),
+        ];
+
+        const shiftedColumns = base.tables.voteTable.columns.map((col) =>
+          VoteColumn.make({
+            ...col,
+            episode: col.episode >= 3 ? col.episode + 1 : col.episode,
+          }),
+        );
+
+        const result = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            episodes,
+            voteTable: VoteTable.make({
+              columns: shiftedColumns,
+              voters: base.tables.voteTable.voters,
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(result.status).toBe("published");
+
+        if (result.status === "published") {
+          const { season } = result;
+
+          expect(season.episodes.map((ep) => [ep.number, ep.kind, ep.title, ep.airDate])).toEqual([
+            [1, "regular", "First Tide", date("2025-05-01")],
+            [2, "regular", "Broken Compass", date("2025-05-08")],
+            [3, "recap", "Closer Look", date("2025-05-15")],
+            [4, "regular", "High Water", date("2025-05-22")],
+            [5, "regular", "Crestfall", date("2025-05-29")],
+          ]);
+
+          const epByNumber = new Map(season.episodes.map((ep) => [ep.number, ep]));
+          const recapId = epByNumber.get(3)!.id;
+
+          // No game events or Phase starts reference the recap Episode.
+          expect(season.tribalCouncils.some((tc) => tc.episodeId === recapId)).toBe(false);
+          expect(season.exits.some((exit) => exit.episodeId === recapId)).toBe(false);
+          expect(season.phases.some((phase) => phase.startEpisodeId === recapId)).toBe(false);
+          expect(season.tribeMemberships.some((m) => m.startEpisodeId === recapId)).toBe(false);
+          expect(season.finalTribalCouncil?.episodeId).not.toBe(recapId);
+
+          // Phases, Tribal Councils, Exits, and FTC map to the shifted regular Episodes (1, 2, 4, 5).
+          expect(season.phases.map((p) => [p.kind, p.startEpisodeId])).toEqual([
+            ["original", epByNumber.get(1)!.id],
+            ["merged", epByNumber.get(4)!.id],
+          ]);
+          expect(season.tribalCouncils.map((tc) => tc.episodeId)).toEqual([
+            epByNumber.get(1)!.id,
+            epByNumber.get(4)!.id,
+            epByNumber.get(5)!.id,
+          ]);
+          expect(season.exits.map((e) => e.episodeId)).toEqual([
+            epByNumber.get(1)!.id,
+            epByNumber.get(2)!.id,
+            epByNumber.get(4)!.id,
+            epByNumber.get(5)!.id,
+          ]);
+          expect(season.finalTribalCouncil?.episodeId).toBe(epByNumber.get(5)!.id);
+        }
+      }),
+  );
+
+  it.effect(
+    "blocks when a recap Episode carries departures or is referenced by a vote-table game event",
+    () =>
+      Effect.gen(function* () {
+        const base = makePlainSeasonInput();
+        const [ep1, ep2, ep3, ep4] = base.tables.episodes;
+
+        // 1. Recap EpisodeRow with non-empty departures fails assembly with inconsistent_data.
+        const recapWithDeparture = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            episodes: [
+              ep1!,
+              ep2!,
+              EpisodeRow.make({
+                number: 3,
+                title: "Closer Look",
+                airDate: "May 15, 2025",
+                kind: "recap",
+                departures: ep3!.departures,
+                sideDepartures: [],
+              }),
+              EpisodeRow.make({ ...ep3!, number: 4 }),
+              EpisodeRow.make({ ...ep4!, number: 5 }),
+            ],
+            voteTable: VoteTable.make({
+              columns: base.tables.voteTable.columns.map((col) =>
+                VoteColumn.make({
+                  ...col,
+                  episode: col.episode >= 3 ? col.episode + 1 : col.episode,
+                }),
+              ),
+              voters: base.tables.voteTable.voters,
+            }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(recapWithDeparture.status).toBe("blocked");
+
+        if (recapWithDeparture.status === "blocked") {
+          expect(
+            recapWithDeparture.issues.some(
+              (issue) =>
+                issue.kind === "source" &&
+                issue.stage === "assemble" &&
+                issue.errorKind === "inconsistent_data" &&
+                issue.cell === "ep 3",
+            ),
+          ).toBe(true);
+        }
+
+        // 2. Vote table referencing the recap Episode (Ep 3) is rejected by domain validation.
+        const voteRefersToRecap = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            episodes: [
+              ep1!,
+              ep2!,
+              EpisodeRow.make({
+                number: 3,
+                title: "Closer Look",
+                airDate: "May 15, 2025",
+                kind: "recap",
+                departures: [],
+                sideDepartures: [],
+              }),
+              ep4!,
+            ],
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(voteRefersToRecap.status).toBe("blocked");
+
+        if (voteRefersToRecap.status === "blocked") {
+          expect(
+            voteRefersToRecap.issues.some(
+              (issue) => issue.kind === "validation" && issue.message.includes("recap Episode 3"),
+            ),
+          ).toBe(true);
         }
       }),
   );
