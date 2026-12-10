@@ -17,6 +17,8 @@ import {
   JuryVoteId,
   Phase,
   PhaseId,
+  Return,
+  ReturnId,
   SeasonDataset,
   SeasonId,
   TribalCouncil,
@@ -51,9 +53,11 @@ import {
   emptySeasonOverrides,
   type ExitKindSupplement,
   formatSupplementKey,
+  type NotAPhaseSupplement,
   type NullFieldName,
   type NullFieldSupplement,
   type SeasonOverrides,
+  type VoteBackSupplement,
 } from "../overrides/schema.ts";
 import { matchSeasonIds } from "./ids.ts";
 import {
@@ -92,6 +96,20 @@ export interface AssembleSeasonInput {
 
 const UNSUPPORTED_PHASE_RE = /outcast|re-entry/i;
 const ROUND_MARKER_RE = /^(?:tie|deadlock|null)$/i;
+
+// A label the tables themselves name as a Phase, so a notAPhase Supplement on it conflicts.
+const NAMED_PHASE_RE =
+  /^(?:original|merged?|tribe\s+selection)\b|swap|switch|shuffl|expand|dissolv|absorb|disband|mutiny|mergatory|earn the merge/i;
+
+// A vote-table status cell stating a comeback itself, which makes a voteBack Supplement redundant.
+const RETURNED_STATUS_RE = /^(?:returned|voted\s+back)$/i;
+
+const normalizePhaseLabel = (label: string): string =>
+  label.replace(/\s+/g, " ").trim().toLowerCase();
+
+const voteBackKey = (episode: number, column: string): string =>
+  `${episode}:${column.replace(/\s+/g, " ").trim().toLowerCase()}`;
+
 const PLAIN_TALLY_RE = /^\d+(?:-\d+)+$/;
 const DEADLOCK_RESOLUTION_TALLY_RE = /^(?:no\s+vote|tiebreaker|lottery|fire-?making)$/i;
 
@@ -295,6 +313,8 @@ interface MappedExitFinish {
 
 const mapFinishToExitKind = (
   castRow: CastRow,
+  // 0 for an Appearance's first Exit, 1 for its Exit after a Return, and so on.
+  exitIndex: number,
   wikiPageId: number,
   episodeNumber: number,
   seasonSource: PageSource,
@@ -308,20 +328,21 @@ const mapFinishToExitKind = (
 ): MappedExitFinish => {
   const cell = `cast row ${castRow.row} (${castRow.page}) Finish`;
 
-  if (castRow.finish.length !== 1) {
+  const block = castRow.finish[exitIndex];
+
+  if (block === undefined) {
     issues.push(
       makeIssue(
         seasonSource,
-        "unsupported_mechanic",
+        "inconsistent_data",
         cell,
-        `Expected 1 Finish block (multi-exit return Seasons are not supported yet), found ${castRow.finish.length}`,
+        `Finish has ${castRow.finish.length} block(s) but the vote table shows departure #${exitIndex + 1}`,
       ),
     );
 
     return { kind: null, day: null };
   }
 
-  const block = castRow.finish[0]!;
   const overrideKey = `${wikiPageId}:${episodeNumber}`;
   const exitKindOverride = exitKindOverrideByKey.get(overrideKey);
 
@@ -385,6 +406,7 @@ const mapFinishToExitKind = (
       case "sole_survivor":
       case "runner_up":
       case "jury_vote":
+      case "returned":
         break;
     }
   }
@@ -477,6 +499,8 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
   const aliasSupplements: Array<AliasSupplement> = [];
   const exitKindOverrideByKey = new Map<string, ExitKindSupplement>();
   const nullFieldOverrideByKey = new Map<string, NullFieldSupplement>();
+  const voteBackOverrideByKey = new Map<string, VoteBackSupplement>();
+  const notAPhaseOverrideByLabel = new Map<string, NotAPhaseSupplement>();
 
   for (const override of input.overrides?.overrides ?? []) {
     switch (override.kind) {
@@ -524,8 +548,57 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
         break;
       }
+
+      case "voteBack": {
+        const key = voteBackKey(override.episode, override.column);
+
+        if (voteBackOverrideByKey.has(key)) {
+          issues.push(
+            makeOverrideIssue(
+              votetableSource,
+              "override_conflict",
+              formatSupplementKey(override),
+              `Duplicate voteBack Supplement for "${override.column}" in Episode ${override.episode} (written against rev ${override.revision})`,
+            ),
+          );
+        } else {
+          voteBackOverrideByKey.set(key, override);
+        }
+
+        break;
+      }
+
+      case "notAPhase": {
+        const key = normalizePhaseLabel(override.phaseLabel);
+
+        if (notAPhaseOverrideByLabel.has(key)) {
+          issues.push(
+            makeOverrideIssue(
+              seasonSource,
+              "override_conflict",
+              formatSupplementKey(override),
+              `Duplicate notAPhase Supplement for "${override.phaseLabel}" (written against rev ${override.revision})`,
+            ),
+          );
+        } else {
+          notAPhaseOverrideByLabel.set(key, override);
+        }
+
+        break;
+      }
     }
   }
+
+  // Where each notAPhase label shows up, to tell a consumed Supplement from a redundant or unused one.
+  const notAPhaseUsage = new Map<string, { castTribeCells: number; voteColumns: number }>();
+
+  const recordNotAPhaseUse = (label: string, use: "castTribeCells" | "voteColumns"): void => {
+    const key = normalizePhaseLabel(label);
+    const usage = notAPhaseUsage.get(key) ?? { castTribeCells: 0, voteColumns: 0 };
+
+    usage[use] += 1;
+    notAPhaseUsage.set(key, usage);
+  };
 
   const consumedNullFieldKeys = new Set<string>();
   const flaggedNullFieldKeys = new Set<string>();
@@ -581,17 +654,6 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
   for (const castRow of tables.cast) {
     const rowCell = `cast row ${castRow.row} (${castRow.page})`;
-
-    if (castRow.finish.length !== 1) {
-      issues.push(
-        makeIssue(
-          seasonSource,
-          "unsupported_mechanic",
-          `${rowCell} Finish`,
-          `Plain Seasons require 1 Finish block per castaway; found ${castRow.finish.length}`,
-        ),
-      );
-    }
 
     if (castRow.returnStatus !== null) {
       issues.push(
@@ -768,6 +830,15 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
     for (const tribeCell of castRow.tribes) {
       const cell = `cast row ${castRow.row} (${castRow.page}) ${tribeCell.phaseLabel}`;
+
+      if (notAPhaseOverrideByLabel.has(normalizePhaseLabel(tribeCell.phaseLabel))) {
+        if (tribeCell.status === null && tribeCell.slug !== null) {
+          recordNotAPhaseUse(tribeCell.phaseLabel, "castTribeCells");
+        }
+
+        continue;
+      }
+
       const role = classifyCastPhaseLabel(tribeCell.phaseLabel);
 
       if (role === "unsupported") {
@@ -776,7 +847,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
             seasonSource,
             "unsupported_mechanic",
             cell,
-            `Phase column "${tribeCell.phaseLabel}" (Outcasts / Post-Re-Entry) is not supported yet`,
+            `Phase column "${tribeCell.phaseLabel}" is out-of-game time (Outcasts / Post-Re-Entry) and needs a notAPhase Supplement`,
           ),
         );
 
@@ -1051,7 +1122,25 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     let effectiveLabel: string;
     let role: "original" | "swap" | "merged" | "mutiny";
 
-    if (rawLabel !== "") {
+    if (rawLabel !== "" && notAPhaseOverrideByLabel.has(normalizePhaseLabel(rawLabel))) {
+      recordNotAPhaseUse(rawLabel, "voteColumns");
+
+      if (lastGroup === undefined) {
+        issues.push(
+          makeIssue(
+            votetableSource,
+            "inconsistent_data",
+            colCell,
+            `notAPhase header "${rawLabel}" comes before any Phase, so its columns belong to no Phase`,
+          ),
+        );
+
+        continue;
+      }
+
+      effectiveLabel = lastGroup.label;
+      role = lastGroup.role;
+    } else if (rawLabel !== "") {
       const isFirstPhaseGroup =
         phaseGroups.length === 0 || (phaseGroups.length === 1 && lastGroup?.label === rawLabel);
 
@@ -1063,7 +1152,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
             votetableSource,
             "unsupported_mechanic",
             colCell,
-            `Phase header "${rawLabel}" (Outcasts / Post-Re-Entry) is not supported yet`,
+            `Phase header "${rawLabel}" is out-of-game time (Outcasts / Post-Re-Entry) and needs a notAPhase Supplement`,
           ),
         );
 
@@ -1990,6 +2079,15 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
   // Next group consecutive marker rounds (Tie / Deadlock / Null) with their concluding exit round.
   const departureEvents: Array<DepartureEvent> = [];
+
+  // Vote-back columns sit between departure events; `beforeEventIndex` keeps their place in order.
+  const voteBackEvents: Array<{
+    readonly beforeEventIndex: number;
+    readonly round: RoundColumnGroup;
+    readonly supplement: VoteBackSupplement;
+  }> = [];
+
+  const consumedVoteBackKeys = new Set<string>();
   let pendingMarkerRounds: Array<RoundColumnGroup> = [];
 
   for (const round of roundGroups) {
@@ -1998,16 +2096,16 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
     if (round.marker) {
       const markerText = firstCol.votedOut.text.trim();
+      const voteBackSupplementKey = voteBackKey(round.episode, markerText);
+      const voteBackSupplement = voteBackOverrideByKey.get(voteBackSupplementKey);
 
-      if (/outcast/i.test(markerText)) {
-        issues.push(
-          makeIssue(
-            votetableSource,
-            "unsupported_mechanic",
-            colCell,
-            `Outcasts round marker "${markerText}" is not supported yet`,
-          ),
-        );
+      if (voteBackSupplement !== undefined) {
+        consumedVoteBackKeys.add(voteBackSupplementKey);
+        voteBackEvents.push({
+          beforeEventIndex: departureEvents.length,
+          round,
+          supplement: voteBackSupplement,
+        });
 
         continue;
       }
@@ -2016,9 +2114,9 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         issues.push(
           makeIssue(
             votetableSource,
-            "inconsistent_data",
+            /outcast/i.test(markerText) ? "unsupported_mechanic" : "inconsistent_data",
             colCell,
-            `Unrecognized round marker "${markerText}" in Voted Out row`,
+            `Unrecognized round marker "${markerText}" in Voted Out row (a vote-back column needs a voteBack Supplement)`,
           ),
         );
 
@@ -2081,7 +2179,11 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
   const tribalCouncils: Array<TribalCouncil> = [];
   const exits: Array<Exit> = [];
-  const exitedAppearances = new Set<AppearanceId>();
+  const returns: Array<Return> = [];
+  // Appearances out of the game right now: added at an Exit, removed again at a Return (ADR 0006).
+  const outOfGameAppearances = new Set<AppearanceId>();
+  const exitCountByAppearance = new Map<AppearanceId, number>();
+  const lastExitOrderByAppearance = new Map<AppearanceId, number>();
   let exitOrder = 0;
   let councilNumber = 0;
 
@@ -2093,7 +2195,127 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     readonly cellLabel: string;
   }
 
-  for (const event of departureEvents) {
+  for (let eventIndex = 0; eventIndex <= departureEvents.length; eventIndex++) {
+    for (const voteBack of voteBackEvents) {
+      if (voteBack.beforeEventIndex !== eventIndex) {
+        continue;
+      }
+
+      const { round, supplement } = voteBack;
+      const voteBackCell = `col ${round.columns[0]!.column.col} (ep ${round.episode}) Voted Out`;
+      const lastRoundColIndex = Math.max(...round.columns.map((item) => item.colIndex));
+      const participants: Array<AppearanceId> = [];
+      let tableStatesReturn = false;
+
+      for (const voter of resolvedVoters) {
+        const cellsInRound = round.columns.flatMap(({ colIndex }) => voter.cells[colIndex] ?? []);
+
+        if (
+          cellsInRound.some(
+            (cell) => cell.kind === "status" && RETURNED_STATUS_RE.test(cell.status.trim()),
+          )
+        ) {
+          tableStatesReturn = true;
+        }
+
+        if (voter.appearanceId !== null && cellsInRound.some((cell) => cell.kind === "vote")) {
+          participants.push(voter.appearanceId);
+        }
+      }
+
+      if (tableStatesReturn) {
+        issues.push(
+          makeOverrideIssue(
+            votetableSource,
+            "override_redundant",
+            formatSupplementKey(supplement),
+            `voteBack Supplement is redundant (written against rev ${supplement.revision}): the vote table already marks a comeback in ${voteBackCell}`,
+          ),
+        );
+
+        continue;
+      }
+
+      // Whoever voted at the vote-back and votes again later came back into the game.
+      const comebacks = participants.filter((appearanceId) =>
+        gameColumns.some(
+          ({ colIndex }) =>
+            colIndex > lastRoundColIndex &&
+            (resolvedVoterByAppearanceId.get(appearanceId)?.cells[colIndex] ?? []).some(
+              (cell) => cell.kind === "vote",
+            ),
+        ),
+      );
+
+      if (comebacks.length === 0) {
+        issues.push(
+          makeOverrideIssue(
+            votetableSource,
+            "override_conflict",
+            formatSupplementKey(supplement),
+            `voteBack Supplement conflicts with the vote table (written against rev ${supplement.revision}): nobody who voted in ${voteBackCell} votes again later`,
+          ),
+        );
+
+        continue;
+      }
+
+      const returnEpisode = episodeByNumber.get(round.episode);
+
+      if (returnEpisode === undefined) {
+        continue;
+      }
+
+      // The episode guide's "Returned / Day <n>" departure cell is the only source of the Day.
+      const returnDay =
+        tables.episodes
+          .find((episodeRow) => episodeRow.number === round.episode)
+          ?.departures.flatMap((departure) => departure.finish)
+          .find((block) => block.events.some((event) => event.kind === "returned"))?.day ?? null;
+
+      // Same-event Returns follow each one's previous Exit (ADR 0006).
+      const orderedComebacks = comebacks.toSorted(
+        (left, right) =>
+          (lastExitOrderByAppearance.get(left) ?? 0) - (lastExitOrderByAppearance.get(right) ?? 0),
+      );
+
+      for (const appearanceId of orderedComebacks) {
+        if (!outOfGameAppearances.has(appearanceId)) {
+          const name = castEntryByAppearanceId.get(appearanceId)?.castaway.name ?? "";
+
+          issues.push(
+            makeIssue(
+              votetableSource,
+              "inconsistent_data",
+              voteBackCell,
+              `Castaway "${name}" is voted back while still in the game`,
+            ),
+          );
+
+          continue;
+        }
+
+        exitOrder += 1;
+        outOfGameAppearances.delete(appearanceId);
+        returns.push(
+          Return.make({
+            id: yield* mintId(random, "ret", ReturnId),
+            appearanceId,
+            order: exitOrder,
+            kind: "voted_back",
+            episodeId: returnEpisode.id,
+            day: returnDay,
+          }),
+        );
+      }
+    }
+
+    const event = departureEvents[eventIndex];
+
+    if (event === undefined) {
+      break;
+    }
+
     const markerRounds = event.rounds.slice(0, -1);
     const terminalRound = event.rounds[event.rounds.length - 1]!;
     const firstTerminalCol = terminalRound.columns[0]!.column;
@@ -2112,7 +2334,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     }
 
     // Count Appearances still in the game right before this event (used for final-four rules).
-    const inGameBeforeEvent = castEntries.length - exitedAppearances.size;
+    const inGameBeforeEvent = castEntries.length - outOfGameAppearances.size;
 
     const roundBallots: Array<{
       readonly round: RoundColumnGroup;
@@ -2275,22 +2497,25 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         continue;
       }
 
-      if (exitedAppearances.has(exitedAppearanceId)) {
+      if (outOfGameAppearances.has(exitedAppearanceId)) {
         const name = castEntryByAppearanceId.get(exitedAppearanceId)?.castaway.name ?? "";
 
         issues.push(
           makeIssue(
             votetableSource,
-            "unsupported_mechanic",
+            "inconsistent_data",
             `${colCell} Voted Out`,
-            `Castaway "${name}" appears in multiple departure columns; returns / multiple Exits are not supported yet`,
+            `Castaway "${name}" departs again with no Return since their last Exit`,
           ),
         );
 
         continue;
       }
 
-      exitedAppearances.add(exitedAppearanceId);
+      const exitIndex = exitCountByAppearance.get(exitedAppearanceId) ?? 0;
+
+      outOfGameAppearances.add(exitedAppearanceId);
+      exitCountByAppearance.set(exitedAppearanceId, exitIndex + 1);
 
       const exitedEntry = castEntryByAppearanceId.get(exitedAppearanceId);
 
@@ -2333,6 +2558,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
       const { kind: exitKind, day: exitDay } = mapFinishToExitKind(
         exitedEntry.castRow,
+        exitIndex,
         exitedEntry.castaway.wikiPageId,
         episode.number,
         seasonSource,
@@ -2371,6 +2597,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     if (!isTribalCouncil) {
       for (const exit of resolvedExits) {
         exitOrder += 1;
+        lastExitOrderByAppearance.set(exit.appearanceId, exitOrder);
 
         if (exit.kind !== null) {
           exits.push(
@@ -2540,6 +2767,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
     for (const exit of resolvedExits) {
       exitOrder += 1;
+      lastExitOrderByAppearance.set(exit.appearanceId, exitOrder);
 
       if (exit.kind !== null) {
         exits.push(
@@ -2804,6 +3032,56 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     );
   }
 
+  for (const [key, supplement] of voteBackOverrideByKey) {
+    if (consumedVoteBackKeys.has(key)) {
+      continue;
+    }
+
+    const unmatched = !episodeByNumber.has(supplement.episode);
+
+    issues.push(
+      makeOverrideIssue(
+        votetableSource,
+        unmatched ? "override_unmatched" : "override_unused",
+        formatSupplementKey(supplement),
+        unmatched
+          ? `voteBack Supplement names Episode ${supplement.episode}, which is not in this Season (written against rev ${supplement.revision})`
+          : `voteBack Supplement matched no italic "${supplement.column}" Voted Out column in Episode ${supplement.episode} (written against rev ${supplement.revision})`,
+      ),
+    );
+  }
+
+  for (const [key, supplement] of notAPhaseOverrideByLabel) {
+    const usage = notAPhaseUsage.get(key);
+    const supplementKey = formatSupplementKey(supplement);
+
+    if (NAMED_PHASE_RE.test(supplement.phaseLabel.trim())) {
+      issues.push(
+        makeOverrideIssue(
+          seasonSource,
+          "override_conflict",
+          supplementKey,
+          `notAPhase Supplement conflicts with the tables (written against rev ${supplement.revision}): "${supplement.phaseLabel}" is named as a Phase`,
+        ),
+      );
+    } else if (usage === undefined) {
+      const labelInCast = tables.cast.some((castRow) =>
+        castRow.tribes.some((tribeCell) => normalizePhaseLabel(tribeCell.phaseLabel) === key),
+      );
+
+      issues.push(
+        makeOverrideIssue(
+          seasonSource,
+          labelInCast ? "override_redundant" : "override_unused",
+          supplementKey,
+          labelInCast
+            ? `notAPhase Supplement is redundant (written against rev ${supplement.revision}): no cell under "${supplement.phaseLabel}" names a Tribe and no vote-table column sits under it`
+            : `notAPhase Supplement matched no cast-table column or vote-table phase header "${supplement.phaseLabel}" (written against rev ${supplement.revision})`,
+        ),
+      );
+    }
+  }
+
   for (const [key, supplement] of nullFieldOverrideByKey) {
     if (consumedNullFieldKeys.has(key) || flaggedNullFieldKeys.has(key)) {
       continue;
@@ -2840,7 +3118,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     tribeMemberships,
     tribalCouncils,
     exits,
-    returns: [],
+    returns,
     finalTribalCouncil,
   });
 

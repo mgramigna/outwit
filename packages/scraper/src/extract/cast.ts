@@ -5,9 +5,6 @@ import { parseFinish } from "./finish.ts";
 import { expandTable, type GridCell, headerPaths } from "./grid.ts";
 import { CastLink, CastRow, CastTribeCell, type PageSource } from "./schema.ts";
 
-// Outcasts columns (Season 7) are handled in a separate ticket (#76).
-const UNSUPPORTED_CAST_PHASE_RE = /outcast|re-entry/i;
-
 const UNSUPPORTED_CAST_HEADERS = new Set([
   "Relationship",
   "Redemption Island Status",
@@ -150,17 +147,6 @@ const mapCastColumns = Effect.fn("Extract.mapCastColumns")(function* (
           revId: source.revId,
           cell: `header col ${col}`,
           detail: `Empty tribe phase column under "${label}"`,
-        });
-      }
-
-      if (UNSUPPORTED_CAST_PHASE_RE.test(phaseLabel)) {
-        return yield* new ExtractError({
-          kind: "unsupported_shape",
-          table: "cast",
-          page: source.page,
-          revId: source.revId,
-          cell: `header col ${col}`,
-          detail: `Unsupported tribe phase column "${label}" (Outcasts / Post-Re-Entry are not supported yet)`,
         });
       }
 

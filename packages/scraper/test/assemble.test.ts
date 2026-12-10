@@ -13,6 +13,7 @@ import {
   ExitKindSupplement,
   FinishBlock,
   FinishEvent,
+  NotAPhaseSupplement,
   PageSource,
   runSeasonPipeline,
   SeasonExtractedTables,
@@ -20,6 +21,7 @@ import {
   SeasonOverrides,
   VoteCell,
   VoteColumn,
+  VoteBackSupplement,
   VotedOutCell,
   VoterRow,
   VoteTable,
@@ -5498,5 +5500,474 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
           expect(redundantKeys).toContain("supplement:exitKind:wikiPageId=103:ep=3");
         }
       }),
+  );
+});
+
+describe("Season pipeline (Seam 2): vote-backs and out-of-game phase columns (#76)", () => {
+  const outcastsSupplement = NotAPhaseSupplement.make({
+    phaseLabel: "Outcasts Twist",
+    revision: 990001,
+    reason: "Out-of-game Outcasts time, not a Phase.",
+  });
+
+  const voteBackSupplement = VoteBackSupplement.make({
+    episode: 3,
+    column: "Outcast Vote",
+    revision: 990003,
+    reason: "Caleb won the Outcast vote and re-entered the game.",
+  });
+
+  const vote = (target: string, groupKey: string): VoteCell =>
+    VoteCell.cases.vote.make({
+      targets: [{ name: target, page: null }],
+      nullified: false,
+      groupKey,
+    });
+
+  const absent = VoteCell.cases.absent.make({});
+  const out = VoteCell.cases.out.make({});
+
+  // Caleb is voted out first, wins the Episode 3 Outcast vote back in, votes at the Merge, and is
+  // voted out again in Episode 4 after Tessa.
+  const makeVoteBackInput = (options: {
+    readonly overrides: ReadonlyArray<NotAPhaseSupplement | VoteBackSupplement>;
+    readonly outcastVoteCalebCell?: ReadonlyArray<VoteCell> | undefined;
+  }): AssembleSeasonInput => {
+    const base = makePlainSeasonInput();
+    const baseCaleb = base.tables.cast[0]!;
+
+    const calebSecondExit = FinishBlock.make({
+      events: [FinishEvent.cases.voted_out.make({ ordinal: 4 })],
+      juryOrdinal: null,
+      day: 15,
+      raw: "4th Voted Out / Day 15",
+    });
+
+    const caleb = CastRow.make({
+      ...baseCaleb,
+      tribes: [
+        baseCaleb.tribes[0]!,
+        CastTribeCell.make({
+          phaseLabel: "Outcasts Twist",
+          slug: "outcasts",
+          name: "Outcasts",
+          status: null,
+        }),
+        CastTribeCell.make({
+          phaseLabel: "Merged",
+          slug: "vespera",
+          name: "Vespera",
+          status: null,
+        }),
+      ],
+      finish: [baseCaleb.finish[0]!, calebSecondExit],
+      votesAgainst: 4,
+    });
+
+    // Caleb's Merge ballots add a Votes Against to Owen and two to Maya.
+    const extraVotesAgainst = new Map([
+      ["Owen Brooks", 1],
+      ["Maya Lin", 2],
+    ]);
+
+    const cast = [
+      caleb,
+      ...base.tables.cast.slice(1).map((row) =>
+        CastRow.make({
+          ...row,
+          votesAgainst: (row.votesAgainst ?? 0) + (extraVotesAgainst.get(row.page) ?? 0),
+        }),
+      ),
+    ];
+
+    const episodes = base.tables.episodes.map((episode) => {
+      if (episode.number === 3) {
+        return EpisodeRow.make({
+          ...episode,
+          departures: [
+            EpisodeDeparture.make({
+              names: ["Caleb"],
+              pages: [null],
+              rounds: [],
+              tribeKey: null,
+              finish: [
+                FinishBlock.make({
+                  events: [FinishEvent.cases.returned.make({})],
+                  juryOrdinal: null,
+                  day: 7,
+                  raw: "Returned / Day 7",
+                }),
+              ],
+            }),
+            ...episode.departures,
+          ],
+        });
+      }
+
+      if (episode.number === 4) {
+        return EpisodeRow.make({
+          ...episode,
+          departures: [
+            ...episode.departures,
+            EpisodeDeparture.make({
+              names: ["Caleb"],
+              pages: [null],
+              rounds: ["2-1"],
+              tribeKey: "vespera",
+              finish: [calebSecondExit],
+            }),
+          ],
+        });
+      }
+
+      return episode;
+    });
+
+    const [calebOut, nadiaOut, owenOut, tessaOut, devonJury, mayaJury] =
+      base.tables.voteTable.columns;
+
+    const columns = [
+      calebOut!,
+      nadiaOut!,
+      VoteColumn.make({
+        col: 4,
+        phaseLabel: "Outcasts Twist",
+        episode: 3,
+        votedOut: VotedOutCell.make({ text: "Outcast Vote", page: null, key: null, marker: true }),
+        tally: "",
+        tallyId: "3:4",
+        isJury: false,
+      }),
+      VoteColumn.make({ ...owenOut!, col: 5, tally: "4-0", tallyId: "3:5" }),
+      VoteColumn.make({ ...tessaOut!, col: 6, tallyId: "3:6" }),
+      VoteColumn.make({
+        col: 7,
+        phaseLabel: "Merged Tribe",
+        episode: 4,
+        votedOut: VotedOutCell.make({
+          text: "Caleb",
+          page: "Caleb Stone",
+          key: "vespera",
+          marker: false,
+        }),
+        tally: "2-1",
+        tallyId: "3:7",
+        isJury: false,
+      }),
+      VoteColumn.make({ ...devonJury!, col: 8, tallyId: "3:8" }),
+      VoteColumn.make({ ...mayaJury!, col: 9, tallyId: "3:8" }),
+    ];
+
+    const cellsByVoter = new Map<string, ReadonlyArray<ReadonlyArray<VoteCell>>>([
+      [
+        "Maya",
+        [
+          [vote("Caleb", "kestrel")],
+          [absent],
+          [absent],
+          [vote("Owen", "vespera")],
+          [vote("Tessa", "vespera")],
+          [vote("Caleb", "vespera")],
+          [VoteCell.cases.jury_finalist.make({})],
+          [VoteCell.cases.jury_finalist.make({})],
+        ],
+      ],
+      [
+        "Devon",
+        [
+          [absent],
+          [absent],
+          [absent],
+          [vote("Owen", "vespera")],
+          [vote("Tessa", "vespera")],
+          [vote("Caleb", "vespera")],
+          [VoteCell.cases.jury_finalist.make({})],
+          [VoteCell.cases.jury_finalist.make({})],
+        ],
+      ],
+      [
+        "Tessa",
+        [
+          [absent],
+          [absent],
+          [absent],
+          [vote("Owen", "vespera")],
+          [VoteCell.cases.no_vote.make({})],
+          [out],
+          [vote("Maya", "vespera")],
+          [vote("Maya", "vespera")],
+        ],
+      ],
+      [
+        "Owen",
+        [
+          [vote("Caleb", "kestrel")],
+          [absent],
+          [absent],
+          [
+            VoteCell.cases.vote.make({
+              targets: [{ name: "Maya", page: null }],
+              nullified: true,
+              groupKey: "vespera",
+            }),
+          ],
+          [out],
+          [out],
+          [vote("Maya", "vespera")],
+          [vote("Maya", "vespera")],
+        ],
+      ],
+      [
+        "Nadia",
+        [
+          [absent],
+          [VoteCell.cases.status.make({ status: "Evacuated" })],
+          [out],
+          [out],
+          [out],
+          [out],
+          [out],
+          [out],
+        ],
+      ],
+      [
+        "Caleb",
+        [
+          [vote("Owen", "kestrel")],
+          [out],
+          options.outcastVoteCalebCell ?? [vote("Nadia", "outcasts")],
+          [vote("Owen", "vespera")],
+          [vote("Maya", "vespera")],
+          [vote("Maya", "vespera")],
+          [out],
+          [out],
+        ],
+      ],
+    ]);
+
+    const voters = base.tables.voteTable.voters.map((voter) =>
+      VoterRow.make({ ...voter, cells: cellsByVoter.get(voter.name) ?? voter.cells }),
+    );
+
+    return makePlainSeasonInput({
+      cast,
+      episodes,
+      voteTable: VoteTable.make({ columns, voters }),
+      seasonOverrides: SeasonOverrides.make({
+        overrides: options.overrides,
+        acknowledgements: [],
+      }),
+    });
+  };
+
+  const overrideIssueKinds = (
+    result: Effect.Success<ReturnType<typeof runSeasonPipeline>>,
+  ): ReadonlyArray<readonly [string, string]> =>
+    result.status === "blocked"
+      ? result.issues.flatMap((issue) =>
+          issue.kind === "source" && issue.stage === "override"
+            ? [[issue.errorKind, issue.cell] as const]
+            : [],
+        )
+      : [];
+
+  it.effect(
+    "assembles a voted_back Return between Exits and folds out-of-game columns into the surrounding Phases",
+    () =>
+      Effect.gen(function* () {
+        const result = yield* runSeasonPipeline(
+          makeVoteBackInput({ overrides: [outcastsSupplement, voteBackSupplement] }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(result.status === "blocked" ? result.issues : []).toEqual([]);
+
+        if (result.status !== "published") {
+          return;
+        }
+
+        const { season, castaways, derivedSeason } = result;
+
+        const calebAppearance = season.appearances.find(
+          (appearance) => appearance.castawayId === castaways.find((c) => c.wikiPageId === 101)?.id,
+        );
+
+        const appearanceName = new Map(
+          season.appearances.map((appearance) => [
+            appearance.id,
+            castaways.find((c) => c.id === appearance.castawayId)?.name,
+          ]),
+        );
+
+        const episodeNumber = new Map(season.episodes.map((ep) => [ep.id, ep.number]));
+
+        // The Outcasts column names no Phase and no Tribe of its own.
+        expect(
+          season.phases.map((phase) => [phase.kind, episodeNumber.get(phase.startEpisodeId)]),
+        ).toEqual([
+          ["original", 1],
+          ["merged", 3],
+        ]);
+        expect(season.tribes.map((tribe) => tribe.name)).toEqual(["Kestrel", "Osprey", "Vespera"]);
+
+        // Exits and the Return share one order (ADR 0006).
+        expect(
+          season.exits.map((exit) => [
+            exit.order,
+            appearanceName.get(exit.appearanceId),
+            exit.kind,
+          ]),
+        ).toEqual([
+          [1, "Caleb Stone", "voted_out"],
+          [2, "Nadia Reid", "medevac"],
+          [4, "Owen Brooks", "voted_out"],
+          [5, "Tessa Cole", "voted_out"],
+          [6, "Caleb Stone", "voted_out"],
+        ]);
+        expect(
+          season.returns.map((ret) => [
+            ret.order,
+            ret.appearanceId,
+            ret.kind,
+            episodeNumber.get(ret.episodeId),
+            ret.day,
+          ]),
+        ).toEqual([[3, calebAppearance?.id, "voted_back", 3, 7]]);
+
+        // The Outcast vote is not a Tribal Council.
+        expect(season.tribalCouncils.map((tc) => tc.number)).toEqual([1, 2, 3, 4]);
+
+        const derivedCaleb = derivedSeason.appearances.find((a) => a.id === calebAppearance?.id);
+
+        expect(derivedCaleb?.placement).toBe(3);
+      }),
+  );
+
+  it.effect("blocks the vote-back Season without its Supplements", () =>
+    Effect.gen(function* () {
+      const result = yield* runSeasonPipeline(makeVoteBackInput({ overrides: [] })).pipe(
+        Effect.provide(SecureRandom.layerWebCrypto),
+      );
+
+      expect(result.status).toBe("blocked");
+
+      if (result.status !== "blocked") {
+        return;
+      }
+
+      const details = result.issues.flatMap((issue) =>
+        issue.kind === "source" ? [`${issue.errorKind}: ${issue.detail}`] : [],
+      );
+
+      expect(details).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^unsupported_mechanic: Phase column "Outcasts Twist".*notAPhase/),
+          expect.stringMatching(/^unsupported_mechanic: Phase header "Outcasts Twist".*notAPhase/),
+          expect.stringMatching(
+            /^unsupported_mechanic: Unrecognized round marker "Outcast Vote".*voteBack/,
+          ),
+        ]),
+      );
+    }),
+  );
+
+  it.effect("flags a voteBack Supplement the vote table already states as redundant", () =>
+    Effect.gen(function* () {
+      const result = yield* runSeasonPipeline(
+        makeVoteBackInput({
+          overrides: [outcastsSupplement, voteBackSupplement],
+          outcastVoteCalebCell: [
+            vote("Nadia", "outcasts"),
+            VoteCell.cases.status.make({ status: "Returned" }),
+          ],
+        }),
+      ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+      expect(overrideIssueKinds(result)).toContainEqual([
+        "override_redundant",
+        'supplement:voteBack:ep=3:"Outcast Vote"',
+      ]);
+    }),
+  );
+
+  it.effect("flags a voteBack Supplement whose column nobody returns from as a conflict", () =>
+    Effect.gen(function* () {
+      const result = yield* runSeasonPipeline(
+        makeVoteBackInput({
+          overrides: [outcastsSupplement, voteBackSupplement],
+          outcastVoteCalebCell: [absent],
+        }),
+      ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+      expect(overrideIssueKinds(result)).toContainEqual([
+        "override_conflict",
+        'supplement:voteBack:ep=3:"Outcast Vote"',
+      ]);
+    }),
+  );
+
+  it.effect("flags stale voteBack and notAPhase Supplements against a Season without them", () =>
+    Effect.gen(function* () {
+      const base = makePlainSeasonInput();
+
+      // A cast column under "Post-Re-Entry" that names no Tribe makes its notAPhase redundant.
+      const cast = base.tables.cast.map((row) =>
+        CastRow.make({
+          ...row,
+          tribes: [
+            ...row.tribes,
+            CastTribeCell.make({
+              phaseLabel: "Post-Re-Entry",
+              slug: null,
+              name: null,
+              status: "out",
+            }),
+          ],
+        }),
+      );
+
+      const result = yield* runSeasonPipeline(
+        makePlainSeasonInput({
+          cast,
+          seasonOverrides: SeasonOverrides.make({
+            overrides: [
+              outcastsSupplement,
+              NotAPhaseSupplement.make({
+                phaseLabel: "Merged Tribe",
+                revision: 990003,
+                reason: "Mistaken Supplement on a real Phase.",
+              }),
+              NotAPhaseSupplement.make({
+                phaseLabel: "Post-Re-Entry",
+                revision: 990001,
+                reason: "Post-Re-Entry names no Tribe.",
+              }),
+              VoteBackSupplement.make({
+                episode: 2,
+                column: "Outcast Vote",
+                revision: 990003,
+                reason: "No Outcast Vote column in Episode 2.",
+              }),
+              VoteBackSupplement.make({
+                episode: 9,
+                column: "Outcast Vote",
+                revision: 990003,
+                reason: "No Episode 9 in this Season.",
+              }),
+            ],
+            acknowledgements: [],
+          }),
+        }),
+      ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+      expect(overrideIssueKinds(result)).toEqual(
+        expect.arrayContaining([
+          ["override_unused", 'supplement:notAPhase:"Outcasts Twist"'],
+          ["override_conflict", 'supplement:notAPhase:"Merged Tribe"'],
+          ["override_redundant", 'supplement:notAPhase:"Post-Re-Entry"'],
+          ["override_unused", 'supplement:voteBack:ep=2:"Outcast Vote"'],
+          ["override_unmatched", 'supplement:voteBack:ep=9:"Outcast Vote"'],
+        ]),
+      );
+    }),
   );
 });

@@ -324,22 +324,20 @@ describe("extract: cast table", () => {
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported Outcasts tribe phase column", () =>
+  it.effect("extracts an Outcasts tribe phase column like any other, leaving it to assemble", () =>
     Effect.gen(function* () {
       const html = (yield* readFixture("cast", "swap-phase-unsupported.html")).replace(
         "<th>Swapped</th>",
         "<th>Outcasts Twist</th>",
       );
 
-      yield* expectExtractError(
-        extractCastTable(html, castSource).pipe(Effect.provide(TestLayer)),
-        {
-          kind: "unsupported_shape",
-          table: "cast",
-          source: castSource,
-          cellIncludes: "header",
-        },
-      );
+      const rows = yield* extractCastTable(html, castSource).pipe(Effect.provide(TestLayer));
+
+      expect(rows[0]?.tribes.map((cell) => cell.phaseLabel)).toEqual([
+        "Original",
+        "Outcasts Twist",
+        "Merged",
+      ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -375,19 +373,42 @@ describe("extract: cast table", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails loudly on unsupported <hr> multi-exit Finish cell", () =>
+  it.effect("reads a span attribute with trailing junk by its leading digits, as browsers do", () =>
     Effect.gen(function* () {
-      const html = yield* readFixture("cast", "multi-exit-unsupported.html");
+      const html = yield* readFixture("cast", "plain-season.html");
+      // Season 7's cast table prints rowspan="2"" for one cell.
+      const lenientHtml = html.replace('rowspan="2"', `rowspan='2"'`);
 
-      yield* expectExtractError(
-        extractCastTable(html, castSource).pipe(Effect.provide(TestLayer)),
+      expect(lenientHtml).not.toBe(html);
+
+      const rows = yield* extractCastTable(lenientHtml, castSource).pipe(Effect.provide(TestLayer));
+      const expected = yield* extractCastTable(html, castSource).pipe(Effect.provide(TestLayer));
+
+      expect(rows).toEqual(expected);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("splits an <hr> multi-exit Finish cell into one block per departure", () =>
+    Effect.gen(function* () {
+      const html = yield* readFixture("cast", "multi-exit.html");
+
+      const rows = yield* extractCastTable(html, castSource).pipe(Effect.provide(TestLayer));
+      const devon = rows.find((row) => row.page === "Devon Park");
+
+      expect(devon?.finish).toEqual([
         {
-          kind: "unsupported_shape",
-          table: "cast",
-          source: castSource,
-          cellIncludes: "Devon Park",
+          events: [{ kind: "voted_out", ordinal: 1 }],
+          juryOrdinal: null,
+          day: 3,
+          raw: "1st Voted Out / Day 3",
         },
-      );
+        {
+          events: [{ kind: "runner_up", place: 2 }],
+          juryOrdinal: null,
+          day: null,
+          raw: "Runner-Up",
+        },
+      ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -409,6 +430,23 @@ describe("extract: cast table", () => {
 });
 
 describe("extract: episode guide", () => {
+  it.effect("reads a Returned Finish line as a returned event", () =>
+    Effect.gen(function* () {
+      const html = (yield* readFixture("epguide", "plain-season.html")).replace(
+        "<td>1st Voted Out<br />Day 3</td>",
+        "<td>Returned<br />Day 3</td>",
+      );
+
+      const episodes = yield* extractEpisodeGuide(html, epguideSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(episodes[0]?.departures[0]?.finish).toEqual([
+        { events: [{ kind: "returned" }], juryOrdinal: null, day: 3, raw: "Returned / Day 3" },
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect(
     "extracts a plain Season episode guide with rowspans, stripped footnotes, Jury Vote filler, and Notes split",
     () =>

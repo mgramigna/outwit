@@ -26,6 +26,8 @@ export const FinishEvent = Schema.Union([
     place: Schema.Literals([2, 3]),
   }),
   Schema.Struct({ kind: Schema.tag("jury_vote") }),
+  // An episode-guide departure cell naming castaways who came back into the game (S7's vote-back).
+  Schema.Struct({ kind: Schema.tag("returned") }),
 ]).pipe(Schema.toTaggedUnion("kind"));
 
 export type FinishEvent = typeof FinishEvent.Type;

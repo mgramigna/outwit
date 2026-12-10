@@ -32,7 +32,7 @@ const extractOrdinals = (listText: string): ReadonlyArray<number> => {
 };
 
 const isUnsupportedFinishLine = (line: string): string | null => {
-  if (RETURNEE_RE.test(line) || line === "Returned") {
+  if (RETURNEE_RE.test(line)) {
     return `Return Finish line "${line}" is not supported yet`;
   }
 
@@ -51,34 +51,12 @@ const isUnsupportedFinishLine = (line: string): string | null => {
   return null;
 };
 
-export const parseFinish = Effect.fn("Extract.parseFinish")(function* (
-  blocks: ReadonlyArray<string>,
+const parseFinishBlock = Effect.fn("Extract.parseFinishBlock")(function* (
+  block: string,
   context: FinishParseContext,
-): Effect.fn.Return<ReadonlyArray<FinishBlock>, ExtractError> {
-  if (blocks.length === 0) {
-    return yield* new ExtractError({
-      kind: "invalid_cell",
-      table: context.table,
-      page: context.source.page,
-      revId: context.source.revId,
-      cell: context.cell,
-      detail: "Empty Finish cell",
-    });
-  }
-
-  if (blocks.length > 1) {
-    return yield* new ExtractError({
-      kind: "unsupported_shape",
-      table: context.table,
-      page: context.source.page,
-      revId: context.source.revId,
-      cell: context.cell,
-      detail: `Multi-exit (<hr>-separated) Finish cell with ${blocks.length} blocks is not supported yet`,
-    });
-  }
-
+): Effect.fn.Return<FinishBlock, ExtractError> {
   // "Second\nRunner-Up" is one phrase split by <br>.
-  const normalized = blocks[0]!.replace(/Second\s*\n\s*Runner-Up/g, "Second Runner-Up");
+  const normalized = block.replace(/Second\s*\n\s*Runner-Up/g, "Second Runner-Up");
 
   const lines = normalized
     .split("\n")
@@ -216,6 +194,11 @@ export const parseFinish = Effect.fn("Extract.parseFinish")(function* (
       continue;
     }
 
+    if (line === "Returned") {
+      events.push(FinishEvent.cases.returned.make({}));
+      continue;
+    }
+
     if (line === "Quit") {
       events.push(FinishEvent.cases.quit.make({}));
       continue;
@@ -256,14 +239,38 @@ export const parseFinish = Effect.fn("Extract.parseFinish")(function* (
     });
   }
 
-  return [
-    FinishBlock.make({
-      events,
-      juryOrdinal,
-      day,
-      raw: lines.join(" / "),
-    }),
-  ];
+  return FinishBlock.make({
+    events,
+    juryOrdinal,
+    day,
+    raw: lines.join(" / "),
+  });
+});
+
+// A cell holds one block per departure, split at <hr> (e.g. "4th Voted Out / Day 12" then
+// "13th Voted Out / 5th Jury Member / Day 36" for a castaway who returned).
+export const parseFinish = Effect.fn("Extract.parseFinish")(function* (
+  blocks: ReadonlyArray<string>,
+  context: FinishParseContext,
+): Effect.fn.Return<ReadonlyArray<FinishBlock>, ExtractError> {
+  if (blocks.length === 0) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: context.table,
+      page: context.source.page,
+      revId: context.source.revId,
+      cell: context.cell,
+      detail: "Empty Finish cell",
+    });
+  }
+
+  const parsed: Array<FinishBlock> = [];
+
+  for (const block of blocks) {
+    parsed.push(yield* parseFinishBlock(block, context));
+  }
+
+  return parsed;
 });
 
 export const parsePlainFinish = parseFinish;

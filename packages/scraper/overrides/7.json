@@ -1,0 +1,23 @@
+{
+  "overrides": [
+    {
+      "kind": "notAPhase",
+      "phaseLabel": "Outcasts Twist",
+      "revision": 863350,
+      "reason": "Survivor: Pearl Islands @ rev 863350 cast table column \"Outcasts Twist\" and Template:S7votetable @ rev 863184 phase header \"Outcasts Twist\" (cols 8-11, Episodes 7-8) show the Outcasts: the first six boots living together out of the game until the Episode 8 vote-back. That is out-of-game time like Redemption Island, not a Phase (#48, ADR 0006); the Episode 7 councils under it belong to the Original Phase."
+    },
+    {
+      "kind": "notAPhase",
+      "phaseLabel": "Post-Re-Entry",
+      "revision": 863350,
+      "reason": "Survivor: Pearl Islands @ rev 863350 cast table column \"Post-Re-Entry\" shows Burton and Lillian back on Drake and Morgan briefly after the Episode 8 vote-back, before the merge in the same Episode. No vote-table column sits under it and no Day orders it against the merge, so it is not a Phase; the returnees go straight into the merged Phase (#48, ADR 0006)."
+    },
+    {
+      "kind": "voteBack",
+      "episode": 8,
+      "column": "Outcast Vote",
+      "revision": 863184,
+      "reason": "Template:S7votetable @ rev 863184 col 10 (Episode 8) is the italic \"Outcast Vote\" column with tally 3-3-2-2-1-1: the six Outcasts voted two of themselves back into the game, and nobody left it. Template:S7epguide @ rev 863283 Episode 8 lists \"Burton, Lillian\" with Finish \"Returned / Day 19\". It is not a Tribal Council and its ballots are not stored (#48, ADR 0006)."
+    }
+  ]
+}
