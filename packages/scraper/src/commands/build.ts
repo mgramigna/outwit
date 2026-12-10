@@ -557,7 +557,9 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
 
       if (
         committedSeason !== undefined &&
-        outcome.issues.some((issue) => issue.errorKind === CASTAWAY_PAGE_ID_CHANGED)
+        outcome.issues.some(
+          (issue) => issue.kind === "source" && issue.errorKind === CASTAWAY_PAGE_ID_CHANGED,
+        )
       ) {
         publishedSeasons.push(committedSeason);
 
