@@ -600,82 +600,43 @@ function validateEpisodes(
   );
 
   // Recap Episodes play no Days and carry no game events (#50, #58).
-  for (let i = 0; i < season.phases.length; i++) {
-    const phase = season.phases[i];
+  const episodeReferences: Array<{ readonly field: string; readonly episodeId: EpisodeId }> = [
+    ...season.phases.map((phase, i) => ({
+      field: `phases[${i}].startEpisodeId`,
+      episodeId: phase.startEpisodeId,
+    })),
+    ...season.tribeMemberships.flatMap((membership, i) =>
+      membership.startEpisodeId === null
+        ? []
+        : [
+            {
+              field: `tribeMemberships[${i}].startEpisodeId`,
+              episodeId: membership.startEpisodeId,
+            },
+          ],
+    ),
+    ...season.tribalCouncils.map((council, i) => ({
+      field: `tribalCouncils[${i}].episodeId`,
+      episodeId: council.episodeId,
+    })),
+    ...season.exits.map((exit, i) => ({
+      field: `exits[${i}].episodeId`,
+      episodeId: exit.episodeId,
+    })),
+    ...(season.finalTribalCouncil === null
+      ? []
+      : [
+          { field: "finalTribalCouncil.episodeId", episodeId: season.finalTribalCouncil.episodeId },
+        ]),
+  ];
 
-    if (phase === undefined) {
-      continue;
-    }
+  for (const { field, episodeId } of episodeReferences) {
+    const episode = index.episodeById.get(episodeId);
 
-    const startEpisode = index.episodeById.get(phase.startEpisodeId);
-
-    if (startEpisode !== undefined && startEpisode.kind === "recap") {
+    if (episode?.kind === "recap") {
       violations.push({
-        path: formatViolationPath(path, `phases[${i}].startEpisodeId`),
-        message: `Phase ${phase.ordinal} ("${phase.id}") cannot start on recap Episode ${startEpisode.number} ("${startEpisode.id}")`,
-      });
-    }
-  }
-
-  for (let i = 0; i < season.tribeMemberships.length; i++) {
-    const membership = season.tribeMemberships[i];
-
-    if (membership === undefined || membership.startEpisodeId === null) {
-      continue;
-    }
-
-    const startEpisode = index.episodeById.get(membership.startEpisodeId);
-
-    if (startEpisode !== undefined && startEpisode.kind === "recap") {
-      violations.push({
-        path: formatViolationPath(path, `tribeMemberships[${i}].startEpisodeId`),
-        message: `Tribe Membership "${membership.id}" cannot start on recap Episode ${startEpisode.number} ("${startEpisode.id}")`,
-      });
-    }
-  }
-
-  for (let i = 0; i < season.tribalCouncils.length; i++) {
-    const council = season.tribalCouncils[i];
-
-    if (council === undefined) {
-      continue;
-    }
-
-    const councilEpisode = index.episodeById.get(council.episodeId);
-
-    if (councilEpisode !== undefined && councilEpisode.kind === "recap") {
-      violations.push({
-        path: formatViolationPath(path, `tribalCouncils[${i}].episodeId`),
-        message: `Tribal Council ${council.number} ("${council.id}") cannot reference recap Episode ${councilEpisode.number} ("${councilEpisode.id}")`,
-      });
-    }
-  }
-
-  for (let i = 0; i < season.exits.length; i++) {
-    const exit = season.exits[i];
-
-    if (exit === undefined) {
-      continue;
-    }
-
-    const exitEpisode = index.episodeById.get(exit.episodeId);
-
-    if (exitEpisode !== undefined && exitEpisode.kind === "recap") {
-      violations.push({
-        path: formatViolationPath(path, `exits[${i}].episodeId`),
-        message: `Exit "${exit.id}" cannot reference recap Episode ${exitEpisode.number} ("${exitEpisode.id}")`,
-      });
-    }
-  }
-
-  if (season.finalTribalCouncil !== null) {
-    const ftc = season.finalTribalCouncil;
-    const ftcEpisode = index.episodeById.get(ftc.episodeId);
-
-    if (ftcEpisode !== undefined && ftcEpisode.kind === "recap") {
-      violations.push({
-        path: formatViolationPath(path, "finalTribalCouncil.episodeId"),
-        message: `Final Tribal Council "${ftc.id}" cannot reference recap Episode ${ftcEpisode.number} ("${ftcEpisode.id}")`,
+        path: formatViolationPath(path, field),
+        message: `Cannot reference recap Episode ${episode.number} ("${episode.id}"), which has no game events`,
       });
     }
   }
