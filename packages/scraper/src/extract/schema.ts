@@ -1,0 +1,153 @@
+import { EpisodeKind, NonNegativeInt, PositiveInt } from "@outwit/domain";
+import { Schema } from "effect";
+
+export const PageSource = Schema.Struct({
+  page: Schema.NonEmptyString,
+  revId: PositiveInt,
+});
+
+export interface PageSource extends Schema.Schema.Type<typeof PageSource> {}
+
+export const FinishEvent = Schema.Union([
+  Schema.Struct({
+    kind: Schema.tag("voted_out"),
+    ordinal: Schema.NullOr(PositiveInt),
+  }),
+  Schema.Struct({
+    kind: Schema.tag("eliminated"),
+    ordinal: Schema.NullOr(PositiveInt),
+  }),
+  Schema.Struct({ kind: Schema.tag("quit") }),
+  Schema.Struct({ kind: Schema.tag("evacuated") }),
+  Schema.Struct({ kind: Schema.tag("ejected") }),
+  Schema.Struct({ kind: Schema.tag("sole_survivor") }),
+  Schema.Struct({
+    kind: Schema.tag("runner_up"),
+    place: Schema.Literals([2, 3]),
+  }),
+  Schema.Struct({ kind: Schema.tag("jury_vote") }),
+]).pipe(Schema.toTaggedUnion("kind"));
+
+export type FinishEvent = typeof FinishEvent.Type;
+
+export const FinishBlock = Schema.Struct({
+  events: Schema.Array(FinishEvent),
+  juryOrdinal: Schema.NullOr(PositiveInt),
+  day: Schema.NullOr(PositiveInt),
+  raw: Schema.NonEmptyString,
+});
+
+export interface FinishBlock extends Schema.Schema.Type<typeof FinishBlock> {}
+
+export const CastTribeCell = Schema.Struct({
+  phaseLabel: Schema.NonEmptyString,
+  slug: Schema.NullOr(Schema.NonEmptyString),
+  name: Schema.NullOr(Schema.NonEmptyString),
+  status: Schema.NullOr(Schema.NonEmptyString),
+});
+
+export interface CastTribeCell extends Schema.Schema.Type<typeof CastTribeCell> {}
+
+export const CastRow = Schema.Struct({
+  row: PositiveInt,
+  page: Schema.NonEmptyString,
+  age: Schema.NullOr(PositiveInt),
+  hometown: Schema.NullOr(Schema.NonEmptyString),
+  occupation: Schema.NullOr(Schema.NonEmptyString),
+  isReturnee: Schema.Boolean,
+  tribes: Schema.Array(CastTribeCell),
+  finish: Schema.Array(FinishBlock),
+  returnStatus: Schema.NullOr(Schema.Array(FinishBlock)),
+  votesAgainst: Schema.NullOr(NonNegativeInt),
+});
+
+export interface CastRow extends Schema.Schema.Type<typeof CastRow> {}
+
+export const EpisodeDeparture = Schema.Struct({
+  names: Schema.NonEmptyArray(Schema.NonEmptyString),
+  rounds: Schema.Array(Schema.NonEmptyString),
+  tribeKey: Schema.NullOr(Schema.NonEmptyString),
+  finish: Schema.Array(FinishBlock),
+});
+
+export interface EpisodeDeparture extends Schema.Schema.Type<typeof EpisodeDeparture> {}
+
+export const EpisodeRow = Schema.Struct({
+  number: PositiveInt,
+  title: Schema.NullOr(Schema.NonEmptyString),
+  airDate: Schema.NullOr(Schema.NonEmptyString),
+  kind: EpisodeKind,
+  departures: Schema.Array(EpisodeDeparture),
+  sideDepartures: Schema.Array(EpisodeDeparture),
+});
+
+export interface EpisodeRow extends Schema.Schema.Type<typeof EpisodeRow> {}
+
+export const VoteCell = Schema.Union([
+  Schema.Struct({
+    kind: Schema.tag("vote"),
+    target: Schema.NonEmptyString,
+    nullified: Schema.Boolean,
+    groupKey: Schema.NonEmptyString,
+  }),
+  Schema.Struct({ kind: Schema.tag("no_vote") }),
+  Schema.Struct({ kind: Schema.tag("absent") }),
+  Schema.Struct({ kind: Schema.tag("out") }),
+  Schema.Struct({
+    kind: Schema.tag("status"),
+    status: Schema.NonEmptyString,
+  }),
+  Schema.Struct({ kind: Schema.tag("jury_finalist") }),
+]).pipe(Schema.toTaggedUnion("kind"));
+
+export type VoteCell = typeof VoteCell.Type;
+
+export const VotedOutCell = Schema.Struct({
+  text: Schema.NonEmptyString,
+  page: Schema.NullOr(Schema.NonEmptyString),
+  key: Schema.NullOr(Schema.NonEmptyString),
+  marker: Schema.Boolean,
+});
+
+export interface VotedOutCell extends Schema.Schema.Type<typeof VotedOutCell> {}
+
+export const VoteColumn = Schema.Struct({
+  col: NonNegativeInt,
+  phaseLabel: Schema.String,
+  episode: PositiveInt,
+  votedOut: VotedOutCell,
+  tally: Schema.String,
+  tallyId: Schema.NonEmptyString,
+  isJury: Schema.Boolean,
+});
+
+export interface VoteColumn extends Schema.Schema.Type<typeof VoteColumn> {}
+
+export const VoterRow = Schema.Struct({
+  name: Schema.NonEmptyString,
+  rows: Schema.NonEmptyArray(NonNegativeInt),
+  cells: Schema.Array(Schema.Array(VoteCell)),
+});
+
+export interface VoterRow extends Schema.Schema.Type<typeof VoterRow> {}
+
+export const VoteTable = Schema.Struct({
+  columns: Schema.Array(VoteColumn),
+  voters: Schema.Array(VoterRow),
+});
+
+export interface VoteTable extends Schema.Schema.Type<typeof VoteTable> {}
+
+export const SeasonExtractedTables = Schema.Struct({
+  season: PositiveInt,
+  pages: Schema.Struct({
+    season: PageSource,
+    epguide: PageSource,
+    votetable: PageSource,
+  }),
+  cast: Schema.Array(CastRow),
+  episodes: Schema.Array(EpisodeRow),
+  voteTable: VoteTable,
+});
+
+export interface SeasonExtractedTables extends Schema.Schema.Type<typeof SeasonExtractedTables> {}

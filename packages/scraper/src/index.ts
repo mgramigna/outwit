@@ -6,11 +6,29 @@ export * from "./commands/add-season.ts";
 
 export * from "./commands/fetch.ts";
 
+export * from "./commands/inspect.ts";
+
 export * from "./config.ts";
 
 export * from "./errors.ts";
 
+export * from "./extract/cast.ts";
+
+export * from "./extract/epguide.ts";
+
+export * from "./extract/finish.ts";
+
+export * from "./extract/grid.ts";
+
+export * from "./extract/schema.ts";
+
+export * from "./extract/season.ts";
+
+export * from "./extract/votetable.ts";
+
 export * from "./fs-utils.ts";
+
+export * from "./html/parser.ts";
 
 export * from "./manifest.ts";
 

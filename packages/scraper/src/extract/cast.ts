@@ -1,0 +1,549 @@
+import { Effect } from "effect";
+import { ExtractError } from "../errors.ts";
+import { type HtmlDocument, type HtmlElement, HtmlParser } from "../html/parser.ts";
+import { parsePlainFinish } from "./finish.ts";
+import { expandTable, type GridCell, headerPaths } from "./grid.ts";
+import { CastRow, CastTribeCell, type PageSource } from "./schema.ts";
+
+const PLAIN_PHASE_LABELS = new Set(["Original", "Merged"]);
+
+const UNSUPPORTED_CAST_HEADERS = new Set([
+  "Relationship",
+  "Redemption Island Status",
+  "Edge of Extinction Status",
+  "(Dis)advantages On Hand",
+]);
+
+const KNOWN_TRIBE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribeboxcolspan"]);
+const OUT_KEYS = new Set(["out", "outrow"]);
+const STATUS_KEYS = new Set(["status", "none", "tie", "redemption", "extinction", "jury"]);
+
+const isTopLevelTable = (el: HtmlElement): boolean =>
+  el.tagName === "table" && el.parentElement?.closest("table") === null;
+
+const isCastawaysHeading = (heading: HtmlElement): boolean => {
+  if (heading.id === "Castaways") {
+    return true;
+  }
+
+  if (heading.querySelector('[id="Castaways"]') !== null) {
+    return true;
+  }
+
+  return heading.textContent.replace(/\s+/g, " ").trim() === "Castaways";
+};
+
+const locateCastTable = Effect.fn("Extract.locateCastTable")(function* (
+  doc: HtmlDocument,
+  source: PageSource,
+): Effect.fn.Return<HtmlElement, ExtractError> {
+  const h2 = doc.querySelectorAll("h2").find(isCastawaysHeading);
+
+  if (h2 === undefined) {
+    return yield* new ExtractError({
+      kind: "table_not_found",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: "section #Castaways",
+      detail: 'Could not find h2 "#Castaways" heading on season page',
+    });
+  }
+
+  const section = h2.closest("section");
+
+  if (section !== null) {
+    let seenHeading = false;
+
+    for (const el of section.querySelectorAll("h2, h3, table")) {
+      if (el.sameNode(h2)) {
+        seenHeading = true;
+        continue;
+      }
+
+      if (!seenHeading) {
+        continue;
+      }
+
+      if (el.tagName === "h2" || el.tagName === "h3") {
+        break;
+      }
+
+      if (isTopLevelTable(el)) {
+        return el;
+      }
+    }
+  } else {
+    let cursor = h2.nextElementSibling;
+
+    while (cursor !== null) {
+      if (cursor.tagName === "h2" || cursor.tagName === "h3") {
+        break;
+      }
+
+      if (isTopLevelTable(cursor)) {
+        return cursor;
+      }
+
+      for (const el of cursor.querySelectorAll("h2, h3, table")) {
+        if (el.tagName === "h2" || el.tagName === "h3") {
+          cursor = null;
+          break;
+        }
+
+        if (isTopLevelTable(el)) {
+          return el;
+        }
+      }
+
+      if (cursor === null) {
+        break;
+      }
+
+      cursor = cursor.nextElementSibling;
+    }
+  }
+
+  return yield* new ExtractError({
+    kind: "table_not_found",
+    table: "cast",
+    page: source.page,
+    revId: source.revId,
+    cell: "section #Castaways",
+    detail: 'No top-level cast table found under "#Castaways" before the next h3/h2 heading',
+  });
+});
+
+interface CastColumnMap {
+  readonly nameCol: number;
+  readonly tribeCols: ReadonlyArray<{ readonly col: number; readonly phaseLabel: string }>;
+  readonly finishCol: number;
+  readonly votesCol: number;
+}
+
+const mapCastColumns = Effect.fn("Extract.mapCastColumns")(function* (
+  paths: ReadonlyArray<string>,
+  source: PageSource,
+): Effect.fn.Return<CastColumnMap, ExtractError> {
+  const contestantCols: Array<number> = [];
+  const tribeCols: Array<{ readonly col: number; readonly phaseLabel: string }> = [];
+  let finishCol: number | null = null;
+  let votesCol: number | null = null;
+
+  for (let col = 0; col < paths.length; col++) {
+    const label = paths[col] ?? "";
+
+    if (label === "Contestant") {
+      contestantCols.push(col);
+      continue;
+    }
+
+    if (label.startsWith("Tribe Affiliation › ")) {
+      const phaseLabel = label.slice("Tribe Affiliation › ".length);
+
+      if (!PLAIN_PHASE_LABELS.has(phaseLabel)) {
+        return yield* new ExtractError({
+          kind: "unsupported_shape",
+          table: "cast",
+          page: source.page,
+          revId: source.revId,
+          cell: `header col ${col}`,
+          detail: `Unsupported tribe phase column "${label}" (plain Seasons support only Original and Merged)`,
+        });
+      }
+
+      if (tribeCols.some((entry) => entry.phaseLabel === phaseLabel)) {
+        return yield* new ExtractError({
+          kind: "unknown_header",
+          table: "cast",
+          page: source.page,
+          revId: source.revId,
+          cell: `header col ${col}`,
+          detail: `Duplicate tribe phase column "${label}"`,
+        });
+      }
+
+      tribeCols.push({ col, phaseLabel });
+      continue;
+    }
+
+    if (label === "Finish") {
+      if (finishCol !== null) {
+        return yield* new ExtractError({
+          kind: "unknown_header",
+          table: "cast",
+          page: source.page,
+          revId: source.revId,
+          cell: `header col ${col}`,
+          detail: 'Duplicate "Finish" column',
+        });
+      }
+
+      finishCol = col;
+      continue;
+    }
+
+    if (label === "Votes Against") {
+      if (votesCol !== null) {
+        return yield* new ExtractError({
+          kind: "unknown_header",
+          table: "cast",
+          page: source.page,
+          revId: source.revId,
+          cell: `header col ${col}`,
+          detail: 'Duplicate "Votes Against" column',
+        });
+      }
+
+      votesCol = col;
+      continue;
+    }
+
+    if (UNSUPPORTED_CAST_HEADERS.has(label)) {
+      return yield* new ExtractError({
+        kind: "unsupported_shape",
+        table: "cast",
+        page: source.page,
+        revId: source.revId,
+        cell: `header col ${col}`,
+        detail: `Optional cast column "${label}" is not supported in plain Seasons`,
+      });
+    }
+
+    return yield* new ExtractError({
+      kind: "unknown_header",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: `header col ${col}`,
+      detail: `Unrecognized cast table column header "${label}"`,
+    });
+  }
+
+  // The Contestant header spans thumbnail (col 0) and name/bio (col 1).
+  if (contestantCols.length !== 2) {
+    return yield* new ExtractError({
+      kind: "unknown_header",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: "header",
+      detail: `Expected 2 "Contestant" columns (thumbnail + bio), found ${contestantCols.length}`,
+    });
+  }
+
+  const hasOriginal = tribeCols.some((entry) => entry.phaseLabel === "Original");
+  const hasMerged = tribeCols.some((entry) => entry.phaseLabel === "Merged");
+
+  if (!hasOriginal || !hasMerged) {
+    return yield* new ExtractError({
+      kind: "unknown_header",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: "header",
+      detail: `Plain Season cast table requires Original and Merged tribe columns; found [${tribeCols.map((entry) => entry.phaseLabel).join(", ")}]`,
+    });
+  }
+
+  if (finishCol === null || votesCol === null) {
+    return yield* new ExtractError({
+      kind: "unknown_header",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: "header",
+      detail:
+        `Missing required cast table column(s): ${finishCol === null ? "Finish" : ""} ${votesCol === null ? "Votes Against" : ""}`.trim(),
+    });
+  }
+
+  return {
+    nameCol: contestantCols[1]!,
+    tribeCols,
+    finishCol,
+    votesCol,
+  };
+});
+
+const readCastTribeCell = Effect.fn("Extract.readCastTribeCell")(function* (
+  cell: GridCell | undefined,
+  phaseLabel: string,
+  source: PageSource,
+  cellLabel: string,
+): Effect.fn.Return<CastTribeCell, ExtractError> {
+  if (cell === undefined) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Missing tribe cell in "${phaseLabel}" column`,
+    });
+  }
+
+  const template = cell.template;
+
+  if (template === null) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Tribe cell in "${phaseLabel}" has no Parsoid data-mw template (meaning never comes from colours)`,
+    });
+  }
+
+  if (!KNOWN_TRIBE_TEMPLATES.has(template.name)) {
+    return yield* new ExtractError({
+      kind: "unknown_template",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Unknown template "{{${template.name}}}" in cast tribe cell "${phaseLabel}"`,
+    });
+  }
+
+  const rawKey = template.args[0]?.trim().toLowerCase() ?? "";
+
+  if (rawKey === "") {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Template "{{${template.name}}}" in "${phaseLabel}" is missing its key argument`,
+    });
+  }
+
+  if (OUT_KEYS.has(rawKey)) {
+    if (cell.text !== "") {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "cast",
+        page: source.page,
+        revId: source.revId,
+        cell: cellLabel,
+        detail: `Out-of-game cell "{{${template.name}|${rawKey}}}" unexpectedly contains text "${cell.text}"`,
+      });
+    }
+
+    return CastTribeCell.make({
+      phaseLabel,
+      slug: null,
+      name: null,
+      status: "out",
+    });
+  }
+
+  if (STATUS_KEYS.has(rawKey)) {
+    return yield* new ExtractError({
+      kind: "unsupported_shape",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Status key "${rawKey}" in cast tribe column "${phaseLabel}" is not supported in plain Seasons`,
+    });
+  }
+
+  if (template.name === "tribebox2") {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Unexpected "{{tribebox2|${rawKey}}}" in cast tribe column "${phaseLabel}"`,
+    });
+  }
+
+  const name = cell.text.replace(/\n/g, " ").trim();
+
+  if (name === "") {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Tribe cell "{{${template.name}|${rawKey}}}" in "${phaseLabel}" has no tribe name`,
+    });
+  }
+
+  return CastTribeCell.make({
+    phaseLabel,
+    slug: rawKey,
+    name,
+    status: null,
+  });
+});
+
+export const extractCastTable = Effect.fn("Extract.extractCastTable")(function* (
+  html: string,
+  source: PageSource,
+): Effect.fn.Return<ReadonlyArray<CastRow>, ExtractError, HtmlParser> {
+  const parser = yield* HtmlParser;
+
+  const doc = yield* parser.parseDocument(html).pipe(
+    Effect.mapError(
+      (cause) =>
+        new ExtractError({
+          kind: "html_parse",
+          table: "cast",
+          page: source.page,
+          revId: source.revId,
+          cell: "document",
+          detail: cause.detail,
+          cause,
+        }),
+    ),
+  );
+
+  const table = yield* locateCastTable(doc, source);
+  const expanded = yield* expandTable(table, { table: "cast", source });
+
+  if (expanded.rows.length < 3) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: "header",
+      detail: `Cast table has only ${expanded.rows.length} row(s); expected 2 header rows plus castaway rows`,
+    });
+  }
+
+  const paths = headerPaths(expanded.rows, 2);
+  const cols = yield* mapCastColumns(paths, source);
+  const castRows: Array<CastRow> = [];
+
+  for (let rowIndex = 2; rowIndex < expanded.rows.length; rowIndex++) {
+    const row = expanded.rows[rowIndex]!;
+    const nameCell = row[cols.nameCol];
+
+    // An empty trailing <tr> covered entirely by clamped rowspans carries no originating cells.
+    if (
+      (nameCell === undefined || nameCell.origin.row !== rowIndex) &&
+      row.every((cell) => cell === undefined || cell.origin.row !== rowIndex)
+    ) {
+      continue;
+    }
+
+    if (nameCell === undefined || nameCell.origin.row !== rowIndex) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "cast",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${rowIndex} col ${cols.nameCol}`,
+        detail: "Cast row is missing an originating Contestant name cell",
+      });
+    }
+
+    const page = nameCell.links[0];
+
+    if (page === undefined || page === "") {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "cast",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${rowIndex} col ${cols.nameCol}`,
+        detail: `Contestant cell "${nameCell.text}" has no wiki page link`,
+      });
+    }
+
+    const rowTag = `row ${rowIndex} (${page})`;
+
+    const lines = nameCell.text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+
+    if (lines.length < 2 || lines.length > 3) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "cast",
+        page: source.page,
+        revId: source.revId,
+        cell: `${rowTag} col ${cols.nameCol}`,
+        detail: `Expected 2 or 3 lines in Contestant cell (name, age/hometown, optional occupation), found ${lines.length}: "${nameCell.text}"`,
+      });
+    }
+
+    const bioMatch = /^([1-9]\d*),\s*(.+)$/.exec(lines[1]!);
+
+    if (bioMatch === null) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "cast",
+        page: source.page,
+        revId: source.revId,
+        cell: `${rowTag} col ${cols.nameCol}`,
+        detail: `Could not parse age and hometown from "${lines[1]}"`,
+      });
+    }
+
+    const age = Number.parseInt(bioMatch[1]!, 10);
+    const hometown = bioMatch[2]!.trim();
+    const occupation = lines[2] ?? null;
+    const isReturnee = occupation === null;
+
+    const tribes: Array<CastTribeCell> = [];
+
+    for (const tribeCol of cols.tribeCols) {
+      const tribeCell = yield* readCastTribeCell(
+        row[tribeCol.col],
+        tribeCol.phaseLabel,
+        source,
+        `${rowTag} col ${tribeCol.col} (${tribeCol.phaseLabel})`,
+      );
+
+      tribes.push(tribeCell);
+    }
+
+    const finishCell = row[cols.finishCol];
+
+    const finish = yield* parsePlainFinish(finishCell?.blocks ?? [], {
+      table: "cast",
+      source,
+      cell: `${rowTag} col ${cols.finishCol} (Finish)`,
+    });
+
+    const votesCell = row[cols.votesCol];
+    const votesText = votesCell?.text.trim() ?? "";
+
+    if (!/^\d+$/.test(votesText)) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "cast",
+        page: source.page,
+        revId: source.revId,
+        cell: `${rowTag} col ${cols.votesCol} (Votes Against)`,
+        detail: `Expected non-negative integer for Votes Against, found "${votesText}"`,
+      });
+    }
+
+    castRows.push(
+      CastRow.make({
+        row: rowIndex,
+        page,
+        age,
+        hometown,
+        occupation,
+        isReturnee,
+        tribes,
+        finish,
+        returnStatus: null,
+        votesAgainst: Number.parseInt(votesText, 10),
+      }),
+    );
+  }
+
+  return castRows;
+});

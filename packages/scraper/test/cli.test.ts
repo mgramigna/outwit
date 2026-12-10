@@ -2,7 +2,13 @@ import { NodeServices } from "@effect/platform-node";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Path, Schema } from "effect";
 import { TestConsole } from "effect/testing";
-import { PageProperties, runScraperCli, SeasonManifest, sha1Hex } from "../src/index.ts";
+import {
+  PageProperties,
+  runScraperCli,
+  SeasonExtractedTables,
+  SeasonManifest,
+  sha1Hex,
+} from "../src/index.ts";
 import {
   handleMediaWikiApi,
   makeCliTestEnv,
@@ -14,9 +20,11 @@ import {
 
 const SeasonManifestFromJson = Schema.fromJsonString(SeasonManifest);
 const PagePropertiesFromJson = Schema.fromJsonString(PageProperties);
+const SeasonExtractedTablesFromJson = Schema.fromJsonString(SeasonExtractedTables);
+const FIXTURES_DIR = new URL("./fixtures", import.meta.url).pathname;
 
 describe("scraper CLI", () => {
-  it.effect("prints --help listing add-season and fetch without touching the wiki", () =>
+  it.effect("prints --help listing add-season, fetch, and inspect without touching the wiki", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const state = makeFakeWikiState({ pages: [] });
@@ -35,6 +43,7 @@ describe("scraper CLI", () => {
 
         expect(rendered).toContain("add-season");
         expect(rendered).toContain("fetch");
+        expect(rendered).toContain("inspect");
         expect(yield* env.http.requests).toHaveLength(0);
       }).pipe(Effect.provide(NodeServices.layer)),
     ),
@@ -554,5 +563,259 @@ describe("scraper CLI", () => {
           ]);
         }).pipe(Effect.provide(NodeServices.layer)),
       ),
+  );
+
+  it.effect(
+    "inspect prints a cached Season's extracted rows as JSON without making any HTTP requests",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const castHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+          );
+
+          const epguideHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+          );
+
+          const votetableHtml = yield* fs.readFileString(
+            path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+          );
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) =>
+              Effect.succeed(handleMediaWikiApi(makeFakeWikiState({ pages: [] }), req, url)),
+          });
+
+          const seasonWikitext = "== Castaways ==\nInvented season 99";
+          const epguideWikitext = '{| class="wikitable"\n|-\n! Episode\n|}';
+          const votetableWikitext = '{| class="wikitable vote-hover"\n|-\n! Vote\n|}';
+
+          const manifest = SeasonManifest.make({
+            season: 99,
+            pages: [
+              {
+                role: "season",
+                title: "Survivor: Crestfall",
+                pageId: 99001,
+                revId: 990001,
+                sha1: sha1Hex(seasonWikitext),
+                revTimestamp: "2026-11-15T12:00:00Z",
+              },
+              {
+                role: "epguide",
+                title: "Template:S99epguide",
+                pageId: 99002,
+                revId: 990002,
+                sha1: sha1Hex(epguideWikitext),
+                revTimestamp: "2026-11-15T12:05:00Z",
+              },
+              {
+                role: "votetable",
+                title: "Template:S99votetable",
+                pageId: 99003,
+                revId: 990003,
+                sha1: sha1Hex(votetableWikitext),
+                revTimestamp: "2026-11-15T12:10:00Z",
+              },
+            ],
+          });
+
+          const seasonsDir = path.join(env.sourcesDir, "seasons");
+
+          yield* fs.makeDirectory(seasonsDir, { recursive: true });
+
+          const encodedManifest = yield* Schema.encodeEffect(SeasonManifestFromJson)(manifest);
+
+          yield* fs.writeFileString(path.join(seasonsDir, "99.json"), `${encodedManifest}\n`);
+
+          const cacheEntries = [
+            { revId: 990001, wikitext: seasonWikitext, html: castHtml },
+            { revId: 990002, wikitext: epguideWikitext, html: epguideHtml },
+            { revId: 990003, wikitext: votetableWikitext, html: votetableHtml },
+          ] as const;
+
+          for (const entry of cacheEntries) {
+            const dir = path.join(env.cacheDir, String(entry.revId));
+
+            yield* fs.makeDirectory(dir, { recursive: true });
+            yield* fs.writeFileString(path.join(dir, "wikitext"), entry.wikitext);
+            yield* fs.writeFileString(path.join(dir, "parsoid.html"), entry.html);
+          }
+
+          const output = yield* Effect.gen(function* () {
+            yield* runScraperCli(["inspect", "99"]);
+
+            return yield* TestConsole.logLines;
+          }).pipe(Effect.provide(env.layer));
+
+          expect(yield* env.http.requests).toHaveLength(0);
+
+          const jsonText = output.map(String).join("\n");
+          const decoded = yield* Schema.decodeEffect(SeasonExtractedTablesFromJson)(jsonText);
+
+          expect(decoded.season).toBe(99);
+          expect(decoded.pages).toEqual({
+            season: { page: "Survivor: Crestfall", revId: 990001 },
+            epguide: { page: "Template:S99epguide", revId: 990002 },
+            votetable: { page: "Template:S99votetable", revId: 990003 },
+          });
+          expect(decoded.cast).toHaveLength(6);
+          expect(decoded.episodes).toHaveLength(4);
+          expect(decoded.voteTable.columns).toHaveLength(6);
+          expect(decoded.voteTable.voters).toHaveLength(6);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect(
+    "inspect fails cleanly without HTTP requests when a pinned revision is not cached",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) =>
+              Effect.succeed(handleMediaWikiApi(makeFakeWikiState({ pages: [] }), req, url)),
+          });
+
+          const pages = makeSeasonPages(99, { title: "Survivor: Crestfall" });
+
+          const manifest = SeasonManifest.make({
+            season: 99,
+            pages: [
+              {
+                role: "season",
+                title: pages[0]!.title,
+                pageId: pages[0]!.pageId,
+                revId: pages[0]!.revId,
+                sha1: sha1Hex(pages[0]!.wikitext),
+                revTimestamp: pages[0]!.revTimestamp,
+              },
+              {
+                role: "epguide",
+                title: pages[1]!.title,
+                pageId: pages[1]!.pageId,
+                revId: pages[1]!.revId,
+                sha1: sha1Hex(pages[1]!.wikitext),
+                revTimestamp: pages[1]!.revTimestamp,
+              },
+              {
+                role: "votetable",
+                title: pages[2]!.title,
+                pageId: pages[2]!.pageId,
+                revId: pages[2]!.revId,
+                sha1: sha1Hex(pages[2]!.wikitext),
+                revTimestamp: pages[2]!.revTimestamp,
+              },
+            ],
+          });
+
+          const seasonsDir = path.join(env.sourcesDir, "seasons");
+
+          yield* fs.makeDirectory(seasonsDir, { recursive: true });
+
+          const encodedManifest = yield* Schema.encodeEffect(SeasonManifestFromJson)(manifest);
+
+          yield* fs.writeFileString(path.join(seasonsDir, "99.json"), `${encodedManifest}\n`);
+
+          const exit = yield* Effect.exit(
+            runScraperCli(["inspect", "99"]).pipe(Effect.provide(env.layer)),
+          );
+
+          expect(Exit.isFailure(exit)).toBe(true);
+          expect(yield* env.http.requests).toHaveLength(0);
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
+  );
+
+  it.effect("inspect fails cleanly when cached wikitext fails SHA-1 verification", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+
+        const castHtml = yield* fs.readFileString(
+          path.join(FIXTURES_DIR, "cast", "plain-season.html"),
+        );
+
+        const epguideHtml = yield* fs.readFileString(
+          path.join(FIXTURES_DIR, "epguide", "plain-season.html"),
+        );
+
+        const votetableHtml = yield* fs.readFileString(
+          path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
+        );
+
+        const env = yield* makeCliTestEnv({
+          responder: (req, url) =>
+            Effect.succeed(handleMediaWikiApi(makeFakeWikiState({ pages: [] }), req, url)),
+        });
+
+        const manifest = SeasonManifest.make({
+          season: 99,
+          pages: [
+            {
+              role: "season",
+              title: "Survivor: Crestfall",
+              pageId: 99001,
+              revId: 990001,
+              sha1: sha1Hex("expected season wikitext"),
+              revTimestamp: "2026-11-15T12:00:00Z",
+            },
+            {
+              role: "epguide",
+              title: "Template:S99epguide",
+              pageId: 99002,
+              revId: 990002,
+              sha1: sha1Hex("expected epguide wikitext"),
+              revTimestamp: "2026-11-15T12:05:00Z",
+            },
+            {
+              role: "votetable",
+              title: "Template:S99votetable",
+              pageId: 99003,
+              revId: 990003,
+              sha1: sha1Hex("expected votetable wikitext"),
+              revTimestamp: "2026-11-15T12:10:00Z",
+            },
+          ],
+        });
+
+        const seasonsDir = path.join(env.sourcesDir, "seasons");
+
+        yield* fs.makeDirectory(seasonsDir, { recursive: true });
+
+        const encodedManifest = yield* Schema.encodeEffect(SeasonManifestFromJson)(manifest);
+
+        yield* fs.writeFileString(path.join(seasonsDir, "99.json"), `${encodedManifest}\n`);
+
+        const entries = [
+          { revId: 990001, wikitext: "CORRUPTED WIKITEXT", html: castHtml },
+          { revId: 990002, wikitext: "expected epguide wikitext", html: epguideHtml },
+          { revId: 990003, wikitext: "expected votetable wikitext", html: votetableHtml },
+        ] as const;
+
+        for (const entry of entries) {
+          const dir = path.join(env.cacheDir, String(entry.revId));
+
+          yield* fs.makeDirectory(dir, { recursive: true });
+          yield* fs.writeFileString(path.join(dir, "wikitext"), entry.wikitext);
+          yield* fs.writeFileString(path.join(dir, "parsoid.html"), entry.html);
+        }
+
+        const exit = yield* Effect.exit(
+          runScraperCli(["inspect", "99"]).pipe(Effect.provide(env.layer)),
+        );
+
+        expect(Exit.isFailure(exit)).toBe(true);
+        expect(yield* env.http.requests).toHaveLength(0);
+      }).pipe(Effect.provide(NodeServices.layer)),
+    ),
   );
 });
