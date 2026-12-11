@@ -76,8 +76,20 @@ const SIDE_COLUMN_GROUPS: ReadonlyArray<{
   { place: "edge_of_extinction", group: "Edge of Extinction", nameLabel: "Left Game" },
 ];
 
+// From Season 51 the post-finale broadcast row links to "Aftershow (<Season>)" instead of
+// "Reunion (<Season>)"; it plays the same part (no air date of its own, last row) and is dropped too.
 const isReunionLink = (title: string): boolean =>
-  title === "Survivor: The Reunion" || /^Reunion \(\S.*\)$/.test(title);
+  title === "Survivor: The Reunion" || /^(?:Reunion|Aftershow) \(\S.*\)$/.test(title);
+
+// The airing Season prints rows for Episodes that haven't aired yet, with a placeholder where the
+// departing castaway's name goes ("TBD (TBD)", "TBD (no vote)"). Such a departure hasn't happened.
+const PLACEHOLDER_NAME_RE = /^(?:TBD|TBA)$/i;
+
+const isPlaceholderDepartureCell = (cell: GridCell): boolean => {
+  const namePart = /^(.+?)\s*\(([^)]*)\)\s*$/.exec(cell.text.replace(/\n/g, " ").trim())?.[1];
+
+  return namePart !== undefined && PLACEHOLDER_NAME_RE.test(namePart.trim());
+};
 
 const locateEpisodeGuideTable = Effect.fn("Extract.locateEpisodeGuideTable")(function* (
   doc: HtmlDocument,
@@ -447,7 +459,7 @@ const parseDepartureCell = Effect.fn("Extract.parseDepartureCell")(function* (
         page: source.page,
         revId: source.revId,
         cell: cellLabel,
-        detail: `Airing-season departure round "${round}" is not supported yet`,
+        detail: `Placeholder vote tally "${round}" for named departure "${namePart}"; only a placeholder name ("TBD") marks an unaired departure`,
       });
     }
 
@@ -732,6 +744,7 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
   const cols = yield* mapEpguideColumns(paths, source);
 
   const episodes: Array<EpisodeRow> = [];
+  const unairedEpisodes: Array<number> = [];
 
   interface MutableEpisodeBuilder {
     readonly number: number;
@@ -741,6 +754,8 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
     readonly departures: Array<EpisodeDeparture>;
     readonly seenDepartures: Set<string>;
     readonly sideBuilders: Map<string, SideDepartureBuilder>;
+    // Row of the first placeholder ("TBD") departure cell, set when the Episode hasn't aired yet.
+    placeholderCell: string | null;
   }
 
   interface DroppedReunion {
@@ -749,9 +764,41 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
     readonly label: string;
   }
 
+  // Adds a finished Episode to `episodes`, or to `unairedEpisodes` when its departures are still
+  // placeholders. Unaired Episodes are dropped: they trail the list and carry no fact yet.
   const finalizeEpisode = Effect.fn("Extract.finalizeEpisode")(function* (
     builder: MutableEpisodeBuilder,
-  ): Effect.fn.Return<EpisodeRow, ExtractError> {
+  ): Effect.fn.Return<void, ExtractError> {
+    if (builder.placeholderCell !== null) {
+      if (builder.departures.length > 0 || builder.sideBuilders.size > 0) {
+        return yield* new ExtractError({
+          kind: "invalid_cell",
+          table: "epguide",
+          page: source.page,
+          revId: source.revId,
+          cell: builder.placeholderCell,
+          detail: `Episode ${builder.number} mixes named departures with a placeholder ("TBD") departure`,
+        });
+      }
+
+      unairedEpisodes.push(builder.number);
+
+      return;
+    }
+
+    const firstUnaired = unairedEpisodes[0];
+
+    if (firstUnaired !== undefined) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: `ep ${builder.number}`,
+        detail: `Episode ${builder.number} has departures but follows Episode ${firstUnaired}, whose departures are placeholders ("TBD"); only trailing Episodes can be unaired`,
+      });
+    }
+
     const sideDepartures: Array<EpisodeDeparture> = [];
 
     if (cols.side !== null) {
@@ -760,14 +807,16 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
       }
     }
 
-    return EpisodeRow.make({
-      number: builder.number,
-      title: builder.title,
-      airDate: builder.airDate,
-      kind: builder.kind,
-      departures: builder.departures,
-      sideDepartures,
-    });
+    episodes.push(
+      EpisodeRow.make({
+        number: builder.number,
+        title: builder.title,
+        airDate: builder.airDate,
+        kind: builder.kind,
+        departures: builder.departures,
+        sideDepartures,
+      }),
+    );
   });
 
   let current: MutableEpisodeBuilder | null = null;
@@ -808,7 +857,7 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
       titleCell.links.some(isReunionLink)
     ) {
       if (current !== null) {
-        episodes.push(yield* finalizeEpisode(current));
+        yield* finalizeEpisode(current);
         current = null;
       }
 
@@ -857,7 +906,7 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
 
     if (isEpisodeStart) {
       if (current !== null) {
-        episodes.push(yield* finalizeEpisode(current));
+        yield* finalizeEpisode(current);
       }
 
       if (titleCell === undefined) {
@@ -906,6 +955,7 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
         departures: [],
         seenDepartures: new Set(),
         sideBuilders: new Map(),
+        placeholderCell: null,
       };
     }
 
@@ -1059,6 +1109,12 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
 
     current.seenDepartures.add(depOriginKey);
 
+    // A placeholder's Finish cell is a projection ("15th Voted Out / Day 24"), so it isn't read.
+    if (isPlaceholderDepartureCell(depCell)) {
+      current.placeholderCell ??= `row ${rowIndex} (ep ${current.number}) col ${cols.departureCol}`;
+      continue;
+    }
+
     const departure = yield* parseDepartureCell(
       depCell,
       row[cols.finishCol],
@@ -1073,8 +1129,8 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
   }
 
   if (current !== null) {
-    episodes.push(yield* finalizeEpisode(current));
+    yield* finalizeEpisode(current);
   }
 
-  return EpisodeGuide.make({ episodes, hasReunionRow: droppedReunion !== null });
+  return EpisodeGuide.make({ episodes, unairedEpisodes, hasReunionRow: droppedReunion !== null });
 });

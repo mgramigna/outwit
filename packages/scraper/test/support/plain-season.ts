@@ -86,6 +86,7 @@ export const makePlainSeasonInput = (overrides?: {
   readonly cast?: ReadonlyArray<CastRow> | undefined;
   readonly episodes?: ReadonlyArray<EpisodeRow> | undefined;
   readonly hasReunionRow?: boolean | undefined;
+  readonly unairedEpisodes?: ReadonlyArray<number> | undefined;
   readonly voteTable?: VoteTable | undefined;
   readonly seasonInfobox?: SeasonInfobox | undefined;
   readonly pageIdByTitle?: ReadonlyMap<string, number> | undefined;
@@ -613,6 +614,7 @@ export const makePlainSeasonInput = (overrides?: {
     cast,
     episodes,
     hasReunionRow: overrides?.hasReunionRow ?? false,
+    unairedEpisodes: overrides?.unairedEpisodes ?? [],
     voteTable,
   });
 
@@ -630,3 +632,52 @@ export const findingsOf = (result: SeasonPipelineResult): ReadonlyArray<CheckFin
   result.status === "blocked"
     ? result.issues.filter((issue): issue is CheckFinding => issue.kind === "finding")
     : [];
+
+// Season 99 while it is still airing (#77): Episodes 1–3 have aired, so Caleb, Nadia and Owen are
+// out and Tessa, Devon and Maya are still in the game with a blank Finish (Tessa's Votes Against
+// blank too). The episode guide's unaired Episode 4 was dropped at extract, and the vote table has
+// no Jury Vote block. The infobox already prints the scheduled finale date and a planned Episode
+// count. Voters still in the game appear in no Voted Out cell, so they resolve by unique first name.
+export const makeAiringSeasonInput = (overrides?: {
+  readonly cast?: (cast: SeasonExtractedTables["cast"]) => SeasonExtractedTables["cast"];
+  readonly seasonInfobox?: (infobox: SeasonInfobox) => SeasonInfobox;
+  readonly voteTable?: (voteTable: VoteTable) => VoteTable;
+  readonly unairedEpisodes?: ReadonlyArray<number> | undefined;
+  readonly seasonOverrides?: SeasonOverrides | undefined;
+}): AssembleSeasonInput => {
+  const complete = makePlainSeasonInput();
+  const stillInGame = new Set(["Tessa Cole", "Devon Park", "Maya Lin"]);
+
+  const cast = complete.tables.cast.map((row) =>
+    stillInGame.has(row.page)
+      ? CastRow.make({
+          ...row,
+          finish: [],
+          votesAgainst: row.page === "Tessa Cole" ? null : row.votesAgainst,
+        })
+      : row,
+  );
+
+  const airedColumns = complete.tables.voteTable.columns.filter(
+    (column) => !column.isJury && column.episode <= 3,
+  );
+
+  const voteTable = VoteTable.make({
+    columns: airedColumns,
+    voters: complete.tables.voteTable.voters.map((voter) =>
+      VoterRow.make({ ...voter, cells: voter.cells.slice(0, airedColumns.length) }),
+    ),
+  });
+
+  const seasonInfobox = withInfobox(complete.seasonInfobox, { episodes: 5 });
+
+  return makePlainSeasonInput({
+    cast: overrides?.cast?.(cast) ?? cast,
+    episodes: complete.tables.episodes.filter((episode) => episode.number <= 3),
+    hasReunionRow: true,
+    unairedEpisodes: overrides?.unairedEpisodes ?? [4],
+    voteTable: overrides?.voteTable?.(voteTable) ?? voteTable,
+    seasonInfobox: overrides?.seasonInfobox?.(seasonInfobox) ?? seasonInfobox,
+    seasonOverrides: overrides?.seasonOverrides,
+  });
+};

@@ -239,6 +239,8 @@ export const loadSurvivoRTables = Effect.fn("SurvivoR.loadTables")(function* (
 
 const ELIMINATION_OUTCOMES = new Set(["Eliminated", "Lost"]);
 
+const UNANIMOUS_DECISION_EVENT = "Unanimous decision";
+
 // Narrows survivoR's tables to one Season, in our vocabulary. Pure.
 export const normalizeSurvivoRSeason = (tables: SurvivoRTables, season: number): SurvivoRSeason => {
   const summaryRow = tables.seasonSummary.find((entry) => entry.value.season === season);
@@ -304,15 +306,47 @@ export const normalizeSurvivoRSeason = (tables: SurvivoRTables, season: number):
     }))
     .toSorted((left, right) => left.order - right.order);
 
+  // A deadlock settled by unanimous decision (S51 Episode 5) is a ballot round on the wiki, which
+  // prints the consensus as a tally ("4-0") with one cell per castaway who decided. survivoR prints
+  // the round as target-less "Unanimous decision" rows: "No vote" for each castaway who decided,
+  // "Eliminated" for the castaway they chose. Each "No vote" row reads as a ballot against the
+  // eliminated castaway, so the two sources compare ballot for ballot.
+  const unanimousTargetByRound = new Map<string, string>();
+
+  for (const entry of tables.voteHistory) {
+    const vote = entry.value;
+
+    if (
+      vote.season === season &&
+      vote.vote_event === UNANIMOUS_DECISION_EVENT &&
+      vote.vote_event_outcome === "Eliminated"
+    ) {
+      unanimousTargetByRound.set(`${vote.order}:${vote.vote_order}`, vote.castaway_id);
+    }
+  }
+
   const ballots: Array<SurvivoRBallot> = [];
 
   for (const entry of tables.voteHistory) {
     const vote = entry.value;
 
-    if (vote.season === season && vote.vote_id !== undefined) {
+    if (vote.season !== season) {
+      continue;
+    }
+
+    const unanimousTarget =
+      vote.vote_id === undefined &&
+      vote.vote_event === UNANIMOUS_DECISION_EVENT &&
+      vote.vote_event_outcome === "No vote"
+        ? unanimousTargetByRound.get(`${vote.order}:${vote.vote_order}`)
+        : undefined;
+
+    const targetId = vote.vote_id ?? unanimousTarget;
+
+    if (targetId !== undefined) {
       ballots.push({
         voterId: vote.castaway_id,
-        targetId: vote.vote_id,
+        targetId,
         round: vote.vote_order,
         nullified: vote.nullified,
         order: vote.order,

@@ -1023,6 +1023,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
       cast: castResult.success,
       episodes: epguideResult.success.episodes,
       hasReunionRow: epguideResult.success.hasReunionRow,
+      unairedEpisodes: epguideResult.success.unairedEpisodes,
       voteTable: workingVoteTable,
     });
 

@@ -11,6 +11,7 @@ import { Effect } from "effect";
 import { SecureRandom } from "effect/crypto";
 import {
   Acknowledgement,
+  normalizeSurvivoRSeason,
   AcknowledgementSubject,
   type AssembleSeasonInput,
   type CheckFinding,
@@ -25,11 +26,12 @@ import {
   type SurvivoRBoot,
   type SurvivoRCastaway,
   SurvivoRSeason,
+  type SurvivoRTables,
   type SurvivoRTribeSnapshot,
   SurvivorPairingSupplement,
 } from "../src/index.ts";
 import { FAKE_SURVIVOR_SHA } from "./support/fake-wiki.ts";
-import { findingsOf, makePlainSeasonInput } from "./support/plain-season.ts";
+import { findingsOf, makeAiringSeasonInput, makePlainSeasonInput } from "./support/plain-season.ts";
 
 // survivoR's rows for the plain Season 99 (see support/plain-season.ts), agreeing with it on every
 // compared fact. Row numbers are arbitrary but distinct per table.
@@ -162,24 +164,29 @@ const makeSurvivoR = (update?: Partial<SurvivoRSeason>): SurvivoRSeason =>
     ...update,
   });
 
-// survivoR as it stands while Season 99 is airing: Episodes 1 and 2 only, no Winner yet.
-const makeAiringSurvivoR = (episodeTitles?: Readonly<Record<number, string>>): SurvivoRSeason => {
+// survivoR as it stands while Season 99 is airing: Episodes 1 and 2 only (or up to `through`), and
+// no Winner unless `winnerId` names one.
+const makeAiringSurvivoR = (
+  episodeTitles?: Readonly<Record<number, string>>,
+  through = 2,
+  winnerId: string | null = null,
+): SurvivoRSeason => {
   const full = makeSurvivoR();
 
   return makeSurvivoR({
-    summary: { castSize: 6, winnerId: null, row: 0 },
+    summary: { castSize: 6, winnerId, row: 0 },
     episodes: full.episodes
-      .filter((entry) => entry.episode <= 2)
+      .filter((entry) => entry.episode <= through)
       .map((entry) => ({
         episode: entry.episode,
         title: episodeTitles?.[entry.episode] ?? entry.title,
         airDate: entry.airDate,
         row: entry.row,
       })),
-    boots: full.boots.filter((entry) => entry.episode <= 2),
-    ballots: full.ballots.filter((entry) => entry.episode <= 2),
+    boots: full.boots.filter((entry) => entry.episode <= through),
+    ballots: full.ballots.filter((entry) => entry.episode <= through),
     juryVotes: [],
-    tribeSnapshots: full.tribeSnapshots.filter((entry) => entry.episode <= 2),
+    tribeSnapshots: full.tribeSnapshots.filter((entry) => entry.episode <= through),
   });
 };
 
@@ -945,5 +952,133 @@ describe("survivoR boot result lookup", () => {
     expect(lookupSurvivoRBootResult("2nd runner-up")).toEqual({ kind: "finalist" });
     expect(lookupSurvivoRBootResult("Runner-up")).toEqual({ kind: "finalist" });
     expect(lookupSurvivoRBootResult("Abducted")).toBeUndefined();
+  });
+});
+
+describe("the airing Season against survivoR at the Season pipeline seam (#77)", () => {
+  it.effect(
+    "publishes with players still in the game, an unaired finale, and survivoR behind our last Episode",
+    () =>
+      Effect.gen(function* () {
+        const result = yield* runPipeline({
+          ...makeAiringSeasonInput(),
+          survivor: makeAiringSurvivoR(),
+        });
+
+        expect(issueKindsOf(result)).toEqual([]);
+        expect(result.status).toBe("published");
+
+        if (result.status !== "published") {
+          return;
+        }
+
+        // survivoR reaches Episode 2; Episode 3 is published on the validator and internal checks.
+        expect(result.survivorCheckedThroughEpisode).toBe(2);
+
+        const { season, derivedSeason } = result;
+
+        expect(season.episodes.map((episode) => episode.number)).toEqual([1, 2, 3]);
+        expect(season.finalTribalCouncil).toBeNull();
+        expect(season.finaleDate).toBeNull();
+        expect(season.premiereDate).toBe("2025-05-01");
+        expect(season.dayCount).toBe(16);
+        expect(season.exits).toHaveLength(3);
+
+        const castawayName = new Map(result.castaways.map((entry) => [entry.id, entry.name]));
+
+        const exitedIds = new Set(season.exits.map((exit) => exit.appearanceId));
+
+        const stillInGame = derivedSeason.appearances
+          .filter((appearance) => !exitedIds.has(appearance.id))
+          .map((appearance) => [
+            castawayName.get(appearance.castawayId),
+            appearance.billedName,
+            appearance.placement,
+            appearance.isFinalist,
+          ]);
+
+        // Unlinked voters still in the game resolved by unique first name to their Billed name.
+        expect(stillInGame).toEqual([
+          ["Tessa Cole", "Tessa", null, false],
+          ["Devon Park", "Devon", null, false],
+          ["Maya Lin", "Maya", null, false],
+        ]);
+
+        expect(result.notices.map((notice) => notice.kind)).toEqual(["airing_season"]);
+        expect(result.notices[0]?.detail).toContain("unaired Episodes dropped: Episode 4");
+      }),
+  );
+
+  it.effect(
+    "compares no finale once survivoR catches up with an airing Season, but still flags a survivoR Winner",
+    () =>
+      Effect.gen(function* () {
+        const caughtUp = yield* runPipeline({
+          ...makeAiringSeasonInput(),
+          survivor: makeAiringSurvivoR(undefined, 3),
+        });
+
+        expect(issueKindsOf(caughtUp)).toEqual([]);
+
+        if (caughtUp.status === "published") {
+          expect(caughtUp.survivorCheckedThroughEpisode).toBe(3);
+        }
+
+        const withWinner = yield* runPipeline({
+          ...makeAiringSeasonInput(),
+          survivor: makeAiringSurvivoR(undefined, 3, MAYA),
+        });
+
+        expect(survivorFindings(withWinner)).toMatchObject([
+          { check: "survivor_winner", ours: null, other: "Maya Lin" },
+        ]);
+      }),
+  );
+});
+
+describe("survivoR normalisation", () => {
+  it('reads a unanimous-decision round\'s "No vote" rows as ballots against its eliminated castaway', () => {
+    const row = (
+      castawayId: string,
+      outcome: string,
+      index: number,
+    ): SurvivoRTables["voteHistory"][number] => ({
+      row: index,
+      value: {
+        season: 99,
+        episode: 3,
+        castaway_id: castawayId,
+        vote_order: 3,
+        nullified: false,
+        order: 3,
+        vote_event: "Unanimous decision",
+        vote_event_outcome: outcome,
+      },
+    });
+
+    const season = normalizeSurvivoRSeason(
+      {
+        sha: FAKE_SURVIVOR_SHA,
+        seasonSummary: [],
+        episodes: [],
+        castaways: [],
+        castawayDetails: [],
+        bootOrder: [],
+        voteHistory: [
+          row(MAYA, "No vote", 0),
+          row(DEVON, "No vote", 1),
+          row(TESSA, "Saved", 2),
+          row(OWEN, "Eliminated", 3),
+        ],
+        juryVotes: [],
+        tribeMapping: [],
+      },
+      99,
+    );
+
+    expect(season.ballots.map((entry) => [entry.voterId, entry.targetId, entry.round])).toEqual([
+      [MAYA, OWEN, 3],
+      [DEVON, OWEN, 3],
+    ]);
   });
 });

@@ -37,7 +37,7 @@ _Avoid_: Listed, official, current
 ### Time and tribes
 
 **Episode**:
-One entry in a Season's numbered episode list, as the Survivor wiki numbers it. A mid-season **Recap Episode** is an Episode too: it keeps its place in the numbering but plays no Days, and no game event happens in it. Reunion-only broadcasts are not Episodes.
+One entry in a Season's numbered episode list, as the Survivor wiki numbers it. A mid-season **Recap Episode** is an Episode too: it keeps its place in the numbering but plays no Days, and no game event happens in it. Reunion-only broadcasts (a Reunion or Aftershow) are not Episodes, and neither is an entry the airing Season lists before it has aired.
 _Avoid_: Show, broadcast, installment
 
 **Day**:

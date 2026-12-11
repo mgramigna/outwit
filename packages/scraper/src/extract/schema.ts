@@ -40,6 +40,9 @@ export const FinishEvent = Schema.Union([
   }),
   // "Removed from Jury" on a return (S38 Chris, S40 Natalie) is not represented (ADR 0006).
   Schema.Struct({ kind: Schema.tag("removed_from_jury") }),
+  // "Withdrew from Jury" (S51 Brady, voted out and then leaving instead of serving): jury changes
+  // are out of scope (#54), so the line is read but not represented.
+  Schema.Struct({ kind: Schema.tag("withdrew_from_jury") }),
 ]).pipe(Schema.toTaggedUnion("kind"));
 
 export type FinishEvent = typeof FinishEvent.Type;
@@ -139,6 +142,9 @@ export const EpisodeGuide = Schema.Struct({
   // True when the guide's last row was a Reunion broadcast, dropped from `episodes` because a
   // Reunion is not an Episode; the infobox `episodes` count includes it.
   hasReunionRow: Schema.Boolean,
+  // Numbers of the trailing Episodes the airing Season lists before they air, whose departures are
+  // still placeholders ("TBD"). They are dropped from `episodes`; the infobox may count them.
+  unairedEpisodes: Schema.Array(PositiveInt),
 });
 
 export interface EpisodeGuide extends Schema.Schema.Type<typeof EpisodeGuide> {}
@@ -224,6 +230,7 @@ export const SeasonExtractedTables = Schema.Struct({
   cast: Schema.Array(CastRow),
   episodes: Schema.Array(EpisodeRow),
   hasReunionRow: EpisodeGuide.fields.hasReunionRow,
+  unairedEpisodes: EpisodeGuide.fields.unairedEpisodes,
   voteTable: VoteTable,
 });
 

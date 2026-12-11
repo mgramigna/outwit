@@ -256,6 +256,7 @@ const extractCastExitBlocks = (
         case "returned":
         case "returnee":
         case "removed_from_jury":
+        case "withdrew_from_jury":
           break;
       }
     }
@@ -1295,6 +1296,7 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
 
     const castRow = castRowByPageId.get(castaway.wikiPageId);
 
+    // `null`: the airing Season left the cell blank for an Appearance still in the game.
     if (castRow === undefined || castRow.votesAgainst === null) {
       continue;
     }
@@ -1328,12 +1330,17 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
     }
   }
 
+  // Assemble builds no Final Tribal Council only for an airing Season (its vote table has no Jury
+  // Vote block, #77). The checks below that need the finished Season skip it, each saying why.
+  const isAiring = derivedSeason.finalTribalCouncil === null;
+
   // 4. Winner and runner-up from Finish against the Jury Vote tally.
   // Convention (ADR 0003 / #46): Winner authority comes from cast-table Finish Sole Survivor.
   // Against the Jury Vote tally, a tie for the lead where the Finish Winner is among the leaders
   // is not a mismatch for the Winner (and the tied co-leader's Runner-Up Finish is consistent with
   // losing a tiebreaker); any Finish Winner strictly beaten in the tally, or any runner-up whose
   // Finish place disagrees with the Jury Vote tally placement, emits a finding.
+  // Skipped while airing: there is no tally yet, and assemble fails any Finish naming a Finalist.
   if (derivedSeason.finalTribalCouncil !== null) {
     const ftc = derivedSeason.finalTribalCouncil;
     const finalists = derivedSeason.appearances.filter((appearance) => appearance.isFinalist);
@@ -1458,7 +1465,10 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
     );
   }
 
+  // Skipped while airing: the finale hasn't aired, so assemble publishes finaleDate as null and the
+  // episode guide's unaired Episodes are dropped.
   if (
+    !isAiring &&
     derivedSeason.finaleDate !== null &&
     lastEpisode !== undefined &&
     lastEpisode.airDate !== null &&
@@ -1492,7 +1502,8 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
 
   // The wiki prints no Day in a Finalist's Finish cell ("Sole Survivor", "Runner-Up"), so the last
   // printed Day is usually the final boot's, a Day before Final Tribal Council. Equality is only
-  // owed when a Finalist's Finish does state its Day; otherwise no Finish may pass dayCount.
+  // owed when a Finalist's Finish does state its Day; otherwise no Finish may pass dayCount. An
+  // airing Season has no Finalist, so only that bound applies against the infobox's stated length.
   const finalistFinishStatesDay = derivedSeason.appearances.some((appearance) => {
     if (!appearance.isFinalist) {
       return false;
@@ -1529,7 +1540,8 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
     }
   }
 
-  // 7. Final Tribal Council Day against the Finalists' Finish Day.
+  // 7. Final Tribal Council Day against the Finalists' Finish Day. Skipped while airing: no Final
+  // Tribal Council, so no Day.
   if (derivedSeason.finalTribalCouncil !== null && derivedSeason.finalTribalCouncil.day !== null) {
     const ftcDay = derivedSeason.finalTribalCouncil.day;
 
@@ -1596,11 +1608,17 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
   }
 
   // 9. Infobox episodes against the Episode count. The infobox counts a Reunion broadcast, which
-  // the episode guide extract drops because a Reunion is not an Episode.
+  // the episode guide extract drops because a Reunion is not an Episode. Skipped while airing: the
+  // Episode list is still growing (its unaired rows are dropped), and the infobox may already state
+  // the planned count.
   const reunionBroadcasts = tables.hasReunionRow ? 1 : 0;
   const countedBroadcasts = derivedSeason.episodes.length + reunionBroadcasts;
 
-  if (seasonInfobox.episodes !== null && countedBroadcasts !== seasonInfobox.episodes) {
+  if (
+    !isAiring &&
+    seasonInfobox.episodes !== null &&
+    countedBroadcasts !== seasonInfobox.episodes
+  ) {
     findings.push(
       makeFinding({
         check: "infobox_episodes_vs_episode_count",

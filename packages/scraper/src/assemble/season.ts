@@ -38,6 +38,7 @@ import { checkSeason } from "../check/internal.ts";
 import { parseCalendarDateResult } from "../extract/dates.ts";
 import type {
   CastRow,
+  FinishBlock,
   PageSource,
   SeasonExtractedTables,
   SeasonInfobox,
@@ -428,6 +429,7 @@ const mapFinishToExitKind = (
       case "returned":
       case "returnee":
       case "removed_from_jury":
+      case "withdrew_from_jury":
         break;
     }
   }
@@ -3225,16 +3227,78 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
   // 9. Final Tribal Council and Jury Votes.
   let finalTribalCouncil: FinalTribalCouncil | null = null;
 
-  if (juryColumns.length === 0) {
-    issues.push(
-      makeIssue(
-        votetableSource,
-        "unsupported_mechanic",
-        "jury vote",
-        "Vote table has no Jury Vote block; airing Seasons without a Final Tribal Council are not supported in plain Seasons",
+  // A Finish that only a Final Tribal Council can give (a Finalist's place or the Jury Vote).
+  const finalistFinishBlock = (entry: CastEntry): FinishBlock | undefined =>
+    entry.castRow.finish.find((block) =>
+      block.events.some(
+        (event) =>
+          event.kind === "sole_survivor" ||
+          event.kind === "runner_up" ||
+          event.kind === "jury_vote",
       ),
     );
+
+  if (juryColumns.length === 0) {
+    // No Jury Vote block: the Season is still airing (#77). It has no Final Tribal Council and so
+    // no Winner, and the Appearances still in the game have a blank Finish and no Exit. A Finish
+    // naming a Finalist means a finished Season lost its jury block, which fails loudly.
+    for (const entry of castEntries) {
+      const block = finalistFinishBlock(entry);
+
+      if (block !== undefined) {
+        issues.push(
+          makeIssue(
+            seasonSource,
+            "inconsistent_data",
+            `cast row ${entry.castRow.row} (${entry.castRow.page}) Finish`,
+            `Finish "${block.raw}" names a Finalist, but the vote table has no Jury Vote block`,
+          ),
+        );
+      }
+    }
+
+    const stillInGame = castEntries.filter((entry) => entry.castRow.finish.length === 0).length;
+
+    const unaired =
+      tables.unairedEpisodes.length === 0
+        ? "none"
+        : tables.unairedEpisodes.map((number) => `Episode ${number}`).join(", ");
+
+    notices.push(
+      SeasonNotice.make({
+        kind: "airing_season",
+        page: votetableSource.page,
+        revId: votetableSource.revId,
+        detail: `No Jury Vote block, so the Season is airing: no Final Tribal Council or Winner, ${stillInGame} Appearance(s) still in the game, unaired Episodes dropped: ${unaired}, infobox finale date ${seasonInfobox.finaleDate ?? "(none)"} not yet aired (published as null)`,
+      }),
+    );
   } else {
+    // A Season with a Final Tribal Council has a Finish for everyone; extract reads a blank one as
+    // "still in the game", which only an airing Season has.
+    for (const entry of castEntries) {
+      if (entry.castRow.finish.length === 0) {
+        issues.push(
+          makeIssue(
+            seasonSource,
+            "missing_data",
+            `cast row ${entry.castRow.row} (${entry.castRow.page}) Finish`,
+            `Empty Finish for "${entry.castaway.name}" in a Season with a Jury Vote block`,
+          ),
+        );
+      }
+    }
+
+    if (tables.unairedEpisodes.length > 0) {
+      issues.push(
+        makeIssue(
+          epguideSource,
+          "inconsistent_data",
+          `ep ${tables.unairedEpisodes[0]}`,
+          `Episode guide lists unaired Episode(s) ${tables.unairedEpisodes.join(", ")} with placeholder ("TBD") departures, but the vote table has a Jury Vote block`,
+        ),
+      );
+    }
+
     const juryEpisodes = new Set(juryColumns.map(({ column }) => column.episode));
 
     if (juryEpisodes.size !== 1) {
@@ -3568,7 +3632,8 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     filmingStart: seasonInfobox.filmingStart,
     filmingEnd: seasonInfobox.filmingEnd,
     premiereDate: seasonInfobox.premiereDate,
-    finaleDate: seasonInfobox.finaleDate,
+    // An airing Season's infobox already prints the scheduled finale date; it hasn't aired (#52).
+    finaleDate: finalTribalCouncil === null ? null : seasonInfobox.finaleDate,
     dayCount: seasonInfobox.dayCount,
     episodes,
     tribes,

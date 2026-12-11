@@ -671,6 +671,7 @@ const makePlainSeasonInput = (overrides?: {
     cast,
     episodes,
     hasReunionRow: false,
+    unairedEpisodes: [],
     voteTable,
   });
 

@@ -11,6 +11,9 @@ attribution for that Season's data; the full notice is in [THIRD_PARTY_NOTICES.m
   [survivoR](https://github.com/doehm/survivoR) commit (`sha`) the Season was cross-checked against, and
   `checkedThroughEpisode`, survivoR's last Episode of the Season at that commit (`0` when it has none). A Season still
   airing is compared only through that Episode, and the build report says "survivoR-checked through Episode N".
+  A Season is airing while its vote table has no Jury Vote block: it publishes only the Episodes that have aired (the
+  episode guide's trailing rows whose departures are still `TBD` are dropped, as are the vote table's `TBD` columns),
+  with no Final Tribal Council or Winner, no Exit for the players still in the game, and a `null` finale date.
   survivoR is a check, never a source: nothing from it is written to `data/`.
 - `shared.json` — shared manifest pinning pages not owned by a single Season, sorted deterministically by `pageId`:
   - `castaways`: one pin per wiki `pageId`, discovered strictly from the pinned cast tables' links with redirects

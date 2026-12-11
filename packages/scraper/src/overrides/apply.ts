@@ -1795,6 +1795,7 @@ export const applyCorrections = Effect.fn("Overrides.applyCorrections")(function
     cast: castRows,
     episodes: episodeRows,
     hasReunionRow: tables.hasReunionRow,
+    unairedEpisodes: tables.unairedEpisodes,
     voteTable: VoteTable.make({
       columns: voteColumns,
       voters: voterRows,

@@ -53,6 +53,10 @@ const SUPPORTED_VOTE_STATUSES = new Set([
 
 const NO_VOTE_TALLY_RE = /^no\s+vote$/i;
 
+// The airing Season prints columns for councils that haven't aired yet, with a placeholder where
+// the voted-out castaway's name goes.
+const PLACEHOLDER_NAME_RE = /^(?:TBD|TBA)$/i;
+
 const ZERO_BALLOT_TALLY_RE =
   /^(?:no\s+vote|tiebreaker|lottery|past\s+votes|default|fire-?making|consensus)$/i;
 
@@ -484,6 +488,10 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
 
   const columns: Array<VoteColumn> = [];
   let hasAnyNonJuryPhaseLabel = false;
+  // The first column whose Voted Out cell is a placeholder: that council (or Final Tribal Council)
+  // hasn't aired. It and every later column are dropped unread, so their placeholder ballots
+  // ("TBD", `{{TBA}}`) never reach a row.
+  let firstUnairedColumn: { readonly col: number; readonly episode: number } | null = null;
 
   for (let col = 2; col < width; col++) {
     const epCell = expanded.rows[header.episodeRow]?.[col];
@@ -516,6 +524,23 @@ export const extractVoteTable = Effect.fn("Extract.extractVoteTable")(function* 
     }
 
     const voText = voCell.text.replace(/\n/g, " ").trim();
+
+    if (PLACEHOLDER_NAME_RE.test(voText) && voCell.links.every((link) => link === "")) {
+      firstUnairedColumn ??= { col, episode };
+      continue;
+    }
+
+    if (firstUnairedColumn !== null) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "votetable",
+        page: source.page,
+        revId: source.revId,
+        cell: `row ${header.votedOutRow} col ${col} (ep ${episode})`,
+        detail: `Voted Out cell "${voText}" follows the placeholder ("TBD") column ${firstUnairedColumn.col} (ep ${firstUnairedColumn.episode}); only trailing columns can be unaired`,
+      });
+    }
+
     const voTemplate = voCell.template;
 
     if (voTemplate !== null && !KNOWN_VOTE_TEMPLATES.has(voTemplate.name)) {
