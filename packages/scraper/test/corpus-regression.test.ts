@@ -17,6 +17,7 @@ import {
   RevisionCache,
   RevisionCacheLive,
   runCorpusRegression,
+  runScraperCli,
   ScraperConfig,
   type ScraperConfigData,
   SeasonManifest,
@@ -29,9 +30,13 @@ import {
 import {
   FAKE_SURVIVOR_SHA,
   type FakePageSpec,
+  handleMediaWikiApi,
+  makeCliTestEnv,
   makeFakeSurvivoRClient,
+  makeFakeWikiState,
   makePlainSeasonWikiPages,
   makeSurvivoRTables,
+  runWithTestClock,
   servedParsoidHtml,
 } from "./support/fake-wiki.ts";
 
@@ -434,6 +439,75 @@ describe("full-corpus regression mechanism (#78)", () => {
         );
       }),
     ),
+  );
+
+  // #79's first live run committed a corpus whose rebuild asked the wiki where "Jenna Lewis" redirects.
+  it.effect(
+    "a build records the redirects it resolves in shared.json, so the offline rebuild needs no wiki",
+    () =>
+      run(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+
+          // The vote table links Caleb through a redirect the cast table (all add-season reads) never uses.
+          const pages = (yield* makePlainSeasonWikiPages).map((page) =>
+            page.title === "Template:S1votetable"
+              ? {
+                  ...page,
+                  parsoidHtml: page.parsoidHtml.replaceAll(
+                    'href="./Caleb_Stone" title="Caleb Stone"',
+                    'href="./Caleb_S." title="Caleb S."',
+                  ),
+                }
+              : page,
+          );
+
+          const state = makeFakeWikiState({ pages, redirects: { "Caleb S.": "Caleb Stone" } });
+
+          const survivor = yield* makeFakeSurvivoRClient({
+            tablesBySha: { [FAKE_SURVIVOR_SHA]: makeSurvivoRTables() },
+          });
+
+          const env = yield* makeCliTestEnv({
+            responder: (req, url) => Effect.succeed(handleMediaWikiApi(state, req, url)),
+            survivor,
+          });
+
+          const cli = (args: ReadonlyArray<string>) =>
+            runWithTestClock(runScraperCli(args).pipe(Effect.provide(env.layer)));
+
+          const sharedPath = path.join(env.sourcesDir, "shared.json");
+
+          expect(Exit.isSuccess(yield* cli(["add-season", "1", "Survivor: Crestfall"]))).toBe(true);
+          expect(yield* fs.readFileString(sharedPath)).not.toContain('"redirects"');
+          expect(Exit.isSuccess(yield* cli(["build"]))).toBe(true);
+
+          const recorded = yield* fs.readFileString(sharedPath);
+
+          expect(JSON.parse(recorded).redirects).toEqual([{ title: "Caleb S.", pageId: 10101 }]);
+
+          const paths = {
+            dataDir: env.dataDir,
+            sourcesDir: env.sourcesDir,
+            overridesDir: env.overridesDir,
+            cacheDir: env.cacheDir,
+            survivorCacheDir: env.survivorCacheDir,
+            seedSqlPath: env.seedSqlPath,
+          };
+
+          const outcome = yield* runCorpusRegression(paths);
+
+          expect(outcome._tag, formatCorpusOutcome(outcome)).toBe("Reproduced");
+
+          // Without the record, the offline rebuild would have to ask the wiki.
+          const withoutRedirects = { ...JSON.parse(recorded), redirects: undefined };
+
+          yield* fs.writeFileString(sharedPath, `${JSON.stringify(withoutRedirects, null, 2)}\n`);
+
+          expect(failedProblems(yield* runCorpusRegression(paths))).toEqual(["NetworkAccess"]);
+        }),
+      ),
   );
 
   it.effect("a missing cache skips the regression, naming what is missing and how to fill it", () =>

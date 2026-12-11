@@ -52,9 +52,21 @@ export const SharedManifestPage = Schema.Struct({
 
 export interface SharedManifestPage extends Schema.Schema.Type<typeof SharedManifestPage> {}
 
+// A link title that MediaWiki redirected to a pinned castaway page, recorded the first time a
+// command resolves it so a rebuild never asks the wiki again. `title` is normalized
+// (`normalizeWikiTitle`); the pin's own title is never recorded.
+export const SharedManifestRedirect = Schema.Struct({
+  title: Schema.NonEmptyString,
+  pageId: PositiveInt,
+});
+
+export interface SharedManifestRedirect extends Schema.Schema.Type<typeof SharedManifestRedirect> {}
+
 export const SharedManifest = Schema.Struct({
   castaways: Schema.Array(SharedManifestPage),
   templates: Schema.Array(SharedManifestPage),
+  // Absent when there are none, so a manifest written before redirects were recorded still decodes.
+  redirects: Schema.optionalKey(Schema.Array(SharedManifestRedirect)),
 });
 
 export interface SharedManifest extends Schema.Schema.Type<typeof SharedManifest> {}

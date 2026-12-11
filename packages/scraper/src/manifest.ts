@@ -2,7 +2,12 @@ import { Context, Effect, FileSystem, Layer, Option, Path, Schema } from "effect
 import { ScraperConfig } from "./config.ts";
 import { ManifestError } from "./errors.ts";
 import { writeFileAtomic } from "./fs-utils.ts";
-import { SeasonManifest, SharedManifest, type SharedManifestPage } from "./schema.ts";
+import {
+  SeasonManifest,
+  SharedManifest,
+  type SharedManifestPage,
+  SharedManifestRedirect,
+} from "./schema.ts";
 
 export interface ManifestsInterface {
   readonly seasonPath: (season: number) => string;
@@ -48,11 +53,66 @@ const validateUniquePageIds = Effect.fn("Manifests.validateUniquePageIds")(funct
   }
 });
 
-const canonicalizeSharedManifest = (manifest: SharedManifest): SharedManifest =>
-  SharedManifest.make({
-    castaways: manifest.castaways.toSorted((a, b) => a.pageId - b.pageId),
-    templates: manifest.templates.toSorted((a, b) => a.pageId - b.pageId),
-  });
+const validateRedirects = Effect.fn("Manifests.validateRedirects")(function* (
+  manifest: SharedManifest,
+  filePath: string,
+): Effect.fn.Return<void, ManifestError> {
+  const pinnedPageIds = new Set(manifest.castaways.map((entry) => entry.pageId));
+  const seen = new Set<string>();
+
+  for (const redirect of manifest.redirects ?? []) {
+    if (seen.has(redirect.title)) {
+      return yield* new ManifestError({
+        path: filePath,
+        operation: "validate",
+        detail: `Duplicate title "${redirect.title}" in shared manifest "redirects"`,
+      });
+    }
+
+    seen.add(redirect.title);
+
+    if (!pinnedPageIds.has(redirect.pageId)) {
+      return yield* new ManifestError({
+        path: filePath,
+        operation: "validate",
+        detail: `Redirect "${redirect.title}" points at pageId ${redirect.pageId}, which is not a pinned castaway`,
+      });
+    }
+  }
+});
+
+const canonicalizeSharedManifest = (manifest: SharedManifest): SharedManifest => {
+  const redirects = (manifest.redirects ?? []).toSorted((a, b) =>
+    a.title < b.title ? -1 : a.title > b.title ? 1 : 0,
+  );
+
+  const castaways = manifest.castaways.toSorted((a, b) => a.pageId - b.pageId);
+  const templates = manifest.templates.toSorted((a, b) => a.pageId - b.pageId);
+
+  // Left out when empty, so a corpus with no redirects keeps the shared.json it had before them.
+  if (redirects.length === 0) {
+    return SharedManifest.make({ castaways, templates });
+  }
+
+  return SharedManifest.make({ castaways, templates, redirects });
+};
+
+// The recorded redirects keyed by normalized title, for resolving links without the wiki.
+export const redirectPageIdByTitle = (
+  manifest: SharedManifest | undefined,
+): ReadonlyMap<string, number> =>
+  new Map((manifest?.redirects ?? []).map((redirect) => [redirect.title, redirect.pageId]));
+
+// `existing` with `additions` laid over it (a re-resolved title takes its new page), keeping only
+// redirects to pages in `pinnedPageIds`.
+export const mergeRedirects = (
+  existing: ReadonlyMap<string, number>,
+  additions: ReadonlyMap<string, number>,
+  pinnedPageIds: ReadonlySet<number>,
+): ReadonlyArray<SharedManifestRedirect> =>
+  Array.from(new Map([...existing, ...additions]))
+    .filter(([, pageId]) => pinnedPageIds.has(pageId))
+    .map(([title, pageId]) => SharedManifestRedirect.make({ title, pageId }));
 
 export const ManifestsLive = Layer.effect(
   Manifests,
@@ -271,6 +331,7 @@ export const ManifestsLive = Layer.effect(
 
       yield* validateUniquePageIds(decoded.castaways, "castaways", sharedFilePath);
       yield* validateUniquePageIds(decoded.templates, "templates", sharedFilePath);
+      yield* validateRedirects(decoded, sharedFilePath);
 
       return Option.some(decoded);
     });
@@ -280,6 +341,7 @@ export const ManifestsLive = Layer.effect(
     ): Effect.fn.Return<string, ManifestError> {
       yield* validateUniquePageIds(manifest.castaways, "castaways", sharedFilePath);
       yield* validateUniquePageIds(manifest.templates, "templates", sharedFilePath);
+      yield* validateRedirects(manifest, sharedFilePath);
 
       const canonical = canonicalizeSharedManifest(manifest);
 
