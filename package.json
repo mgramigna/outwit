@@ -31,6 +31,7 @@
     "prepare": "husky && effect-tsgo patch --tsrs --oxlint",
     "test": "bun --bun vitest run",
     "test:watch": "bun --bun vitest",
+    "test:corpus": "bun --bun vitest run --config packages/scraper/vitest.corpus.config.ts",
     "typecheck": "tsrs -b",
     "generate": "bun packages/api/scripts/generate.ts",
     "generate:check": "bun packages/api/scripts/generate.ts --check",

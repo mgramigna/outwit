@@ -34,3 +34,7 @@ prints a summary table, and writes a full Markdown report to `packages/scraper/.
 with no manifest here is left out of scraper builds (synthetic test fixtures live under `packages/api/test/fixtures/`). `bun run scraper update [seasons...]` is the only command that moves pins: it advances each targeted Season's pages
 to their latest revisions and its survivoR pin to survivoR's latest commit, keeping the new pins only for Seasons that
 pass.
+
+`bun run test:corpus` rebuilds every manifested Season from these pins and the local cache, offline, and fails unless
+the rebuild reproduces the committed `data/` and seed byte for byte. See the
+[scraper README](../../packages/scraper/README.md#full-corpus-regression-test).
