@@ -1,0 +1,33 @@
+{
+  "season": 50,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor 50: In the Hands of the Fans",
+      "pageId": 211596,
+      "revId": 864617,
+      "sha1": "8ccf9b291f10ab7853a35b6ce912a48022862439",
+      "revTimestamp": "2026-11-29T23:20:26Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S50epguide",
+      "pageId": 213186,
+      "revId": 860316,
+      "sha1": "1f0c0893afe7cc69ea0b448941d52a7a2c0e463d",
+      "revTimestamp": "2026-11-10T07:25:25Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S50votetable",
+      "pageId": 213185,
+      "revId": 861125,
+      "sha1": "d950379ef1f05399fd91d83dc393aee8c4f30e81",
+      "revTimestamp": "2026-11-13T06:32:03Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "season": 43,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor 43",
+      "pageId": 185949,
+      "revId": 860676,
+      "sha1": "bafa7c2cbf2f8feb9b340ccd22233f061ba6326f",
+      "revTimestamp": "2026-11-12T08:43:23Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S43epguide",
+      "pageId": 185957,
+      "revId": 860319,
+      "sha1": "181e9a5cdd47f13fc416620aae8372445c060d50",
+      "revTimestamp": "2026-11-10T07:25:32Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S43votetable",
+      "pageId": 185958,
+      "revId": 861089,
+      "sha1": "cf98c6636fdc2b02595f2a3f72a5f8b168226440",
+      "revTimestamp": "2026-11-13T06:29:24Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "season": 46,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor 46",
+      "pageId": 205051,
+      "revId": 859192,
+      "sha1": "da4338f78e1d5b1ac81ac6a7a8d5be2ba478ae0f",
+      "revTimestamp": "2026-11-05T04:54:41Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S46epguide",
+      "pageId": 206518,
+      "revId": 860312,
+      "sha1": "4040abfa0cc3c2d88290003761a534c95c816da8",
+      "revTimestamp": "2026-11-10T07:25:16Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S46votetable",
+      "pageId": 206515,
+      "revId": 861105,
+      "sha1": "7fc027ae4809e95ae6f8ab5b4d7c7d4580801d36",
+      "revTimestamp": "2026-11-13T06:30:42Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

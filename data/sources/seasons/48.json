@@ -1,0 +1,33 @@
+{
+  "season": 48,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor 48",
+      "pageId": 211012,
+      "revId": 859195,
+      "sha1": "e11876b5a312fc1b63f7eeac5eddb19bb8166e9f",
+      "revTimestamp": "2026-11-05T04:55:18Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S48epguide",
+      "pageId": 211329,
+      "revId": 860314,
+      "sha1": "7629dc18285e49007f25dc46c7261488ff2ebb77",
+      "revTimestamp": "2026-11-10T07:25:21Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S48votetable",
+      "pageId": 211330,
+      "revId": 861115,
+      "sha1": "66846a153105a84a1fb5c728116f210ebdbbbc21",
+      "revTimestamp": "2026-11-13T06:31:06Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

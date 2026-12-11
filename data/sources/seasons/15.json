@@ -1,0 +1,33 @@
+{
+  "season": 15,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: China",
+      "pageId": 2128,
+      "revId": 864576,
+      "sha1": "ca7dfb9877684aa9020a6dd16ca7e3648c8e5e66",
+      "revTimestamp": "2026-11-29T20:54:17Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S15epguide",
+      "pageId": 32716,
+      "revId": 864410,
+      "sha1": "a380e1cec490313098504109f57125bfc69512a8",
+      "revTimestamp": "2026-11-29T05:10:13Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S15votetable",
+      "pageId": 32717,
+      "revId": 861423,
+      "sha1": "868bcf652057f24847ede76f22fef7fdedf3773e",
+      "revTimestamp": "2026-11-14T07:11:12Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

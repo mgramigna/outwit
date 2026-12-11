@@ -1,0 +1,33 @@
+{
+  "season": 42,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor 42",
+      "pageId": 181553,
+      "revId": 859188,
+      "sha1": "f18d87eca5ff26b3f4fea798cd3f8dfded6af184",
+      "revTimestamp": "2026-11-05T04:52:47Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S42epguide",
+      "pageId": 182756,
+      "revId": 860309,
+      "sha1": "1140512744e03be27f29406328dea04139ef0e4a",
+      "revTimestamp": "2026-11-10T07:24:33Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S42votetable",
+      "pageId": 182755,
+      "revId": 861084,
+      "sha1": "b28e456b460c1dec3282ff708710cecacb61f3b2",
+      "revTimestamp": "2026-11-13T06:28:49Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

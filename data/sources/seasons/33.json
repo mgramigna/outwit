@@ -1,0 +1,33 @@
+{
+  "season": 33,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Millennials vs. Gen X",
+      "pageId": 146324,
+      "revId": 852344,
+      "sha1": "51ca8f2d2947649a46e8cdeb234c0ac52ef47d92",
+      "revTimestamp": "2026-09-09T03:19:03Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S33epguide",
+      "pageId": 146357,
+      "revId": 863303,
+      "sha1": "65bb4a358b096ccf57d964b120d564d9def8ed63",
+      "revTimestamp": "2026-11-23T21:03:09Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S33votetable",
+      "pageId": 146358,
+      "revId": 861037,
+      "sha1": "e000036c91c70a14acfd38877c5c96cced4e0f10",
+      "revTimestamp": "2026-11-13T06:23:37Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

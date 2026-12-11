@@ -1,0 +1,33 @@
+{
+  "season": 18,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Tocantins",
+      "pageId": 2465,
+      "revId": 864620,
+      "sha1": "b64aef9a9be4aceec1cc2cf4caf2079ff8da4003",
+      "revTimestamp": "2026-11-29T23:32:41Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S18epguide",
+      "pageId": 32782,
+      "revId": 864625,
+      "sha1": "35562c70dc6bc62864649de171f99a2239e46636",
+      "revTimestamp": "2026-11-29T23:39:20Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S18votetable",
+      "pageId": 32787,
+      "revId": 864626,
+      "sha1": "9fd6a0add1fe1afc171c5f89d052f83e57746acd",
+      "revTimestamp": "2026-11-29T23:39:52Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

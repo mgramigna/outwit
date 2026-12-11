@@ -1,0 +1,33 @@
+{
+  "season": 44,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor 44",
+      "pageId": 191154,
+      "revId": 859190,
+      "sha1": "6ff237592255b8d9fee1aac86e4ca5fe78af5212",
+      "revTimestamp": "2026-11-05T04:53:42Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S44epguide",
+      "pageId": 191155,
+      "revId": 860310,
+      "sha1": "9680d441d59722053e54244109f10144a24c2db4",
+      "revTimestamp": "2026-11-10T07:25:11Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S44votetable",
+      "pageId": 191156,
+      "revId": 861095,
+      "sha1": "982dddb0723d47c6f9ded1731b65f151b29bb4a1",
+      "revTimestamp": "2026-11-13T06:29:58Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

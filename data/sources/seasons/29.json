@@ -1,0 +1,33 @@
+{
+  "season": 29,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: San Juan del Sur",
+      "pageId": 113834,
+      "revId": 857985,
+      "sha1": "f844c2a1d42e90c349375e3cc9a0295a52b6142e",
+      "revTimestamp": "2026-10-28T04:32:18Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S29epguide",
+      "pageId": 122291,
+      "revId": 863301,
+      "sha1": "b285d314e8c876f25ee0f6db478a540a93a65cad",
+      "revTimestamp": "2026-11-23T21:02:26Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S29votetable",
+      "pageId": 122292,
+      "revId": 861018,
+      "sha1": "8d585abfa990d2373c30dac5e17fb71fb35b6b04",
+      "revTimestamp": "2026-11-13T06:21:20Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

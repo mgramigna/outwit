@@ -1,0 +1,33 @@
+{
+  "season": 1,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Borneo",
+      "pageId": 1620,
+      "revId": 861754,
+      "sha1": "72099df4bc99db68e3017f3a0d0ef1d024b14386",
+      "revTimestamp": "2026-11-16T00:27:35Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S1epguide",
+      "pageId": 32684,
+      "revId": 861821,
+      "sha1": "0a0074c562b7b7817124fc1d00e54b74d76d3cd3",
+      "revTimestamp": "2026-11-16T06:44:19Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S1votetable",
+      "pageId": 23987,
+      "revId": 861718,
+      "sha1": "57b4b8f25658e79c575ea072a4ad7a93fe06ebba",
+      "revTimestamp": "2026-11-15T21:01:44Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 13
+  }
+}

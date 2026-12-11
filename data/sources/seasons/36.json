@@ -1,0 +1,33 @@
+{
+  "season": 36,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Ghost Island",
+      "pageId": 158187,
+      "revId": 859180,
+      "sha1": "1b175154ad542fa77be892db1b3f84fc44affbcf",
+      "revTimestamp": "2026-11-05T04:49:47Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S36epguide",
+      "pageId": 158307,
+      "revId": 863306,
+      "sha1": "bcd980a559c2586af7d79b6de3665ab83c714a0b",
+      "revTimestamp": "2026-11-23T21:03:16Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S36votetable",
+      "pageId": 158308,
+      "revId": 861052,
+      "sha1": "964e79f60cf22a443ac9036a0ce3590b4f57d949",
+      "revTimestamp": "2026-11-13T06:25:23Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

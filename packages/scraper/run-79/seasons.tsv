@@ -1,0 +1,57 @@
+# Season page titles for #79 (input to wizard.sh). Columns are TAB-separated.
+# flag: ok = the title is the page name from a cached season revision (infobox title defaults to {{PAGENAME}}
+#       and the page sets no title=), or a wiki link target identical to survivoR season_name;
+#       check = only seen as a wiki link target (link targets may be redirects; add-season follows
+#       redirects and pins the canonical title, so a wrong guess fails loudly with WikiPageNotFound).
+# season	title	flag	evidence
+1	Survivor: Borneo	ok	wiki-link x200; survivoR-season_name
+2	Survivor: The Australian Outback	ok	infobox-pagename(rev 861753); wiki-link x333; survivoR-season_name
+3	Survivor: Africa	ok	infobox-pagename(rev 863313); wiki-link x263; survivoR-season_name
+4	Survivor: Marquesas	ok	wiki-link x130; survivoR-season_name
+5	Survivor: Thailand	ok	wiki-link x108; survivoR-season_name
+6	Survivor: The Amazon	ok	wiki-link x109; survivoR-season_name
+7	Survivor: Pearl Islands	ok	infobox-pagename(rev 863350); wiki-link x320; survivoR-season_name
+8	Survivor: All-Stars	ok	wiki-link x340; survivoR-season_name
+9	Survivor: Vanuatu	ok	wiki-link x61; survivoR-season_name
+10	Survivor: Palau	ok	infobox-pagename(rev 863217); wiki-link x316; survivoR-season_name
+11	Survivor: Guatemala	ok	wiki-link x135; survivoR-season_name
+12	Survivor: Panama	ok	wiki-link x126; survivoR-season_name
+13	Survivor: Cook Islands	ok	wiki-link x153; survivoR-season_name
+14	Survivor: Fiji	ok	wiki-link x87; survivoR-season_name
+15	Survivor: China	ok	wiki-link x111; survivoR-season_name
+16	Survivor: Micronesia	ok	wiki-link x237; survivoR-season_name
+17	Survivor: Gabon	ok	wiki-link x77; survivoR-season_name
+18	Survivor: Tocantins	ok	wiki-link x161; survivoR-season_name
+19	Survivor: Samoa	ok	wiki-link x134; survivoR-season_name
+20	Survivor: Heroes vs. Villains	ok	wiki-link x452; survivoR-season_name
+21	Survivor: Nicaragua	ok	wiki-link x101; survivoR-season_name
+22	Survivor: Redemption Island	ok	infobox-pagename(rev 865482); manifest(run-75 rev 865482); wiki-link x255; survivoR-season_name
+23	Survivor: South Pacific	ok	infobox-pagename(rev 864808); manifest(run-75 rev 864808); wiki-link x262; survivoR-season_name
+24	Survivor: One World	ok	wiki-link x155; survivoR-season_name
+25	Survivor: Philippines	ok	wiki-link x163; survivoR-season_name
+26	Survivor: Caramoan	ok	wiki-link x198; survivoR-season_name
+27	Survivor: Blood vs. Water	ok	infobox-pagename(rev 865671); manifest(run-75 rev 865671); wiki-link x306; survivoR-season_name
+28	Survivor: Cagayan	ok	wiki-link x217; survivoR-season_name
+29	Survivor: San Juan del Sur	ok	wiki-link x192; survivoR-season_name
+30	Survivor: Worlds Apart	ok	wiki-link x190; survivoR-season_name
+31	Survivor: Cambodia	ok	infobox-pagename(rev 857422); wiki-link x387; survivoR-season_name
+32	Survivor: Kaôh Rōng	check	wiki-link x189; survivoR-differs(Survivor: Kaoh Rong)
+33	Survivor: Millennials vs. Gen X	ok	wiki-link x152; survivoR-season_name
+34	Survivor: Game Changers	ok	infobox-pagename(rev 855843); wiki-link x368; survivoR-season_name
+35	Survivor: Heroes vs. Healers vs. Hustlers	ok	wiki-link x140; survivoR-season_name
+36	Survivor: Ghost Island	ok	wiki-link x79; survivoR-season_name
+37	Survivor: David vs. Goliath	ok	wiki-link x162; survivoR-season_name
+38	Survivor: Edge of Extinction	ok	infobox-pagename(rev 859182); manifest(run-75 rev 859182); wiki-link x254; survivoR-season_name
+39	Survivor: Island of the Idols	ok	infobox-pagename(rev 861899); wiki-link x266; survivoR-season_name
+40	Survivor: Winners at War	ok	infobox-pagename(rev 861898); manifest(run-75 rev 861898); wiki-link x338; survivoR-season_name
+41	Survivor 41	check	wiki-link x115; survivoR-differs(Survivor: 41)
+42	Survivor 42	ok	infobox-pagename(rev 859188); wiki-link x280; survivoR-differs(Survivor: 42)
+43	Survivor 43	check	wiki-link x63; survivoR-differs(Survivor: 43)
+44	Survivor 44	check	wiki-link x100; survivoR-differs(Survivor: 44)
+45	Survivor 45	check	wiki-link x124; survivoR-differs(Survivor: 45)
+46	Survivor 46	check	wiki-link x130; survivoR-differs(Survivor: 46)
+47	Survivor 47	check	wiki-link x101; survivoR-differs(Survivor: 47)
+48	Survivor 48	ok	infobox-pagename(rev 859195); wiki-link x289; survivoR-differs(Survivor: 48)
+49	Survivor 49	check	wiki-link x150; survivoR-differs(Survivor: 49)
+50	Survivor 50: In the Hands of the Fans	ok	infobox-pagename(rev 864617); wiki-link x439; survivoR-differs(Survivor: In the Hands of the Fans)
+51	Survivor 51	ok	infobox-pagename(rev 865721,rev 865811); manifest(run-77 rev 865811); wiki-link x232; survivoR-differs(Survivor: 51)

@@ -1,0 +1,33 @@
+{
+  "season": 23,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: South Pacific",
+      "pageId": 4991,
+      "revId": 864808,
+      "sha1": "8fb605ebe41e04b2e55a4a6aa388aced4eb9d9b4",
+      "revTimestamp": "2026-12-01T09:26:15Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S23epguide",
+      "pageId": 33273,
+      "revId": 864857,
+      "sha1": "544857777ba543ebf5812ee63a0e04090749ca84",
+      "revTimestamp": "2026-12-02T05:29:06Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S23votetable",
+      "pageId": 33274,
+      "revId": 860992,
+      "sha1": "1fb9343ad97fe54ac595aae6321c4eae3024fde9",
+      "revTimestamp": "2026-11-13T06:18:21Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 15
+  }
+}

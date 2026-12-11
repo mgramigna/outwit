@@ -1,0 +1,33 @@
+{
+  "season": 45,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor 45",
+      "pageId": 200642,
+      "revId": 859191,
+      "sha1": "d69f0370875fe8857ebe960c2274685778d3f3bb",
+      "revTimestamp": "2026-11-05T04:54:00Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S45epguide",
+      "pageId": 202488,
+      "revId": 860311,
+      "sha1": "0f05ffa1dae37d301d78bb1dbad460c148f26495",
+      "revTimestamp": "2026-11-10T07:25:13Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S45votetable",
+      "pageId": 203275,
+      "revId": 861100,
+      "sha1": "26abb0a5a17ff9be23dda962366cc19b87622c96",
+      "revTimestamp": "2026-11-13T06:30:30Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "season": 22,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Redemption Island",
+      "pageId": 3093,
+      "revId": 865482,
+      "sha1": "21fefa34d315ca0ce95455681d6f020dd942f5c4",
+      "revTimestamp": "2026-12-08T04:17:16Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S22epguide",
+      "pageId": 33140,
+      "revId": 864781,
+      "sha1": "c0fb922e6c47f665fbf2734cdd85e07b942bf6e3",
+      "revTimestamp": "2026-12-01T08:11:24Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S22votetable",
+      "pageId": 33139,
+      "revId": 864789,
+      "sha1": "2b7eb93da1a606b5d9c0c39b485175da436c068f",
+      "revTimestamp": "2026-12-01T08:31:03Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 14
+  }
+}

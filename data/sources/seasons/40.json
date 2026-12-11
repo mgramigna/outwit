@@ -1,0 +1,33 @@
+{
+  "season": 40,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Winners at War",
+      "pageId": 170600,
+      "revId": 861898,
+      "sha1": "e544c268a05e45b1d8fb39815826dad37d673505",
+      "revTimestamp": "2026-11-16T16:18:37Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S40epguide",
+      "pageId": 170888,
+      "revId": 863310,
+      "sha1": "e73483fc20ea132cc9ad92a87d8a71455e6c7c51",
+      "revTimestamp": "2026-11-23T21:03:26Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S40votetable",
+      "pageId": 170602,
+      "revId": 861073,
+      "sha1": "8f0fcf7fd912619d1ce4b2141855b4ac9e327adc",
+      "revTimestamp": "2026-11-13T06:27:40Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 14
+  }
+}

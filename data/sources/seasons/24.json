@@ -1,0 +1,33 @@
+{
+  "season": 24,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: One World",
+      "pageId": 7674,
+      "revId": 846001,
+      "sha1": "da95a19745c80008cc40696c4becc578b1bdd433",
+      "revTimestamp": "2026-06-22T14:20:10Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S24epguide",
+      "pageId": 33308,
+      "revId": 863297,
+      "sha1": "e777ac138d35626920ceb91ae2cf493ddd076c8f",
+      "revTimestamp": "2026-11-23T21:02:15Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S24votetable",
+      "pageId": 33309,
+      "revId": 860996,
+      "sha1": "d3781a2ac463916c735a83d1e136a9ae2bedd985",
+      "revTimestamp": "2026-11-13T06:18:49Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

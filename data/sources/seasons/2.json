@@ -1,0 +1,33 @@
+{
+  "season": 2,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: The Australian Outback",
+      "pageId": 1634,
+      "revId": 861753,
+      "sha1": "84303b828981adb16f2663ce26548e6eb0732e0e",
+      "revTimestamp": "2026-11-16T00:27:19Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S2epguide",
+      "pageId": 32685,
+      "revId": 861822,
+      "sha1": "d5ecff66097785427c3f6d264af81fae6fd89bd2",
+      "revTimestamp": "2026-11-16T06:44:35Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S2votetable",
+      "pageId": 32686,
+      "revId": 861721,
+      "sha1": "b2ea46e44356cb13332c279a3aa9ea21bf8a62ee",
+      "revTimestamp": "2026-11-15T21:06:24Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 15
+  }
+}

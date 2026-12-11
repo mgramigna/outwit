@@ -1,0 +1,33 @@
+{
+  "season": 47,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor 47",
+      "pageId": 209145,
+      "revId": 863755,
+      "sha1": "492e50ecbd4a45a9a9415741081b4e5008f6ced4",
+      "revTimestamp": "2026-11-26T03:59:12Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S47epguide",
+      "pageId": 209854,
+      "revId": 860313,
+      "sha1": "b854c0b31de07ab1cf06c6f26246a61e578f9b8e",
+      "revTimestamp": "2026-11-10T07:25:18Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S47votetable",
+      "pageId": 210211,
+      "revId": 861110,
+      "sha1": "349c39a4c894b4a9955cbc5edf09024b90bcf402",
+      "revTimestamp": "2026-11-13T06:30:54Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

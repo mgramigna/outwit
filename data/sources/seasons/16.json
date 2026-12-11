@@ -1,0 +1,33 @@
+{
+  "season": 16,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Micronesia",
+      "pageId": 2180,
+      "revId": 864577,
+      "sha1": "88834b240057c688af6e0d515175f9de4b8a79ac",
+      "revTimestamp": "2026-11-29T20:54:37Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S16epguide",
+      "pageId": 32718,
+      "revId": 864558,
+      "sha1": "0dc03acf685cdcfa703b1890092558d3d1c395a2",
+      "revTimestamp": "2026-11-29T20:18:08Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S16votetable",
+      "pageId": 32719,
+      "revId": 864659,
+      "sha1": "d21d032ccabab3b80a87d649aa47e79b0c2eb9c9",
+      "revTimestamp": "2026-11-30T06:03:57Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

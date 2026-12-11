@@ -1,0 +1,33 @@
+{
+  "season": 37,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: David vs. Goliath",
+      "pageId": 161372,
+      "revId": 859181,
+      "sha1": "f133cba979e0523dd6112407e5a579a678df3417",
+      "revTimestamp": "2026-11-05T04:50:12Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S37epguide",
+      "pageId": 161376,
+      "revId": 863307,
+      "sha1": "52ea3cd38b3131e76926198d0757e1b50868f015",
+      "revTimestamp": "2026-11-23T21:03:18Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S37votetable",
+      "pageId": 161377,
+      "revId": 861057,
+      "sha1": "fb18084bada150bf33e80a1b452e76a88a520522",
+      "revTimestamp": "2026-11-13T06:26:02Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

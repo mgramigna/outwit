@@ -1,0 +1,33 @@
+{
+  "season": 41,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor 41",
+      "pageId": 179894,
+      "revId": 859186,
+      "sha1": "68706bc15a7f03dad07e5dec6290256ef74ffca6",
+      "revTimestamp": "2026-11-05T04:52:24Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S41epguide",
+      "pageId": 180523,
+      "revId": 863311,
+      "sha1": "b3da80cb593f5b622f28f5347bc1797ff80b3cf0",
+      "revTimestamp": "2026-11-23T21:03:28Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S41votetable",
+      "pageId": 180379,
+      "revId": 861078,
+      "sha1": "7e36a2ee8679570b5b5cd846e6548043716be776",
+      "revTimestamp": "2026-11-13T06:28:14Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

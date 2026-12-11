@@ -1,0 +1,33 @@
+{
+  "season": 19,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Samoa",
+      "pageId": 2322,
+      "revId": 864660,
+      "sha1": "22e96f3167940bb9333ddd30a7f57bc5949100f3",
+      "revTimestamp": "2026-11-30T06:06:24Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S19epguide",
+      "pageId": 32812,
+      "revId": 864674,
+      "sha1": "33d1419b930431ec7b705952ed4c289504029caa",
+      "revTimestamp": "2026-11-30T07:35:01Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S19votetable",
+      "pageId": 32811,
+      "revId": 864673,
+      "sha1": "baebef20ea786eacc583a03200addb21547c1f5a",
+      "revTimestamp": "2026-11-30T07:34:59Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

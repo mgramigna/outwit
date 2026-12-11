@@ -1,0 +1,33 @@
+{
+  "season": 13,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Cook Islands",
+      "pageId": 1540,
+      "revId": 864573,
+      "sha1": "e5816c3c7147ffe929c5d6cf263c8e9385ee2971",
+      "revTimestamp": "2026-11-29T20:53:38Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S13epguide",
+      "pageId": 32712,
+      "revId": 864256,
+      "sha1": "2b89e84b506b481342390028c8a1a22f4a61b909",
+      "revTimestamp": "2026-11-27T07:39:51Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S13votetable",
+      "pageId": 32713,
+      "revId": 864270,
+      "sha1": "de38349fa2a817420c2d431549060a8426ba6bd7",
+      "revTimestamp": "2026-11-27T08:14:00Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

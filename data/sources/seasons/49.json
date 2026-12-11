@@ -1,0 +1,33 @@
+{
+  "season": 49,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor 49",
+      "pageId": 211594,
+      "revId": 859196,
+      "sha1": "ab6b8d139dba1a0515daf4f1ec245197db9f0aeb",
+      "revTimestamp": "2026-11-05T04:55:37Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S49epguide",
+      "pageId": 213187,
+      "revId": 860315,
+      "sha1": "f445756bdb21a1bd73fcb5cb2e26f28732b62b76",
+      "revTimestamp": "2026-11-10T07:25:23Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S49votetable",
+      "pageId": 213833,
+      "revId": 861120,
+      "sha1": "2ee997cfc33f30e54ae749df0258ff132a6d6243",
+      "revTimestamp": "2026-11-13T06:31:51Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

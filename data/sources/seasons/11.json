@@ -1,0 +1,33 @@
+{
+  "season": 11,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Guatemala",
+      "pageId": 1836,
+      "revId": 863281,
+      "sha1": "c2b13d4fe1aa9708baad262edb15629ce5f00f08",
+      "revTimestamp": "2026-11-23T20:54:53Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S11epguide",
+      "pageId": 32708,
+      "revId": 863287,
+      "sha1": "ea9ff12e0cfc274241405dca039ab648c8476f15",
+      "revTimestamp": "2026-11-23T21:01:46Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S11votetable",
+      "pageId": 150983,
+      "revId": 864174,
+      "sha1": "3d952a8b4e8a9627591d1cae80ef613b5b59ab40",
+      "revTimestamp": "2026-11-27T00:59:59Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

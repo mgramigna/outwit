@@ -1,0 +1,33 @@
+{
+  "season": 30,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Worlds Apart",
+      "pageId": 126715,
+      "revId": 856152,
+      "sha1": "8922da36dd0f80e9ddeeee5ad17eb94148cd3a97",
+      "revTimestamp": "2026-10-14T01:44:29Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S30epguide",
+      "pageId": 128038,
+      "revId": 863302,
+      "sha1": "87af21acde6282dc578c2a6d5454e99694e82213",
+      "revTimestamp": "2026-11-23T21:02:29Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S30votetable",
+      "pageId": 128261,
+      "revId": 861022,
+      "sha1": "242413f8b2326951f2cb867c89b245c42248d211",
+      "revTimestamp": "2026-11-13T06:21:47Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

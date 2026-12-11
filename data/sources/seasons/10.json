@@ -1,0 +1,33 @@
+{
+  "season": 10,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Palau",
+      "pageId": 1537,
+      "revId": 863217,
+      "sha1": "524460fa02069f9a98a5fece73b39a7d079c2d37",
+      "revTimestamp": "2026-11-23T10:10:05Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S10epguide",
+      "pageId": 32706,
+      "revId": 863286,
+      "sha1": "cb9d5492efc08333f6779f6c8df1c8beba347d56",
+      "revTimestamp": "2026-11-23T21:01:44Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S10votetable",
+      "pageId": 32707,
+      "revId": 863215,
+      "sha1": "003f7c4dfa9b71ebf3b2d047d123407552e88c36",
+      "revTimestamp": "2026-11-23T10:05:51Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}
