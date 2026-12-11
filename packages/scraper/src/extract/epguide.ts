@@ -6,6 +6,7 @@ import { parseFinish } from "./finish.ts";
 import { expandTable, type GridCell, headerPaths } from "./grid.ts";
 import {
   EpisodeDeparture,
+  EpisodeGuide,
   EpisodeRow,
   type FinishBlock,
   type PageSource,
@@ -687,6 +688,15 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
   html: string,
   source: PageSource,
 ): Effect.fn.Return<ReadonlyArray<EpisodeRow>, ExtractError, HtmlParser> {
+  const guide = yield* extractEpisodeGuideTable(html, source);
+
+  return guide.episodes;
+});
+
+export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTable")(function* (
+  html: string,
+  source: PageSource,
+): Effect.fn.Return<EpisodeGuide, ExtractError, HtmlParser> {
   const parser = yield* HtmlParser;
 
   const doc = yield* parser.parseDocument(html).pipe(
@@ -1066,5 +1076,5 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
     episodes.push(yield* finalizeEpisode(current));
   }
 
-  return episodes;
+  return EpisodeGuide.make({ episodes, hasReunionRow: droppedReunion !== null });
 });

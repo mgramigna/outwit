@@ -6,6 +6,7 @@ import {
   extractCastLinks,
   extractCastTable,
   extractEpisodeGuide,
+  extractEpisodeGuideTable,
   ExtractError,
   extractSeasonInfobox,
   extractSeasonTables,
@@ -725,6 +726,25 @@ describe("extract: episode guide", () => {
 
         expect(unnumberedReunion.map((ep) => ep.number)).toEqual([1, 2]);
       }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("records whether the episode guide's last row was a dropped Reunion", () =>
+    Effect.gen(function* () {
+      const withReunion = yield* extractEpisodeGuideTable(
+        yield* readFixture("epguide", "reunion-season-link.html"),
+        epguideSource,
+      ).pipe(Effect.provide(TestLayer));
+
+      expect(withReunion.hasReunionRow).toBe(true);
+      expect(withReunion.episodes).toHaveLength(2);
+
+      const withoutReunion = yield* extractEpisodeGuideTable(
+        yield* readFixture("epguide", "plain-season.html"),
+        epguideSource,
+      ).pipe(Effect.provide(TestLayer));
+
+      expect(withoutReunion.hasReunionRow).toBe(false);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("fails with page, revision and cell when a Reunion row is not last", () =>

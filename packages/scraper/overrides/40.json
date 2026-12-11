@@ -43,6 +43,16 @@
       "other": 11,
       "revision": 861898,
       "reason": "Survivor: Winners at War @ rev 861898, cast row 20 (Natalie Anderson) Votes Against reads 11, which counts every ballot cast against Natalie, nullified ones included. Template:S40votetable @ rev 861073 has 7 counted ballots plus 4 struck through as nullified (the tally shows them as 0): row 4 (Tony), row 7 (Sarah), row 9 (Ben), row 10 (Denise) col 18 (ep 14). Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
+    },
+    {
+      "check": "survivor_finale_date",
+      "subject": {
+        "kind": "season"
+      },
+      "ours": "2020-05-13",
+      "other": "2021-12-15",
+      "revision": 861898,
+      "reason": "Survivor: Winners at War @ rev 861898 infobox seasonrun ends 2020-05-13; survivoR season_summary @ 4e571ca row 11 `ended` reads 2021-12-15. survivoR season_summary @ 4e571ca `ended` holds the next Season's finale, not this one's: at this SHA every US Season 1-41 is shifted by one (Seasons 42-50 match), e.g. Season 21's `ended` is 2011-05-15, Season 22's finale. survivoR's own episodes table @ 4e571ca dates this Season's last broadcast episode 14 on 2020-05-13, equal to ours; 2021-12-15 is Season 41's finale."
     }
   ]
 }

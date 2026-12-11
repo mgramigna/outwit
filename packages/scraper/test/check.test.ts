@@ -805,6 +805,7 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
               row.page === "Owen Brooks" ? CastRow.make({ ...row, page: "Unmapped Ghost" }) : row,
             ),
             episodes: base.tables.episodes,
+            hasReunionRow: base.tables.hasReunionRow,
             voteTable: base.tables.voteTable,
           });
 
@@ -1359,35 +1360,29 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
   );
 
   it.effect(
-    "Check 6 (day_count_vs_last_finish_day): blocks when dayCount disagrees with the last Finish Day",
+    "Check 6 (day_count_vs_last_finish_day): blocks when dayCount disagrees with a Finalist's stated Finish Day",
     () =>
       Effect.gen(function* () {
         const base = makePlainSeasonInput();
 
-        // Finalists omit Finish Day so the last Finish Day in the cast table is Tessa's Day 15 vs dayCount 16.
-        const castWithoutFinalistDays = base.tables.cast.map((row) =>
-          row.page === "Devon Park" || row.page === "Maya Lin"
-            ? CastRow.make({
-                ...row,
-                finish: [FinishBlock.make({ ...row.finish[0]!, day: null })],
-              })
-            : row,
-        );
-
+        // Both Finalists state Day 16 in their Finish cells, so dayCount 17 owes them equality.
         const result = yield* runSeasonPipeline(
-          makePlainSeasonInput({ cast: castWithoutFinalistDays }),
+          makePlainSeasonInput({
+            seasonInfobox: withInfobox(base.seasonInfobox, { dayCount: 17 }),
+          }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
         expect(result.status).toBe("blocked");
 
-        const findings = findingsOf(result);
+        const dayCountFindings = findingsOf(result).filter(
+          (finding) => finding.check === "day_count_vs_last_finish_day",
+        );
 
-        expect(findings).toHaveLength(1);
-        expect(findings[0]).toMatchObject({
-          check: "day_count_vs_last_finish_day",
+        expect(dayCountFindings).toHaveLength(1);
+        expect(dayCountFindings[0]).toMatchObject({
           subject: { kind: "season" },
-          ours: 16,
-          other: 15,
+          ours: 17,
+          other: 16,
           oursSource: {
             kind: "wiki",
             page: seasonSource.page,
@@ -1398,8 +1393,47 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
             kind: "wiki",
             page: seasonSource.page,
             revId: seasonSource.revId,
-            cell: "cast row 5 (Tessa Cole) Finish",
+            cell: "cast row 7 (Maya Lin) Finish",
           },
+        });
+      }),
+  );
+
+  it.effect(
+    "Check 6 (day_count_vs_last_finish_day): Finalists with no Finish Day owe dayCount no equality",
+    () =>
+      Effect.gen(function* () {
+        const base = makePlainSeasonInput();
+
+        // The wiki's shape: "Sole Survivor" and "Runner-Up" print no Day, so the last stated Day is
+        // Tessa's Day 15, the Day before the Day 16 Final Tribal Council.
+        const castWithoutFinalistDays = base.tables.cast.map((row) =>
+          row.page === "Devon Park" || row.page === "Maya Lin"
+            ? CastRow.make({
+                ...row,
+                finish: [FinishBlock.make({ ...row.finish[0]!, day: null })],
+              })
+            : row,
+        );
+
+        const published = yield* runSeasonPipeline(
+          makePlainSeasonInput({ cast: castWithoutFinalistDays }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(published.status).toBe("published");
+
+        // A Finish past dayCount is still caught: the Final Tribal Council takes dayCount, and
+        // validation rejects any Exit after it.
+        const blocked = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            cast: castWithoutFinalistDays,
+            seasonInfobox: withInfobox(base.seasonInfobox, { dayCount: 14 }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(blocked).toMatchObject({
+          status: "blocked",
+          issues: [{ kind: "validation", path: "seasons/99.json › exits[3].day" }],
         });
       }),
   );
@@ -1533,6 +1567,38 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
             cell: "infobox episodes",
           },
         });
+      }),
+  );
+
+  it.effect(
+    "Check 9 (infobox_episodes_vs_episode_count): counts a dropped Reunion row against the infobox",
+    () =>
+      Effect.gen(function* () {
+        const base = makePlainSeasonInput();
+
+        // The infobox counts the Reunion broadcast; the four Episodes plus the dropped Reunion make 5.
+        const published = yield* runSeasonPipeline(
+          makePlainSeasonInput({
+            hasReunionRow: true,
+            seasonInfobox: withInfobox(base.seasonInfobox, { episodes: 5 }),
+          }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(published.status).toBe("published");
+
+        const blocked = yield* runSeasonPipeline(
+          makePlainSeasonInput({ hasReunionRow: true }),
+        ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        expect(blocked.status).toBe("blocked");
+        expect(findingsOf(blocked)).toMatchObject([
+          {
+            check: "infobox_episodes_vs_episode_count",
+            fact: "Episode count plus the Reunion vs infobox episodes",
+            ours: 5,
+            other: 4,
+          },
+        ]);
       }),
   );
 

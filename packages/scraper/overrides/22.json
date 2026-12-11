@@ -38,6 +38,27 @@
       },
       "revision": 864781,
       "reason": "Template:S22epguide @ rev 864781, episode 6 titles the episode \"Their Red-Headed Stepchild\"; survivoR episodes @ 4e571ca row 407 spells it \"Their Red-Headed Step Child\". Same episode and air date (2011-03-23); only the spelling of \"Stepchild\" differs, and the wiki's spelling is kept."
+    },
+    {
+      "check": "survivor_finale_date",
+      "subject": {
+        "kind": "season"
+      },
+      "ours": "2011-05-15",
+      "other": "2011-12-18",
+      "revision": 865482,
+      "reason": "Survivor: Redemption Island @ rev 865482 infobox seasonrun ends 2011-05-15; survivoR season_summary @ 4e571ca row 29 `ended` reads 2011-12-18. survivoR season_summary @ 4e571ca `ended` holds the next Season's finale, not this one's: at this SHA every US Season 1-41 is shifted by one (Seasons 42-50 match), e.g. Season 21's `ended` is 2011-05-15, Season 22's finale. survivoR's own episodes table @ 4e571ca dates this Season's last broadcast episode 15 (the Reunion) on 2011-05-15, equal to ours; 2011-12-18 is Season 23's finale."
+    },
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 3376
+      },
+      "ours": "1974-11-03",
+      "other": "1973-11-03",
+      "revision": 862240,
+      "reason": "Francesca Hogi @ rev 862240 infobox birthdate reads 1974-11-03; survivoR castaway_details @ 4e571ca row 321 has 1973-11-03. The wiki disagrees with itself: Survivor: Redemption Island @ rev 865482 cast row 2 gives her age as 36, and the cast table states age at filming start (2010-08-16; 92 of the 94 cast rows in Seasons 22, 23, 27, 38 and 40 fit their birth date that way). 36 on 2010-08-16 fits 1973-11-03, not 1974-11-03 (35). survivoR is a check, not a source, so the wiki value stands until the wiki is corrected."
     }
   ]
 }

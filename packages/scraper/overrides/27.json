@@ -419,6 +419,16 @@
       ],
       "revision": 865671,
       "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Tyson Apostol's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_finale_date",
+      "subject": {
+        "kind": "season"
+      },
+      "ours": "2013-12-15",
+      "other": "2014-05-21",
+      "revision": 865671,
+      "reason": "Survivor: Blood vs. Water @ rev 865671 infobox seasonrun ends 2013-12-15; survivoR season_summary @ 4e571ca row 24 `ended` reads 2014-05-21. survivoR season_summary @ 4e571ca `ended` holds the next Season's finale, not this one's: at this SHA every US Season 1-41 is shifted by one (Seasons 42-50 match), e.g. Season 21's `ended` is 2011-05-15, Season 22's finale. survivoR's own episodes table @ 4e571ca dates this Season's last broadcast episode 15 on 2013-12-15, equal to ours; 2014-05-21 is Season 28's finale."
     }
   ]
 }

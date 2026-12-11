@@ -339,6 +339,7 @@ const buildSideSeasonInput = (
       pages: { season: seasonSource, epguide: epguideSource, votetable: votetableSource },
       cast,
       episodes,
+      hasReunionRow: false,
       voteTable: VoteTable.make({ columns: [...councilColumns, ...juryColumns], voters }),
     }),
     seasonInfobox: SeasonInfobox.make({

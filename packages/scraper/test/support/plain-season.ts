@@ -85,6 +85,7 @@ export const makePlainSeasonInput = (overrides?: {
   readonly seasonRevId?: number | undefined;
   readonly cast?: ReadonlyArray<CastRow> | undefined;
   readonly episodes?: ReadonlyArray<EpisodeRow> | undefined;
+  readonly hasReunionRow?: boolean | undefined;
   readonly voteTable?: VoteTable | undefined;
   readonly seasonInfobox?: SeasonInfobox | undefined;
   readonly pageIdByTitle?: ReadonlyMap<string, number> | undefined;
@@ -611,6 +612,7 @@ export const makePlainSeasonInput = (overrides?: {
     },
     cast,
     episodes,
+    hasReunionRow: overrides?.hasReunionRow ?? false,
     voteTable,
   });
 

@@ -1490,9 +1490,24 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
     }
   }
 
+  // The wiki prints no Day in a Finalist's Finish cell ("Sole Survivor", "Runner-Up"), so the last
+  // printed Day is usually the final boot's, a Day before Final Tribal Council. Equality is only
+  // owed when a Finalist's Finish does state its Day; otherwise no Finish may pass dayCount.
+  const finalistFinishStatesDay = derivedSeason.appearances.some((appearance) => {
+    if (!appearance.isFinalist) {
+      return false;
+    }
+
+    const castaway = castawayByAppearanceId.get(appearance.id);
+    const castRow = castaway === undefined ? undefined : castRowByPageId.get(castaway.wikiPageId);
+    const finalBlock = castRow?.finish[castRow.finish.length - 1];
+
+    return finalBlock !== undefined && finalBlock.day !== null;
+  });
+
   if (derivedSeason.dayCount !== null && lastFinishDay !== null && lastFinishDayRow !== null) {
     const dayCountMismatched =
-      derivedSeason.finalTribalCouncil !== null
+      derivedSeason.finalTribalCouncil !== null && finalistFinishStatesDay
         ? derivedSeason.dayCount !== lastFinishDay
         : lastFinishDay > derivedSeason.dayCount;
 
@@ -1580,14 +1595,20 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
     );
   }
 
-  // 9. Infobox episodes against the Episode count.
-  if (seasonInfobox.episodes !== null && derivedSeason.episodes.length !== seasonInfobox.episodes) {
+  // 9. Infobox episodes against the Episode count. The infobox counts a Reunion broadcast, which
+  // the episode guide extract drops because a Reunion is not an Episode.
+  const reunionBroadcasts = tables.hasReunionRow ? 1 : 0;
+  const countedBroadcasts = derivedSeason.episodes.length + reunionBroadcasts;
+
+  if (seasonInfobox.episodes !== null && countedBroadcasts !== seasonInfobox.episodes) {
     findings.push(
       makeFinding({
         check: "infobox_episodes_vs_episode_count",
         subject: AcknowledgementSubject.cases.season.make({}),
-        fact: "Episode count vs infobox episodes",
-        ours: derivedSeason.episodes.length,
+        fact: tables.hasReunionRow
+          ? "Episode count plus the Reunion vs infobox episodes"
+          : "Episode count vs infobox episodes",
+        ours: countedBroadcasts,
         other: seasonInfobox.episodes,
         oursSource: wikiOrigin(epguideSource, "episode guide rows"),
         otherSource: wikiOrigin(seasonSource, "infobox episodes"),

@@ -33,7 +33,7 @@ import {
   type WikiClientError,
 } from "../errors.ts";
 import { extractCastTable } from "../extract/cast.ts";
-import { extractEpisodeGuide } from "../extract/epguide.ts";
+import { extractEpisodeGuideTable } from "../extract/epguide.ts";
 import { extractCastawayInfobox, extractSeasonInfobox } from "../extract/infobox.ts";
 import { PageSource, SeasonExtractedTables } from "../extract/schema.ts";
 import { extractTribecolor } from "../extract/tribecolor.ts";
@@ -738,7 +738,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
 
     const castResult = yield* extractCastTable(seasonHtml, seasonSource).pipe(Effect.result);
 
-    const epguideResult = yield* extractEpisodeGuide(epguideHtml, epguideSource).pipe(
+    const epguideResult = yield* extractEpisodeGuideTable(epguideHtml, epguideSource).pipe(
       Effect.result,
     );
 
@@ -854,7 +854,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
       }
 
       if (Result.isSuccess(epguideResult)) {
-        for (const episodeRow of epguideResult.success) {
+        for (const episodeRow of epguideResult.success.episodes) {
           const epCell = `episode ${episodeRow.number} Eliminated`;
 
           for (const departure of [...episodeRow.departures, ...episodeRow.sideDepartures]) {
@@ -1021,7 +1021,8 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
         votetable: votetableSource,
       },
       cast: castResult.success,
-      episodes: epguideResult.success,
+      episodes: epguideResult.success.episodes,
+      hasReunionRow: epguideResult.success.hasReunionRow,
       voteTable: workingVoteTable,
     });
 

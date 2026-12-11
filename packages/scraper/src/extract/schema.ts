@@ -134,6 +134,15 @@ export const EpisodeRow = Schema.Struct({
 
 export interface EpisodeRow extends Schema.Schema.Type<typeof EpisodeRow> {}
 
+export const EpisodeGuide = Schema.Struct({
+  episodes: Schema.Array(EpisodeRow),
+  // True when the guide's last row was a Reunion broadcast, dropped from `episodes` because a
+  // Reunion is not an Episode; the infobox `episodes` count includes it.
+  hasReunionRow: Schema.Boolean,
+});
+
+export interface EpisodeGuide extends Schema.Schema.Type<typeof EpisodeGuide> {}
+
 export const VoteTarget = Schema.Struct({
   name: Schema.NonEmptyString,
   page: Schema.NullOr(Schema.NonEmptyString),
@@ -214,6 +223,7 @@ export const SeasonExtractedTables = Schema.Struct({
   }),
   cast: Schema.Array(CastRow),
   episodes: Schema.Array(EpisodeRow),
+  hasReunionRow: EpisodeGuide.fields.hasReunionRow,
   voteTable: VoteTable,
 });
 
