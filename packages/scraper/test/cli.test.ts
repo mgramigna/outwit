@@ -17,6 +17,7 @@ import {
   SharedManifest,
 } from "../src/index.ts";
 import {
+  FAKE_SURVIVOR_SHA,
   handleMediaWikiApi,
   makeCastawayPage,
   makeCliTestEnv,
@@ -135,6 +136,7 @@ describe("scraper CLI", () => {
 
           expect(manifest).toEqual({
             season: 50,
+            survivor: { sha: FAKE_SURVIVOR_SHA, checkedThroughEpisode: 0 },
             pages: [
               {
                 role: "season",
@@ -458,6 +460,7 @@ describe("scraper CLI", () => {
 
           const manifest = SeasonManifest.make({
             season: 1,
+            survivor: { sha: FAKE_SURVIVOR_SHA, checkedThroughEpisode: 0 },
             pages: [
               {
                 role: "season",
@@ -563,6 +566,7 @@ describe("scraper CLI", () => {
 
           const manifest = SeasonManifest.make({
             season,
+            survivor: { sha: FAKE_SURVIVOR_SHA, checkedThroughEpisode: 0 },
             pages: [
               {
                 role: "season",
@@ -746,6 +750,7 @@ describe("scraper CLI", () => {
 
           const manifest = SeasonManifest.make({
             season: 99,
+            survivor: { sha: FAKE_SURVIVOR_SHA, checkedThroughEpisode: 0 },
             pages: [
               {
                 role: "season",
@@ -846,6 +851,7 @@ describe("scraper CLI", () => {
 
           const manifest = SeasonManifest.make({
             season: 99,
+            survivor: { sha: FAKE_SURVIVOR_SHA, checkedThroughEpisode: 0 },
             pages: [
               {
                 role: "season",
@@ -917,6 +923,7 @@ describe("scraper CLI", () => {
 
         const manifest = SeasonManifest.make({
           season: 99,
+          survivor: { sha: FAKE_SURVIVOR_SHA, checkedThroughEpisode: 0 },
           pages: [
             {
               role: "season",

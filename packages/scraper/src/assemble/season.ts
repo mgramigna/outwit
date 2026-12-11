@@ -57,8 +57,10 @@ import {
   type NullFieldName,
   type NullFieldSupplement,
   type SeasonOverrides,
+  type SurvivorPairingSupplement,
   type VoteBackSupplement,
 } from "../overrides/schema.ts";
+import type { SurvivoRSeason } from "../survivor/schema.ts";
 import { matchSeasonIds } from "./ids.ts";
 import {
   buildNormalizedPageIdByTitle,
@@ -92,6 +94,9 @@ export interface AssembleSeasonInput {
   // Optional Castaway records already minted for earlier Seasons in the same build run,
   // so Returnees share one CastawayId across newly-published Seasons.
   readonly existingCastawaysByPageId?: ReadonlyMap<number, Castaway> | undefined;
+  // survivoR's tables for this Season at the manifest's SHA, normalised (#69). Absent means survivoR
+  // has none of the Season: it is checked through Episode 0.
+  readonly survivor?: SurvivoRSeason | undefined;
 }
 
 const UNSUPPORTED_PHASE_RE = /outcast|re-entry/i;
@@ -586,6 +591,10 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
         break;
       }
+
+      // Consumed, and checked for staleness, by the survivoR cross-check in the check stage.
+      case "survivorPairing":
+        break;
     }
   }
 
@@ -3150,12 +3159,15 @@ export const runSeasonPipeline = Effect.fn("Assemble.runSeasonPipeline")(functio
   const seasonOverrides = input.overrides ?? emptySeasonOverrides;
   const corrections: Array<CorrectionOverride> = [];
   const aliasSupplements: Array<AliasSupplement> = [];
+  const survivorPairings: Array<SurvivorPairingSupplement> = [];
 
   for (const override of seasonOverrides.overrides) {
     if (override.kind === "correction") {
       corrections.push(override);
     } else if (override.kind === "alias") {
       aliasSupplements.push(override);
+    } else if (override.kind === "survivorPairing") {
+      survivorPairings.push(override);
     }
   }
 
@@ -3254,7 +3266,7 @@ export const runSeasonPipeline = Effect.fn("Assemble.runSeasonPipeline")(functio
     return yield* Effect.die("validateDataset/deriveDataset omitted the assembled Season");
   }
 
-  const checkIssues = yield* checkSeason({
+  const checked = yield* checkSeason({
     tables: corrected.success.tables,
     seasonInfobox: corrected.success.seasonInfobox,
     derivedSeason,
@@ -3263,10 +3275,14 @@ export const runSeasonPipeline = Effect.fn("Assemble.runSeasonPipeline")(functio
     aliasSupplements,
     unconsumedAliasSupplements: assembled.success.unconsumedAliasSupplements,
     acknowledgements: seasonOverrides.acknowledgements,
+    survivor: input.survivor,
+    survivorPairings,
+    castawayFactsByPageId: corrected.success.castawaysByPageId,
+    ledger: input.ledger,
   });
 
-  if (checkIssues.length > 0) {
-    const [firstIssue, ...restIssues] = checkIssues;
+  if (checked.issues.length > 0) {
+    const [firstIssue, ...restIssues] = checked.issues;
 
     if (firstIssue === undefined) {
       return yield* Effect.die("checkSeason returned an empty non-empty issue list");
@@ -3283,5 +3299,6 @@ export const runSeasonPipeline = Effect.fn("Assemble.runSeasonPipeline")(functio
     castaways: validated.success.castaways,
     derivedSeason,
     notices,
+    survivorCheckedThroughEpisode: checked.survivorCheckedThroughEpisode,
   });
 });

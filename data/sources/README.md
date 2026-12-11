@@ -7,7 +7,11 @@ attribution for that Season's data; the full notice is in [THIRD_PARTY_NOTICES.m
 ## Layout
 
 - `seasons/<n>.json` — per-Season manifest pinning that Season's three pages: the season page (`season`),
-  `Template:S<n>epguide` (`epguide`), and `Template:S<n>votetable` (`votetable`).
+  `Template:S<n>epguide` (`epguide`), and `Template:S<n>votetable` (`votetable`). Its `survivor` field pins the
+  [survivoR](https://github.com/doehm/survivoR) commit (`sha`) the Season was cross-checked against, and
+  `checkedThroughEpisode`, survivoR's last Episode of the Season at that commit (`0` when it has none). A Season still
+  airing is compared only through that Episode, and the build report says "survivoR-checked through Episode N".
+  survivoR is a check, never a source: nothing from it is written to `data/`.
 - `shared.json` — shared manifest pinning pages not owned by a single Season, sorted deterministically by `pageId`:
   - `castaways`: one pin per wiki `pageId`, discovered strictly from the pinned cast tables' links with redirects
     resolved. Every cast-table link must resolve to an existing main-namespace (`ns = 0`) page that transcludes
@@ -15,10 +19,15 @@ attribution for that Season's data; the full notice is in [THIRD_PARTY_NOTICES.m
   - `templates`: shared templates used across Seasons (`Template:Tribecolor`).
 
 No Season has been scraped yet, so there are no manifests. Adding a Season via
-`bun run scraper add-season <n> "<title>"` writes `seasons/<n>.json` and updates `shared.json` without moving existing
-pins. `bun run scraper fetch` caches every pinned revision (including infobox `properties.json` for season and castaway
-pages) without modifying any manifest. `bun run scraper build [seasons...]` fetches any missing pinned revisions without
-moving pins, extracts and assembles each manifested Season, validates and derives it through `@outwit/domain`, writes
+`bun run scraper add-season <n> "<title>"` writes `seasons/<n>.json` (pinning survivoR's current commit, checked
+through Episode 0) and updates `shared.json` without moving existing pins. `bun run scraper fetch` caches every pinned
+revision (including infobox `properties.json` for season and castaway pages) and every pinned survivoR commit's tables
+(in `packages/scraper/.cache/survivor/<sha>/`, gitignored) without modifying any manifest. `bun run scraper build [seasons...]` fetches any missing pinned revisions without
+moving pins, extracts and assembles each manifested Season, validates and derives it through `@outwit/domain`,
+cross-checks it against its pinned survivoR commit (recording `checkedThroughEpisode` for each Season that passes, never
+moving the `sha`), writes
 `data/castaways.json` and `data/seasons/<n>.json` for every Season that passes, regenerates `packages/api/seed/seed.sql`,
 prints a summary table, and writes a full Markdown report to `packages/scraper/.cache/report.md` (gitignored). A Season
-with no manifest here is left out of scraper builds (synthetic test fixtures live under `packages/api/test/fixtures/`).
+with no manifest here is left out of scraper builds (synthetic test fixtures live under `packages/api/test/fixtures/`). `bun run scraper update [seasons...]` is the only command that moves pins: it advances each targeted Season's pages
+to their latest revisions and its survivoR pin to survivoR's latest commit, keeping the new pins only for Seasons that
+pass.

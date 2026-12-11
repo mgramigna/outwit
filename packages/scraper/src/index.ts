@@ -12,6 +12,10 @@ export * from "./check/internal.ts";
 
 export * from "./check/schema.ts";
 
+export * from "./check/survivor.ts";
+
+export * from "./check/votes.ts";
+
 export * from "./cli.ts";
 
 export * from "./commands/add-season.ts";
@@ -65,6 +69,12 @@ export * from "./overrides/service.ts";
 export * from "./report.ts";
 
 export * from "./schema.ts";
+
+export * from "./survivor/client.ts";
+
+export * from "./survivor/schema.ts";
+
+export * from "./survivor/tables.ts";
 
 export * from "./wiki/client.ts";
 

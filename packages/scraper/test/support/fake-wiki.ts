@@ -26,6 +26,9 @@ import {
   ScraperConfigLive,
   ScraperServicesLive,
   sha1Hex,
+  SurvivoRClient,
+  type SurvivoRSha,
+  type SurvivoRTableName,
   TRIBECOLOR_TITLE,
   WIKI_POLICY,
   WikiPolicy,
@@ -748,18 +751,62 @@ export const makeFakeHttpClient = Effect.fn("Test.makeFakeHttpClient")(function*
   };
 });
 
+export const FAKE_SURVIVOR_SHA: SurvivoRSha = "5a1d2c3b4e5f60718293a4b5c6d7e8f901234567";
+
+export type FakeSurvivoRTables = Partial<Record<SurvivoRTableName, ReadonlyArray<Schema.Json>>>;
+
+export type FakeSurvivoRCall =
+  | { readonly kind: "head" }
+  | { readonly kind: "table"; readonly sha: string; readonly table: SurvivoRTableName };
+
+export interface FakeSurvivoRHandle {
+  readonly layer: Layer.Layer<SurvivoRClient>;
+  readonly calls: Effect.Effect<ReadonlyArray<FakeSurvivoRCall>>;
+  readonly setHead: (sha: SurvivoRSha) => Effect.Effect<void>;
+}
+
+// A SurvivoRClient that serves canned tables per commit; any table it wasn't given is `[]`, so a
+// Season survivoR doesn't have is checked through Episode 0.
+export const makeFakeSurvivoRClient = Effect.fn("Test.makeFakeSurvivoRClient")(
+  function* (options?: {
+    readonly head?: SurvivoRSha | undefined;
+    readonly tablesBySha?: Readonly<Record<string, FakeSurvivoRTables>> | undefined;
+  }): Effect.fn.Return<FakeSurvivoRHandle> {
+    const headRef = yield* Ref.make<SurvivoRSha>(options?.head ?? FAKE_SURVIVOR_SHA);
+    const callsRef = yield* Ref.make<ReadonlyArray<FakeSurvivoRCall>>([]);
+
+    const record = (call: FakeSurvivoRCall) => Ref.update(callsRef, (calls) => [...calls, call]);
+
+    const client = SurvivoRClient.of({
+      resolveHead: () => record({ kind: "head" }).pipe(Effect.andThen(Ref.get(headRef))),
+      fetchTable: (sha, table) =>
+        record({ kind: "table", sha, table }).pipe(
+          Effect.as(JSON.stringify(options?.tablesBySha?.[sha]?.[table] ?? [])),
+        ),
+    });
+
+    return {
+      layer: Layer.succeed(SurvivoRClient, client),
+      calls: Ref.get(callsRef),
+      setHead: (sha) => Ref.set(headRef, sha),
+    };
+  },
+);
+
 export const makeCliTestEnv = Effect.fn("Test.makeCliTestEnv")(function* (options: {
   readonly responder: FakeHttpResponder;
   readonly policy?: WikiPolicyData | undefined;
+  readonly survivor?: FakeSurvivoRHandle | undefined;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "outwit-scraper-test-" });
   const http = yield* makeFakeHttpClient(options.responder);
+  const survivor = options.survivor ?? (yield* makeFakeSurvivoRClient());
 
   const configProvider = ConfigProvider.fromUnknown({ OUTWIT_REPO_ROOT: tempDir });
 
-  const scraperLayer = ScraperServicesLive.pipe(
+  const scraperLayer = Layer.mergeAll(ScraperServicesLive, survivor.layer).pipe(
     Layer.provideMerge(ScraperConfigLive),
     Layer.provide(Layer.succeed(WikiPolicy, options.policy ?? WIKI_POLICY)),
     Layer.provide(http.layer),
@@ -780,9 +827,11 @@ export const makeCliTestEnv = Effect.fn("Test.makeCliTestEnv")(function* (option
     sourcesDir: path.join(tempDir, "data", "sources"),
     overridesDir: path.join(tempDir, "packages", "scraper", "overrides"),
     cacheDir: path.join(tempDir, "packages", "scraper", ".cache", "wiki"),
+    survivorCacheDir: path.join(tempDir, "packages", "scraper", ".cache", "survivor"),
     seedSqlPath: path.join(tempDir, "packages", "api", "seed", "seed.sql"),
     reportPath: path.join(tempDir, "packages", "scraper", ".cache", "report.md"),
     http,
+    survivor,
     layer,
   };
 });

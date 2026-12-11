@@ -1,5 +1,6 @@
-import { PositiveInt } from "@outwit/domain";
+import { NonNegativeInt, PositiveInt } from "@outwit/domain";
 import { Schema } from "effect";
+import { SurvivoRSha } from "./survivor/schema.ts";
 
 export const TRIBECOLOR_TITLE = "Template:Tribecolor";
 
@@ -24,9 +25,19 @@ export const SeasonManifestPage = Schema.Struct({
 
 export interface SeasonManifestPage extends Schema.Schema.Type<typeof SeasonManifestPage> {}
 
+// The survivoR commit this Season was cross-checked against, and survivoR's last Episode of the
+// Season at that commit (0 when it has none): Episodes after it were published unchecked.
+export const SeasonManifestSurvivoR = Schema.Struct({
+  sha: SurvivoRSha,
+  checkedThroughEpisode: NonNegativeInt,
+});
+
+export interface SeasonManifestSurvivoR extends Schema.Schema.Type<typeof SeasonManifestSurvivoR> {}
+
 export const SeasonManifest = Schema.Struct({
   season: PositiveInt,
   pages: Schema.NonEmptyArray(SeasonManifestPage),
+  survivor: SeasonManifestSurvivoR,
 });
 
 export interface SeasonManifest extends Schema.Schema.Type<typeof SeasonManifest> {}

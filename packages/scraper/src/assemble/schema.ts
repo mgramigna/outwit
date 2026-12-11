@@ -3,11 +3,12 @@ import {
   Castaway,
   DatasetViolation,
   DerivedSeasonDataset,
+  NonNegativeInt,
   PositiveInt,
   SeasonDataset,
 } from "@outwit/domain";
 import { Schema } from "effect";
-import { CheckFinding } from "../check/schema.ts";
+import { CheckFinding, SurvivoRIssue } from "../check/schema.ts";
 
 export const CastawayFact = Schema.Struct({
   wikiPageId: PositiveInt,
@@ -50,9 +51,12 @@ export const ValidationIssue = Schema.Struct({
 
 export interface ValidationIssue extends Schema.Schema.Type<typeof ValidationIssue> {}
 
-export const SeasonIssue = Schema.Union([SourceIssue, ValidationIssue, CheckFinding]).pipe(
-  Schema.toTaggedUnion("kind"),
-);
+export const SeasonIssue = Schema.Union([
+  SourceIssue,
+  ValidationIssue,
+  CheckFinding,
+  SurvivoRIssue,
+]).pipe(Schema.toTaggedUnion("kind"));
 
 export type SeasonIssue = typeof SeasonIssue.Type;
 
@@ -84,6 +88,8 @@ export const SeasonPipelineResult = Schema.Union([
     castaways: Schema.Array(Castaway),
     derivedSeason: DerivedSeasonDataset,
     notices: Schema.Array(SeasonNotice),
+    // survivoR's last Episode of this Season (0 when it has none): later Episodes went unchecked.
+    survivorCheckedThroughEpisode: NonNegativeInt,
   }),
   Schema.Struct({
     status: Schema.tag("blocked"),

@@ -307,3 +307,50 @@ export class OverrideIoError extends Schema.TaggedError<
     return `Override ${this.operation} failed for Season ${this.season} (${this.path}): ${this.detail}`;
   }
 }
+
+export class SurvivoRClientError extends Schema.TaggedError<
+  SurvivoRClientError,
+  { readonly brand: unique symbol }
+>()("SurvivoRClientError", {
+  url: Schema.String,
+  status: Schema.optionalKey(Schema.Int),
+  detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get [CliError.userMessage](): string {
+    const statusSuffix = this.status === undefined ? "" : ` (HTTP ${this.status})`;
+
+    return `survivoR request failed${statusSuffix} for ${this.url}: ${this.detail}`;
+  }
+}
+
+export class SurvivoRCacheError extends Schema.TaggedError<
+  SurvivoRCacheError,
+  { readonly brand: unique symbol }
+>()("SurvivoRCacheError", {
+  sha: Schema.String,
+  table: Schema.String,
+  operation: Schema.String,
+  detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get [CliError.userMessage](): string {
+    return `survivoR cache ${this.operation} failed for ${this.table} @ ${this.sha}: ${this.detail}`;
+  }
+}
+
+export class SurvivoRDecodeError extends Schema.TaggedError<
+  SurvivoRDecodeError,
+  { readonly brand: unique symbol }
+>()("SurvivoRDecodeError", {
+  sha: Schema.String,
+  table: Schema.String,
+  detail: Schema.String,
+  cause: Schema.optionalKey(Schema.Defect()),
+}) {
+  override get [CliError.userMessage](): string {
+    return `survivoR table ${this.table} @ ${this.sha} failed to decode: ${this.detail}`;
+  }
+}
+
+export type SurvivoRError = SurvivoRClientError | SurvivoRCacheError | SurvivoRDecodeError;
