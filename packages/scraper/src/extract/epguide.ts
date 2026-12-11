@@ -4,7 +4,13 @@ import { ExtractError } from "../errors.ts";
 import { type HtmlDocument, type HtmlElement, HtmlParser } from "../html/parser.ts";
 import { parseFinish } from "./finish.ts";
 import { expandTable, type GridCell, headerPaths } from "./grid.ts";
-import { EpisodeDeparture, EpisodeRow, type PageSource } from "./schema.ts";
+import {
+  EpisodeDeparture,
+  EpisodeRow,
+  type FinishBlock,
+  type PageSource,
+  type SidePlace,
+} from "./schema.ts";
 
 const KNOWN_TRIBE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribebox3", "tribeboxcolspan"]);
 const FILLER_DEP_TEXT = new Set(["None", "Jury Vote"]);
@@ -21,6 +27,13 @@ const IGNORED_BODY_EPGUIDE_HEADERS = new Set([
   "Observer",
   "Journey",
   "Medallion of Power",
+  // S40's Fire Tokens are an advantage, outside the domain.
+  "Bequeathed Fire Token Recipient",
+  // Who was on Redemption Island and who arrived there; the departures come from its Eliminated column.
+  "Redemption Island › Inhabitant",
+  "Redemption Island › Inhabitant(s)",
+  "Redemption Island › Challenger",
+  "Redemption Island › Challenger(s)",
 ]);
 
 const IGNORED_METRICS_EPGUIDE_HEADERS = new Set([
@@ -28,6 +41,7 @@ const IGNORED_METRICS_EPGUIDE_HEADERS = new Set([
   "U.S. viewers (millions)",
   "U.S. Viewers (millions)",
   "Viewership",
+  "Viewership (in millions)",
   "Viewers",
   "Rating/Share (18-49)",
   "Rating/share (18-49)",
@@ -48,12 +62,18 @@ const isIgnoredBodyEpguideHeader = (label: string): boolean =>
 
 const isIgnoredMetricsEpguideHeader = (label: string): boolean =>
   IGNORED_METRICS_EPGUIDE_HEADERS.has(label) ||
-  /^Ratings?\/[Ss]hare(?:\s*\(18[-–]49\))?$/.test(label);
+  /^Ratings?\/\s*[Ss]hare(?:\s*\(18[-–]49\))?$/.test(label);
 
-const isUnsupportedEpguideHeader = (label: string): boolean =>
-  label === "Bequeathed Fire Token Recipient" ||
-  label.startsWith("Redemption Island") ||
-  label.startsWith("Edge of Extinction");
+// The side columns of the Redemption Island (S22, S23, S27) and Edge of Extinction (S38, S40) layouts:
+// who left the game's side area (or came back from it) and that event's Finish.
+const SIDE_COLUMN_GROUPS: ReadonlyArray<{
+  readonly place: SidePlace;
+  readonly group: string;
+  readonly nameLabel: string;
+}> = [
+  { place: "redemption_island", group: "Redemption Island", nameLabel: "Eliminated" },
+  { place: "edge_of_extinction", group: "Edge of Extinction", nameLabel: "Left Game" },
+];
 
 const isReunionLink = (title: string): boolean =>
   title === "Survivor: The Reunion" || /^Reunion \(\S.*\)$/.test(title);
@@ -80,7 +100,14 @@ const locateEpisodeGuideTable = Effect.fn("Extract.locateEpisodeGuideTable")(fun
   return table;
 });
 
+interface SideColumnMap {
+  readonly place: SidePlace;
+  readonly nameCol: number;
+  readonly finishCol: number;
+}
+
 interface EpguideColumnMap {
+  readonly side: SideColumnMap | null;
   readonly numberCol: number;
   readonly titleCol: number;
   readonly airDateCol: number;
@@ -100,9 +127,46 @@ const mapEpguideColumns = Effect.fn("Extract.mapEpguideColumns")(function* (
   let airDateCol: number | null = null;
   let departureCol: number | null = null;
   let finishCol: number | null = null;
+  let sidePlace: SidePlace | null = null;
+  let sideNameCol: number | null = null;
+  let sideFinishCol: number | null = null;
 
   for (let col = 0; col < paths.length; col++) {
     const label = paths[col] ?? "";
+    const sideGroup = SIDE_COLUMN_GROUPS.find((group) => label.startsWith(`${group.group} › `));
+
+    if (
+      sideGroup !== undefined &&
+      (label === `${sideGroup.group} › ${sideGroup.nameLabel}` ||
+        label === `${sideGroup.group} › Finish`)
+    ) {
+      const isNameCol = label.endsWith(`› ${sideGroup.nameLabel}`);
+
+      if (
+        (sidePlace !== null && sidePlace !== sideGroup.place) ||
+        (isNameCol ? sideNameCol : sideFinishCol) !== null
+      ) {
+        return yield* new ExtractError({
+          kind: "unknown_header",
+          table: "epguide",
+          page: source.page,
+          revId: source.revId,
+          cell: `header col ${col}`,
+          detail: `Duplicate side column "${label}"`,
+        });
+      }
+
+      sidePlace = sideGroup.place;
+
+      if (isNameCol) {
+        sideNameCol = col;
+      } else {
+        sideFinishCol = col;
+      }
+
+      bodyCols.push(col);
+      continue;
+    }
 
     if (label === "Episode") {
       episodeCols.push(col);
@@ -169,17 +233,6 @@ const mapEpguideColumns = Effect.fn("Extract.mapEpguideColumns")(function* (
       continue;
     }
 
-    if (isUnsupportedEpguideHeader(label)) {
-      return yield* new ExtractError({
-        kind: "unsupported_shape",
-        table: "epguide",
-        page: source.page,
-        revId: source.revId,
-        cell: `header col ${col}`,
-        detail: `Optional episode guide column "${label}" is not supported yet`,
-      });
-    }
-
     return yield* new ExtractError({
       kind: "unknown_header",
       table: "epguide",
@@ -213,7 +266,22 @@ const mapEpguideColumns = Effect.fn("Extract.mapEpguideColumns")(function* (
     });
   }
 
+  if ((sideNameCol === null) !== (sideFinishCol === null)) {
+    return yield* new ExtractError({
+      kind: "unknown_header",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: "header",
+      detail: "A side column group needs both its departure column and its Finish column",
+    });
+  }
+
   return {
+    side:
+      sidePlace === null || sideNameCol === null || sideFinishCol === null
+        ? null
+        : { place: sidePlace, nameCol: sideNameCol, finishCol: sideFinishCol },
     numberCol: episodeCols[0]!,
     titleCol: episodeCols[1]!,
     airDateCol,
@@ -446,6 +514,175 @@ const parseDepartureCell = Effect.fn("Extract.parseDepartureCell")(function* (
   });
 });
 
+// Cells a side column prints when nobody leaves or comes back that day.
+const isEmptySideCell = (cell: GridCell): boolean => {
+  const key = cell.template?.args[0]?.trim().toLowerCase() ?? null;
+  const text = cell.text.replace(/\s+/g, " ").trim();
+
+  return (text === "" || text === "None") && (key === null || key === "none" || key === "out");
+};
+
+const SIDE_PLACE_KEYS = new Set(["redemption", "extinction"]);
+
+interface SideDepartureBuilder {
+  readonly names: Array<string>;
+  readonly tribeKeys: Array<string | null>;
+  readonly finish: FinishBlock;
+  readonly cell: string;
+}
+
+// One side event row: the departure cell's names, keyed by the Finish cell they share (S38's
+// Keith and Wendy quit on one "Quit / Day 17" cell spanning two name rows).
+const readSideRow = Effect.fn("Extract.readSideRow")(function* (
+  row: ReadonlyArray<GridCell | undefined>,
+  rowIndex: number,
+  side: SideColumnMap,
+  episodeNumber: number,
+  builders: Map<string, SideDepartureBuilder>,
+  source: PageSource,
+): Effect.fn.Return<void, ExtractError> {
+  const nameCell = row[side.nameCol];
+  const finishCell = row[side.finishCol];
+  const nameLabel = `row ${rowIndex} (ep ${episodeNumber}) col ${side.nameCol}`;
+  const finishLabel = `row ${rowIndex} (ep ${episodeNumber}) col ${side.finishCol}`;
+
+  if (nameCell === undefined || nameCell.origin.row !== rowIndex) {
+    return;
+  }
+
+  if (nameCell.template !== null && !KNOWN_TRIBE_TEMPLATES.has(nameCell.template.name)) {
+    return yield* new ExtractError({
+      kind: "unknown_template",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: nameLabel,
+      detail: `Unknown template "{{${nameCell.template.name}}}" in episode guide side cell`,
+    });
+  }
+
+  if (isEmptySideCell(nameCell)) {
+    if (finishCell !== undefined && finishCell !== nameCell && !isEmptySideCell(finishCell)) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "epguide",
+        page: source.page,
+        revId: source.revId,
+        cell: finishLabel,
+        detail: `Side Finish "${finishCell.text}" names nobody in its departure cell`,
+      });
+    }
+
+    return;
+  }
+
+  if (finishCell === undefined || finishCell === nameCell || isEmptySideCell(finishCell)) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: nameLabel,
+      detail: `Side departure "${nameCell.text}" has no Finish`,
+    });
+  }
+
+  const tribeKey = nameCell.template?.args[0]?.trim().toLowerCase() ?? null;
+
+  // An <hr>-split cell lists several castaways sharing one Finish (S38's and S40's Day 35 losers).
+  const names = (nameCell.blocks.length > 1 ? nameCell.blocks : [nameCell.text])
+    .map((name) => name.replace(/\s+/g, " ").trim())
+    .filter((name) => name.length > 0);
+
+  const finishKey = `${finishCell.origin.row}:${finishCell.origin.col}`;
+  const existing = builders.get(finishKey);
+
+  if (existing !== undefined) {
+    existing.names.push(...names);
+    existing.tribeKeys.push(...names.map(() => tribeKey));
+
+    return;
+  }
+
+  const finish = yield* parseFinish(finishCell.blocks, {
+    table: "epguide",
+    source,
+    cell: finishLabel,
+  });
+
+  const [block, ...extraBlocks] = finish;
+
+  if (block === undefined || extraBlocks.length > 0) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: finishLabel,
+      detail: `Side Finish "${finishCell.text}" must hold exactly one event`,
+    });
+  }
+
+  const eventKinds = block.events.map((event) => event.kind);
+
+  const isSideEvent =
+    eventKinds.length === 1 &&
+    (eventKinds[0] === "returnee" || eventKinds[0] === "eliminated" || eventKinds[0] === "quit");
+
+  if (!isSideEvent) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: finishLabel,
+      detail: `Side Finish "${block.raw}" is not one Returnee, Eliminated or Quit event`,
+    });
+  }
+
+  builders.set(finishKey, {
+    names,
+    tribeKeys: names.map(() => tribeKey),
+    finish: block,
+    cell: finishLabel,
+  });
+});
+
+const finalizeSideDeparture = Effect.fn("Extract.finalizeSideDeparture")(function* (
+  builder: SideDepartureBuilder,
+  place: SidePlace,
+  source: PageSource,
+): Effect.fn.Return<EpisodeDeparture, ExtractError> {
+  const distinctKeys = Array.from(new Set(builder.tribeKeys));
+  const isReturn = builder.finish.events.some((event) => event.kind === "returnee");
+  const [firstName, ...restNames] = builder.names;
+
+  // A returnee's cell carries the Tribe they rejoin; a departure's carries the side place's key.
+  const keyFitsEvent = distinctKeys.every(
+    (key) => key === null || (isReturn ? !SIDE_PLACE_KEYS.has(key) : SIDE_PLACE_KEYS.has(key)),
+  );
+
+  if (firstName === undefined || distinctKeys.length !== 1 || !keyFitsEvent) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "epguide",
+      page: source.page,
+      revId: source.revId,
+      cell: builder.cell,
+      detail: `Side event "${builder.finish.raw}" for [${builder.names.join(", ")}] has tribe keys [${distinctKeys.join(", ")}] that don't fit it`,
+    });
+  }
+
+  return EpisodeDeparture.make({
+    names: [firstName, ...restNames],
+    pages: [null, ...restNames.map(() => null)],
+    rounds: [],
+    tribeKey: distinctKeys[0] ?? null,
+    finish: [builder.finish],
+    place,
+  });
+});
+
 export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(function* (
   html: string,
   source: PageSource,
@@ -493,6 +730,7 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
     readonly kind: EpisodeKind;
     readonly departures: Array<EpisodeDeparture>;
     readonly seenDepartures: Set<string>;
+    readonly sideBuilders: Map<string, SideDepartureBuilder>;
   }
 
   interface DroppedReunion {
@@ -501,15 +739,26 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
     readonly label: string;
   }
 
-  const finalizeEpisode = (builder: MutableEpisodeBuilder): EpisodeRow =>
-    EpisodeRow.make({
+  const finalizeEpisode = Effect.fn("Extract.finalizeEpisode")(function* (
+    builder: MutableEpisodeBuilder,
+  ): Effect.fn.Return<EpisodeRow, ExtractError> {
+    const sideDepartures: Array<EpisodeDeparture> = [];
+
+    if (cols.side !== null) {
+      for (const sideBuilder of builder.sideBuilders.values()) {
+        sideDepartures.push(yield* finalizeSideDeparture(sideBuilder, cols.side.place, source));
+      }
+    }
+
+    return EpisodeRow.make({
       number: builder.number,
       title: builder.title,
       airDate: builder.airDate,
       kind: builder.kind,
       departures: builder.departures,
-      sideDepartures: [],
+      sideDepartures,
     });
+  });
 
   let current: MutableEpisodeBuilder | null = null;
   let droppedReunion: DroppedReunion | null = null;
@@ -549,7 +798,7 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
       titleCell.links.some(isReunionLink)
     ) {
       if (current !== null) {
-        episodes.push(finalizeEpisode(current));
+        episodes.push(yield* finalizeEpisode(current));
         current = null;
       }
 
@@ -598,7 +847,7 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
 
     if (isEpisodeStart) {
       if (current !== null) {
-        episodes.push(finalizeEpisode(current));
+        episodes.push(yield* finalizeEpisode(current));
       }
 
       if (titleCell === undefined) {
@@ -646,6 +895,7 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
         kind: "regular",
         departures: [],
         seenDepartures: new Set(),
+        sideBuilders: new Map(),
       };
     }
 
@@ -755,6 +1005,10 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
       });
     }
 
+    if (cols.side !== null) {
+      yield* readSideRow(row, rowIndex, cols.side, current.number, current.sideBuilders, source);
+    }
+
     const depCell = row[cols.departureCol];
 
     if (depCell === undefined) {
@@ -809,7 +1063,7 @@ export const extractEpisodeGuide = Effect.fn("Extract.extractEpisodeGuide")(func
   }
 
   if (current !== null) {
-    episodes.push(finalizeEpisode(current));
+    episodes.push(yield* finalizeEpisode(current));
   }
 
   return episodes;

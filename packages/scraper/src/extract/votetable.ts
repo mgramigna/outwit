@@ -16,8 +16,11 @@ const KNOWN_VOTE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribebox3", "tri
 const OUT_KEYS = new Set(["out", "outrow"]);
 const ABSENT_MARKERS = new Set(["—", "–", "-"]);
 
+// A voter on Redemption Island or the Edge of Extinction ("On Redemption", "Eliminated" there) is
+// out of the game. These cells never source a departure: side events come from the episode guide.
+const SIDE_PLACE_KEYS = new Set(["redemption", "extinction"]);
+
 const UNSUPPORTED_VOTE_STATUSES = new Set([
-  "switched",
   "on redemption",
   "redemption island",
   "on extinction",
@@ -45,6 +48,7 @@ const SUPPORTED_VOTE_STATUSES = new Set([
   "immune",
   "draw",
   "deadlock",
+  "switched",
 ]);
 
 const NO_VOTE_TALLY_RE = /^no\s+vote$/i;
@@ -263,6 +267,10 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
     return VoteCell.cases.out.make({});
   }
 
+  if (key !== null && SIDE_PLACE_KEYS.has(key) && !isJury) {
+    return VoteCell.cases.out.make({});
+  }
+
   if (ABSENT_MARKERS.has(text)) {
     return VoteCell.cases.absent.make({});
   }
@@ -272,6 +280,12 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
     // not vote for) and in older vote tables for out-of-game cells. Meaning never comes from colours.
     if (template === null && cell.links.length === 0) {
       return isJury ? VoteCell.cases.absent.make({}) : VoteCell.cases.out.make({});
+    }
+
+    // `{{tribeboxcolspan|<tribe>|<left>|<right>}}` spans two same-Day councils (S27's Day 1); an empty
+    // side means its voter sat at the other council only.
+    if (template?.name === "tribeboxcolspan" && cell.links.length === 0 && !isJury) {
+      return VoteCell.cases.absent.make({});
     }
 
     return yield* new ExtractError({

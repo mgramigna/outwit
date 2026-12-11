@@ -1784,7 +1784,7 @@ describe("scraper CLI", () => {
               wikitext: "S2vt",
               parsoidHtml: votetableHtmlS1,
             },
-            // Season 3 (blocked: unsupported "Switched" Finish line + blocked-only castaway)
+            // Season 3 (blocked: unsupported "Withdrew from Jury" Finish line + blocked-only castaway)
             {
               title: "Survivor: Stormfront",
               pageId: 23001,
@@ -1793,7 +1793,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "== Castaways ==\nS3",
               parsoidHtml: swapCastHtml
-                .replace("Sole Survivor", "Switched")
+                .replace("Sole Survivor", "Withdrew from Jury")
                 .replaceAll("Maya Lin", "Zane Mercer"),
               properties: seasonInfoboxProps,
             },

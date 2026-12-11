@@ -1107,21 +1107,6 @@ describe("extract: episode guide", () => {
         expect(episodes).toHaveLength(1);
         expect(episodes[0]?.departures[0]?.names).toEqual(["Caleb"]);
         expect(episodes[0]?.departures[0]?.tribeKey).toBe("kestrel");
-
-        const riHtml = (yield* readFixture("epguide", "exiled-unsupported.html")).replace(
-          '<th rowspan="2">Exiled</th>',
-          '<th rowspan="2">Redemption Island</th>',
-        );
-
-        yield* expectExtractError(
-          extractEpisodeGuide(riHtml, epguideSource).pipe(Effect.provide(TestLayer)),
-          {
-            kind: "unsupported_shape",
-            table: "epguide",
-            source: epguideSource,
-            cellIncludes: "header",
-          },
-        );
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -2351,5 +2336,218 @@ describe("extract: Template:Tribecolor", () => {
       source: tribecolorSource,
       cellIncludes: "wikitext",
     }),
+  );
+});
+
+describe("extract: Redemption Island and Edge of Extinction", () => {
+  const sideEvent = (
+    names: ReadonlyArray<string>,
+    tribeKey: string | null,
+    place: "redemption_island" | "edge_of_extinction",
+    events: ReadonlyArray<unknown>,
+    juryOrdinal: number | null,
+    day: number,
+    raw: string,
+  ) => ({
+    names,
+    pages: names.map(() => null),
+    rounds: [],
+    tribeKey,
+    finish: [{ events, juryOrdinal, day, raw }],
+    place,
+  });
+
+  it.effect(
+    "reads the Redemption Island columns as one side departure per Finish cell, beside the episode's vote-out",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* readFixture("epguide", "redemption-island.html");
+
+        const episodes = yield* extractEpisodeGuide(html, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(episodes.map((episode) => episode.sideDepartures)).toEqual([
+          [],
+          [
+            sideEvent(
+              ["Ben"],
+              "redemption",
+              "redemption_island",
+              [{ kind: "eliminated", ordinal: 1 }],
+              null,
+              9,
+              "1st Eliminated / Day 9",
+            ),
+            sideEvent(
+              ["Cora"],
+              "redemption",
+              "redemption_island",
+              [{ kind: "eliminated", ordinal: 2 }],
+              null,
+              9,
+              "2nd Eliminated / Day 9",
+            ),
+            sideEvent(
+              ["Ava"],
+              "vespera",
+              "redemption_island",
+              [{ kind: "returnee", ordinal: 1 }],
+              null,
+              9,
+              "1st Returnee / Day 9",
+            ),
+          ],
+        ]);
+
+        expect(
+          episodes[1]?.departures.map((departure) => [departure.names, departure.rounds]),
+        ).toEqual([[["Ava"], ["5-1"]]]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "reads the Edge of Extinction columns: a Finish spanning two name rows, and an <hr>-split name cell",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* readFixture("epguide", "edge-of-extinction.html");
+
+        const episodes = yield* extractEpisodeGuide(html, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(episodes.map((episode) => episode.sideDepartures)).toEqual([
+          [
+            sideEvent(
+              ["Ben", "Hana"],
+              "extinction",
+              "edge_of_extinction",
+              [{ kind: "quit" }],
+              null,
+              7,
+              "Quit / Day 7",
+            ),
+          ],
+          [
+            sideEvent(
+              ["Cora", "Dev"],
+              null,
+              "edge_of_extinction",
+              [{ kind: "eliminated", ordinal: null }],
+              null,
+              11,
+              "Eliminated / Day 11",
+            ),
+            sideEvent(
+              ["Ava"],
+              "vespera",
+              "edge_of_extinction",
+              [{ kind: "returnee", ordinal: 1 }],
+              null,
+              11,
+              "1st Returnee / Day 11",
+            ),
+          ],
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("fails loudly on a side event whose tribe key doesn't fit it", () =>
+    Effect.gen(function* () {
+      const html = (yield* readFixture("epguide", "redemption-island.html")).replace(
+        '{"1":{"wt":"vespera"},"2":{"wt":"Ava"}}',
+        '{"1":{"wt":"redemption"},"2":{"wt":"Ava"}}',
+      );
+
+      yield* expectExtractError(
+        extractEpisodeGuide(html, epguideSource).pipe(Effect.provide(TestLayer)),
+        { kind: "invalid_cell", table: "epguide", source: epguideSource, cellIncludes: "ep 2" },
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "reads the cast table's Redemption Island Status, <hr>-separated multi-exit Finish cells, and side-place tribe cells",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* readFixture("cast", "redemption-island-status.html");
+        const rows = yield* extractCastTable(html, castSource).pipe(Effect.provide(TestLayer));
+        const byPage = new Map(rows.map((row) => [row.page, row]));
+
+        expect(byPage.get("Ava Hart")?.finish.map((block) => block.raw)).toEqual([
+          "1st Voted Out / Day 3",
+          "4th Voted Out / Day 11",
+        ]);
+        expect(byPage.get("Ava Hart")?.returnStatus).toEqual([
+          {
+            events: [{ kind: "returnee", ordinal: 1 }],
+            juryOrdinal: null,
+            day: 9,
+            raw: "1st Returnee / Day 9",
+          },
+          {
+            events: [{ kind: "eliminated", ordinal: 3 }],
+            juryOrdinal: 1,
+            day: 14,
+            raw: "3rd Eliminated / 1st Jury Member / Day 14",
+          },
+        ]);
+
+        expect(byPage.get("Ben Ortiz")?.finish[0]?.events).toEqual([
+          { kind: "switched", partner: null },
+        ]);
+        expect(byPage.get("Ben Ortiz")?.tribes[1]).toEqual({
+          phaseLabel: "Merged Tribe",
+          slug: null,
+          name: null,
+          status: "redemption",
+        });
+
+        expect(byPage.get("Gus Bell")?.returnStatus?.[0]?.events).toEqual([
+          { kind: "returnee", ordinal: 2 },
+          { kind: "removed_from_jury" },
+        ]);
+
+        // An empty out-of-game status cell means the castaway never went there.
+        expect(byPage.get("Fay Lund")?.returnStatus).toBeNull();
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "reads a vote table's split Day 1 councils, Switched status cells, and Redemption Island cells",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* readFixture("votetable", "redemption-island.html");
+
+        const voteTable = yield* extractVoteTable(html, votetableSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(
+          voteTable.columns.map((column) => [
+            column.phaseLabel,
+            column.episode,
+            column.votedOut.text,
+            column.tally,
+          ]),
+        ).toEqual([
+          ["Original Tribes", 1, "Ava", "3-1"],
+          ["Original Tribes", 1, "Hana", "3-1"],
+          ["Original Tribes", 1, "Ben", "No vote"],
+          ["Post-Swap Tribes", 2, "Cora", "2-1"],
+        ]);
+
+        const cellsOf = (name: string) =>
+          voteTable.voters
+            .find((voter) => voter.name === name)
+            ?.cells.map((cells) => cells.map((cell) => cell.kind));
+
+        // {{tribeboxcolspan}} spans both Day 1 councils: a ballot in one, absent from the other.
+        expect(cellsOf("Ava")).toEqual([["vote"], ["absent"], ["status"], ["absent"]]);
+        expect(cellsOf("Ben")).toEqual([["absent"], ["vote"], ["status"], ["out"]]);
+        expect(voteTable.voters.find((voter) => voter.name === "Ben")?.cells[2]).toEqual([
+          { kind: "status", status: "Switched" },
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

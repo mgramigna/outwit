@@ -1,0 +1,424 @@
+{
+  "overrides": [
+    {
+      "kind": "midPhaseMove",
+      "phaseLabel": "Post-Swap",
+      "revision": 865671,
+      "reason": "Survivor: Blood vs. Water @ rev 865671 has a \"Post-Swap Tribe\" cast column between \"Original Tribe\" and \"Switched Tribe\", and Template:S27votetable @ rev 861009 heads cols 5-11 (episodes 1-5) \"Post-Swap Tribes\". The only move it records is Day 1: Laura Boneham (cast row 10, Original Tribe Tadhana) was voted out, her husband Rupert (cast row 2, Finish \"Switched / Day 1\", vote table col 4 \"No vote\") took her place on Redemption Island, and she joined Galang (Post-Swap Tribe cell Galang). No tribes were reshuffled, so per #47 this is a mid-Phase move within the Original Phase, not a Phase."
+    }
+  ],
+  "acknowledgements": [
+    {
+      "check": "cast_status_vs_side_events",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 74124
+      },
+      "ours": [
+        {
+          "kind": "returnee",
+          "ordinals": []
+        },
+        {
+          "kind": "eliminated",
+          "ordinals": [7, 8]
+        }
+      ],
+      "other": [
+        {
+          "kind": "switched",
+          "ordinals": []
+        },
+        {
+          "kind": "eliminated",
+          "ordinals": [8]
+        }
+      ],
+      "revision": 865671,
+      "reason": "Survivor: Blood vs. Water @ rev 865671, cast row 10 (Laura Boneham) Redemption Island Status reads \"Switched / Day 1\" then \"8th Eliminated / Day 19\". We model her Day 1 return as a switched Return (from Rupert's \"Switched with Laura B.\" Finish, Template:S27epguide @ rev 862913, episode 1), which this check reads as \"returnee\" with no ordinal. On Day 19 (Template:S27epguide @ rev 862913, episode 8, Redemption Island columns) John Cody and Laura Boneham lost the same three-way duel, so that shared Eliminated cell carries ordinals 7 and 8. The cast table gives her only 8th. Same events, recorded differently."
+    },
+    {
+      "check": "votes_against_vs_votes",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 1942
+      },
+      "ours": 4,
+      "other": 6,
+      "revision": 865671,
+      "reason": "Survivor: Blood vs. Water @ rev 865671, cast row 19 (Gervase Peterson) Votes Against reads 6, which counts every ballot cast against Gervase, nullified ones included. Template:S27votetable @ rev 861009 has 4 counted ballots plus 2 struck through as nullified (the tally shows them as 0): row 7 (Tina) col 23 (ep 14); row 8 (Ciera) col 23 (ep 14). Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 8612
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Galang"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Galang"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Colton Cumbie's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 74119
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tadhana"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Rachel Foulger's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 74135
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tadhana"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Marissa Peterson's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 74102
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tadhana"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Brad Culpepper's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 74112
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tadhana"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). John Cody's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 74124
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Galang", "Tadhana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Galang"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Galang"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Laura Boneham's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 1575
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Galang", "Tadhana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Aras Baskauskas's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 74104
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Galang", "Tadhana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Vytas Baskauskas's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 74128
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Galang", "Tadhana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Katie Collins's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 2390
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Laura Morett's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 1942
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Galang", "Tadhana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Gervase Peterson's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 2259
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tadhana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Galang"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Galang", "Tadhana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Kasama"]
+        }
+      ],
+      "revision": 865671,
+      "reason": "survivoR tribe_mapping @ 4e571ca gives every castaway tribe_status \"Swapped\" from Episode 1 Day 3 (after the Day 1 switch) through Episode 7, so its swap Phase covers both the Day 1 configuration and the Day 16 swap. Per #47 the Day 1 switch is not a Phase: Survivor: Blood vs. Water @ rev 865671's \"Post-Swap Tribe\" cast column and Template:S27votetable @ rev 861009's \"Post-Swap Tribes\" header (cols 5-11, episodes 1-5) stay in the Original Phase (midPhaseMove Supplement), and our swap Phase starts at the Switched Tribes header (col 12, episode 6). Tyson Apostol's Day 1 to Day 13 Tribe therefore lands in survivoR's Phase 2 but in our Phase 1."
+    }
+  ]
+}

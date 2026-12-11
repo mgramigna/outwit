@@ -1,0 +1,43 @@
+{
+  "acknowledgements": [
+    {
+      "check": "votes_against_vs_votes",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 3565
+      },
+      "ours": 7,
+      "other": 9,
+      "revision": 865482,
+      "reason": "Survivor: Redemption Island @ rev 865482, cast row 4 (Kristina Kell) Votes Against reads 9, which counts every ballot cast against Kristina, nullified ones included. Template:S22votetable @ rev 864789 has 7 counted ballots plus 2 struck through as nullified (the tally shows them as 0): row 5 (Phillip) col 3 (ep 2); row 8 (Andrea) col 3 (ep 2). Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
+    },
+    {
+      "check": "votes_against_vs_votes",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 1294
+      },
+      "ours": 6,
+      "other": 7,
+      "revision": 865482,
+      "reason": "Survivor: Redemption Island @ rev 865482, cast row 19 (Rob Mariano) Votes Against reads 7, which counts every ballot cast against Rob, nullified ones included. Template:S22votetable @ rev 864789 has 6 counted ballots plus 1 struck through as nullified (the tally shows them as 0): row 8 (Andrea) col 18 (ep 14). Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
+    },
+    {
+      "check": "survivor_episodes",
+      "subject": {
+        "kind": "episode",
+        "episode": 6
+      },
+      "ours": {
+        "title": "Their Red-Headed Stepchild",
+        "airDate": "2011-03-23"
+      },
+      "other": {
+        "title": "Their Red-Headed Step Child",
+        "airDate": "2011-03-23"
+      },
+      "revision": 864781,
+      "reason": "Template:S22epguide @ rev 864781, episode 6 titles the episode \"Their Red-Headed Stepchild\"; survivoR episodes @ 4e571ca row 407 spells it \"Their Red-Headed Step Child\". Same episode and air date (2011-03-23); only the spelling of \"Stepchild\" differs, and the wiki's spelling is kept."
+    }
+  ]
+}

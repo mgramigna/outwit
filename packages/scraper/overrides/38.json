@@ -1,0 +1,37 @@
+{
+  "acknowledgements": [
+    {
+      "check": "votes_against_vs_votes",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 147632
+      },
+      "ours": 11,
+      "other": 12,
+      "revision": 859182,
+      "reason": "Survivor: Edge of Extinction @ rev 859182, cast row 9 (David Wright) Votes Against reads 12, which counts every ballot cast against David, nullified ones included. Template:S38votetable @ rev 861063 has 11 counted ballots plus 1 struck through as nullified (the tally shows them as 0): row 11 (Aurora) col 11 (ep 8). Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
+    },
+    {
+      "check": "votes_against_vs_votes",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 165620
+      },
+      "ours": 5,
+      "other": 12,
+      "revision": 859182,
+      "reason": "Survivor: Edge of Extinction @ rev 859182, cast row 16 (Rick Devens) Votes Against reads 12, which counts every ballot cast against Rick, nullified ones included. Template:S38votetable @ rev 861063 has 5 counted ballots plus 7 struck through as nullified (the tally shows them as 0): row 7 (Julie), row 10 (Victoria), row 11 (Aurora), row 12 (Ron) col 15 (ep 11); row 5 (Gavin), row 7 (Julie), row 9 (Lauren) col 17 (ep 13). Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
+    },
+    {
+      "check": "votes_against_vs_votes",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 165619
+      },
+      "ours": 5,
+      "other": 9,
+      "revision": 859182,
+      "reason": "Survivor: Edge of Extinction @ rev 859182, cast row 19 (Chris Underwood) Votes Against reads 9, which counts every ballot cast against Chris, nullified ones included. Template:S38votetable @ rev 861063 has 5 counted ballots plus 4 struck through as nullified (the tally shows them as 0): row 10 (Victoria) col 17 (ep 13); row 5 (Gavin), row 7 (Julie), row 9 (Lauren) col 18 (ep 13). Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
+    }
+  ]
+}

@@ -247,10 +247,15 @@ const extractCastExitBlocks = (
         case "ejected":
           exitEvents.push({ kind: "ejected", ordinal: null });
           break;
+        case "switched":
+          exitEvents.push({ kind: "switched", ordinal: null });
+          break;
         case "sole_survivor":
         case "runner_up":
         case "jury_vote":
         case "returned":
+        case "returnee":
+        case "removed_from_jury":
           break;
       }
     }
@@ -375,6 +380,46 @@ const castExitBlocksToJson = (
       kind: event.kind,
       ordinals: event.ordinal === null ? [] : [event.ordinal],
     }));
+  });
+
+// One event in the cast table's Redemption Island / Edge of Extinction Status column, or one of ours
+// there. `ordinals` is the printed ordinal for the cast side; ours lists the ordinals of every side
+// event of its kind in the same duel or return challenge, since the source orders none of them.
+interface SideStatusEvent {
+  readonly kind: "returnee" | "eliminated" | "quit" | "switched";
+  readonly ordinals: ReadonlyArray<number>;
+}
+
+const extractCastStatusEvents = (
+  blocks: ReadonlyArray<FinishBlock>,
+): ReadonlyArray<SideStatusEvent> =>
+  blocks.flatMap((block) =>
+    block.events.flatMap((event): ReadonlyArray<SideStatusEvent> => {
+      switch (event.kind) {
+        case "returnee":
+        case "eliminated":
+          return [{ kind: event.kind, ordinals: event.ordinal === null ? [] : [event.ordinal] }];
+        case "quit":
+        case "switched":
+          return [{ kind: event.kind, ordinals: [] }];
+        default:
+          return [];
+      }
+    }),
+  );
+
+const sideStatusEventsMatch = (
+  ours: ReadonlyArray<SideStatusEvent>,
+  other: ReadonlyArray<SideStatusEvent>,
+): boolean =>
+  ours.length === other.length &&
+  ours.every((oursEvent, index) => {
+    const otherEvent = other[index]!;
+
+    return (
+      oursEvent.kind === otherEvent.kind &&
+      otherEvent.ordinals.every((ordinal) => oursEvent.ordinals.includes(ordinal))
+    );
   });
 
 const placementToFinalistFinishLabel = (placement: number | null): string | number | null => {
@@ -809,6 +854,31 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
   const sortedExits = derivedSeason.exits.toSorted((left, right) => left.order - right.order);
   const runningOrdinalByFinishKind = new Map<string, number>();
 
+  // An Exit is from the game when its Appearance was in the game; otherwise it leaves Redemption
+  // Island or the Edge of Extinction (ADR 0006). The cast Finish lists only Exits from the game.
+  const sideExitIds = new Set<string>();
+  const inGameByAppearanceId = new Map<string, boolean>();
+
+  for (const item of [
+    ...derivedSeason.exits.map((exit) => ({ order: exit.order, exit, entry: null })),
+    ...derivedSeason.returns.map((entry) => ({ order: entry.order, exit: null, entry })),
+  ].toSorted((left, right) => left.order - right.order)) {
+    if (item.entry !== null) {
+      inGameByAppearanceId.set(item.entry.appearanceId, true);
+      continue;
+    }
+
+    if (item.exit !== null) {
+      if (inGameByAppearanceId.get(item.exit.appearanceId) === false) {
+        sideExitIds.add(item.exit.id);
+      }
+
+      inGameByAppearanceId.set(item.exit.appearanceId, false);
+    }
+  }
+
+  const gameExits = sortedExits.filter((exit) => !sideExitIds.has(exit.id));
+
   const exitEntries: Array<{
     readonly appearanceId: string;
     readonly finishKind: string;
@@ -819,7 +889,7 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
 
   const sharedCouncilOrdinalsByKey = new Map<string, Array<number>>();
 
-  for (const exit of sortedExits) {
+  for (const exit of gameExits) {
     const finishKind = mapExitKindToCastFinishKind(exit.kind);
     const nextCount = (runningOrdinalByFinishKind.get(finishKind) ?? 0) + 1;
 
@@ -919,10 +989,106 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
     }
   }
 
-  // 2. Episode-guide departures against vote-table departures, per Episode.
+  // 1b. The cast table's Redemption Island / Edge of Extinction Status column against the side Exits
+  // and Returns, which come from the episode guide's side columns. "Nth Eliminated" and "Nth
+  // Returnee" count side Exits and duel / return-challenge Returns; a `switched` Return reads as a
+  // Return, so the wiki's "Switched" for S27 Laura B. stays a finding to acknowledge (#45).
+  const sideReturns = derivedSeason.returns.filter((entry) => entry.kind !== "voted_back");
+  const hasStatusColumn = tables.cast.some((castRow) => castRow.returnStatus !== null);
+
+  if (hasStatusColumn || sideExitIds.size > 0 || sideReturns.length > 0) {
+    const sideEventsByAppearanceId = new Map<string, Array<SideStatusEvent & { order: number }>>();
+
+    const sideEventGroupKey = (episodeId: string, day: number | null): string =>
+      `${episodeId}:${day ?? "?"}`;
+
+    const sideEliminationOrdinals = new Map<string, Array<number>>();
+    let sideEliminationCount = 0;
+    let returneeCount = 0;
+
+    for (const exit of sortedExits) {
+      if (!sideExitIds.has(exit.id)) {
+        continue;
+      }
+
+      const isQuit = exit.kind === "quit";
+      let ordinals: Array<number> = [];
+
+      if (!isQuit) {
+        sideEliminationCount += 1;
+
+        const groupKey = sideEventGroupKey(exit.episodeId, exit.day);
+        const group = sideEliminationOrdinals.get(groupKey) ?? [];
+
+        group.push(sideEliminationCount);
+        sideEliminationOrdinals.set(groupKey, group);
+        ordinals = group;
+      }
+
+      const bucket = sideEventsByAppearanceId.get(exit.appearanceId) ?? [];
+
+      bucket.push({ kind: isQuit ? "quit" : "eliminated", ordinals, order: exit.order });
+      sideEventsByAppearanceId.set(exit.appearanceId, bucket);
+    }
+
+    for (const entry of sideReturns.toSorted((left, right) => left.order - right.order)) {
+      const counted = entry.kind === "duel" || entry.kind === "return_challenge";
+
+      if (counted) {
+        returneeCount += 1;
+      }
+
+      const bucket = sideEventsByAppearanceId.get(entry.appearanceId) ?? [];
+
+      bucket.push({
+        kind: "returnee",
+        ordinals: counted ? [returneeCount] : [],
+        order: entry.order,
+      });
+      sideEventsByAppearanceId.set(entry.appearanceId, bucket);
+    }
+
+    for (const appearance of derivedSeason.appearances) {
+      const castaway = castawayByAppearanceId.get(appearance.id);
+      const castRow = castaway === undefined ? undefined : castRowByPageId.get(castaway.wikiPageId);
+
+      if (castaway === undefined || castRow === undefined) {
+        continue;
+      }
+
+      const ours = (sideEventsByAppearanceId.get(appearance.id) ?? [])
+        .toSorted((left, right) => left.order - right.order)
+        .map(({ kind, ordinals }) => ({ kind, ordinals: ordinals.toSorted((a, b) => a - b) }));
+
+      const other = extractCastStatusEvents(castRow.returnStatus ?? []);
+
+      if (!sideStatusEventsMatch(ours, other)) {
+        findings.push(
+          makeFinding({
+            check: "cast_status_vs_side_events",
+            subject: AcknowledgementSubject.cases.castaway.make({
+              wikiPageId: castaway.wikiPageId,
+            }),
+            fact: `Cast-table Redemption Island / Edge of Extinction Status vs side Exits and Returns for ${castaway.name}`,
+            ours: ours.map((event) => ({ kind: event.kind, ordinals: [...event.ordinals] })),
+            other: other.map((event) => ({ kind: event.kind, ordinals: [...event.ordinals] })),
+            oursSource: wikiOrigin(epguideSource, "Redemption Island / Edge of Extinction columns"),
+            otherSource: wikiOrigin(
+              seasonSource,
+              `cast row ${castRow.row} (${castRow.page}) Return Status`,
+            ),
+          }),
+        );
+      }
+    }
+  }
+
+  // 2. Episode-guide departures against vote-table departures, per Episode. Side Exits and Returns
+  // come from the episode guide's side columns, so only the vote table's departures (and S7's
+  // vote-back Returns) are compared with its departure column.
   const exitsByEpisodeNumber = new Map<number, Array<string>>();
 
-  for (const exit of sortedExits) {
+  for (const exit of gameExits) {
     const epNumber = episodeNumberById.get(exit.episodeId);
     const castaway = castawayByAppearanceId.get(exit.appearanceId);
 
@@ -952,7 +1118,7 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
   // a Return with this suffix so it is compared with the vote table's Returns in that Episode.
   const RETURN_SUFFIX = " (returned)";
 
-  for (const entry of derivedSeason.returns) {
+  for (const entry of derivedSeason.returns.filter((item) => item.kind === "voted_back")) {
     const epNumber = episodeNumberById.get(entry.episodeId);
     const castaway = castawayByAppearanceId.get(entry.appearanceId);
 
@@ -1004,7 +1170,7 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
     const otherNames: Array<string> = [];
     let hasResolutionError = false;
 
-    for (const departure of [...episodeRow.departures, ...episodeRow.sideDepartures]) {
+    for (const departure of episodeRow.departures) {
       const suffix = departure.finish.some((block) =>
         block.events.some((event) => event.kind === "returned"),
       )
