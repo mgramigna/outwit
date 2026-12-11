@@ -1,0 +1,21 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_episodes",
+      "subject": {
+        "kind": "episode",
+        "episode": 11
+      },
+      "ours": {
+        "title": "A Closer Look",
+        "airDate": "2002-11-27"
+      },
+      "other": {
+        "title": "The First 30 Days",
+        "airDate": "2002-11-27"
+      },
+      "revision": 861866,
+      "reason": "Template:S5epguide @ rev 861866 titles Episode 11 \"A Closer Look\"; survivoR episodes @ 4e571ca titles it \"The First 30 Days\". This is the recap Episode, which the two sources name differently. The air dates agree. The data keeps the wiki's title, since survivoR is a check, not a source (#106)."
+    }
+  ]
+}

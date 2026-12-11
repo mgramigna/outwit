@@ -1,0 +1,38 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_episodes",
+      "subject": {
+        "kind": "episode",
+        "episode": 6
+      },
+      "ours": {
+        "title": "Big Ball, Big Mouth, Big Trouble",
+        "airDate": "2005-10-20"
+      },
+      "other": {
+        "title": "Big Balls, Big Mouth, Big Trouble",
+        "airDate": "2005-10-20"
+      },
+      "revision": 863287,
+      "reason": "Template:S11epguide @ rev 863287 titles Episode 6 \"Big Ball, Big Mouth, Big Trouble\"; survivoR episodes @ 4e571ca titles it \"Big Balls, Big Mouth, Big Trouble\". The titles differ by one word (\"Ball\" vs \"Balls\"), not just spelling. The air dates agree. The data keeps the wiki's title, since survivoR is a check, not a source (#106)."
+    },
+    {
+      "check": "survivor_episodes",
+      "subject": {
+        "kind": "episode",
+        "episode": 9
+      },
+      "ours": {
+        "title": "Secrets and Lies and an Idol Surprise",
+        "airDate": "2005-11-10"
+      },
+      "other": {
+        "title": "Secret and Lies and an Idol Surprise",
+        "airDate": "2005-11-10"
+      },
+      "revision": 863287,
+      "reason": "Template:S11epguide @ rev 863287 titles Episode 9 \"Secrets and Lies and an Idol Surprise\"; survivoR episodes @ 4e571ca titles it \"Secret and Lies and an Idol Surprise\". The titles differ by one word (\"Secrets\" vs \"Secret\"), not just spelling. The air dates agree. The data keeps the wiki's title, since survivoR is a check, not a source (#106)."
+    }
+  ]
+}
