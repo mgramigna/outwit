@@ -41,7 +41,7 @@ import { extractVoteTable } from "../extract/votetable.ts";
 import { formatPrettyJson, writeFileAtomic } from "../fs-utils.ts";
 import type { HtmlParser } from "../html/parser.ts";
 import { Ledger } from "../ledger.ts";
-import { Manifests } from "../manifest.ts";
+import { Manifests, mergeRedirects, redirectPageIdByTitle } from "../manifest.ts";
 import { applyVoteCellCorrections, applyVotedOutCorrections } from "../overrides/apply.ts";
 import {
   type AliasSupplement,
@@ -65,7 +65,7 @@ import {
   type PageRole,
   SeasonManifest,
   type SeasonManifestPage,
-  type SharedManifest,
+  SharedManifest,
   type SharedManifestPage,
   TRIBECOLOR_TITLE,
 } from "../schema.ts";
@@ -100,6 +100,9 @@ export interface BuildPipelineResult {
   readonly castawayPageIdsByPublishedSeason: ReadonlyMap<number, ReadonlySet<number>>;
   // survivoR's last Episode of each published Season, for its manifest's `checkedThroughEpisode`.
   readonly survivorCheckedThroughEpisodeBySeason: ReadonlyMap<number, number>;
+  // Link titles this run resolved through the wiki to a pinned castaway, by normalized title: the
+  // redirects shared.json doesn't record yet.
+  readonly resolvedRedirects: ReadonlyMap<string, number>;
 }
 
 const AuthoredCastawaysToJson = Schema.fromJsonString(AuthoredCastawaysFile);
@@ -415,6 +418,7 @@ const resolveReferencedLinks = Effect.fn("Build.resolveReferencedLinks")(functio
   castawayPinByPageId: ReadonlyMap<number, SharedManifestPage>,
   pageIdByTitle: Map<string, number>,
   seasonIssues: Array<SeasonIssue>,
+  resolvedRedirects: Map<string, number>,
 ): Effect.fn.Return<void, WikiClientError, WikiClient> {
   const wikiClient = yield* WikiClient;
   const unresolvedByNormalized = new Map<string, ReferencedLink>();
@@ -433,8 +437,8 @@ const resolveReferencedLinks = Effect.fn("Build.resolveReferencedLinks")(functio
     }
   }
 
-  // Resolve any redirected link titles that did not directly match a canonical title in
-  // shared.json, without ever moving a manifest pin.
+  // Resolve any redirected link titles that shared.json neither pins nor records as a redirect,
+  // without ever moving a manifest pin.
   if (unresolvedByNormalized.size === 0) {
     return;
   }
@@ -493,6 +497,7 @@ const resolveReferencedLinks = Effect.fn("Build.resolveReferencedLinks")(functio
 
     pageIdByTitle.set(link.normalizedTitle, resolved.pageId);
     pageIdByTitle.set(normalizeWikiTitle(resolved.title), resolved.pageId);
+    resolvedRedirects.set(link.normalizedTitle, resolved.pageId);
   }
 });
 
@@ -540,7 +545,8 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
   );
 
   const castawayPinByPageId = new Map<number, SharedManifestPage>();
-  const castawayPageIdByNormalizedTitle = new Map<string, number>();
+  const castawayPageIdByNormalizedTitle = new Map(redirectPageIdByTitle(shared));
+  const resolvedRedirects = new Map<string, number>();
 
   for (const pin of shared?.castaways ?? []) {
     castawayPinByPageId.set(pin.pageId, pin);
@@ -878,6 +884,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
         castawayPinByPageId,
         pageIdByTitle,
         seasonIssues,
+        resolvedRedirects,
       );
 
       const seasonCastPageIds = new Set<number>();
@@ -968,6 +975,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
           castawayPinByPageId,
           pageIdByTitle,
           seasonIssues,
+          resolvedRedirects,
         );
       }
     }
@@ -1357,6 +1365,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
     blockedSeasonNumbers,
     castawayPageIdsByPublishedSeason,
     survivorCheckedThroughEpisodeBySeason,
+    resolvedRedirects,
   };
 });
 
@@ -1456,6 +1465,24 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
         }),
       );
     }
+  }
+
+  // Recording a redirect moves no pin: it only spares the next build (and the offline corpus
+  // rebuild, which can't ask) the lookup this one made.
+  if (Option.isSome(sharedOption) && result.resolvedRedirects.size > 0) {
+    const shared = sharedOption.value;
+
+    yield* manifests.writeShared(
+      SharedManifest.make({
+        castaways: shared.castaways,
+        templates: shared.templates,
+        redirects: mergeRedirects(
+          redirectPageIdByTitle(shared),
+          result.resolvedRedirects,
+          new Set(shared.castaways.map((pin) => pin.pageId)),
+        ),
+      }),
+    );
   }
 
   return result.report;

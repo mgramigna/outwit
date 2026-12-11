@@ -1,6 +1,7 @@
 import { PositiveInt } from "@outwit/domain";
 import { Console, Effect, Option, Schema } from "effect";
 import { Argument, Command } from "effect/cli";
+import { normalizeWikiTitle } from "../assemble/names.ts";
 import { RevisionCache } from "../cache.ts";
 import {
   type CacheError,
@@ -16,7 +17,7 @@ import {
 import { extractCastLinks } from "../extract/cast.ts";
 import { type CastLink, PageSource } from "../extract/schema.ts";
 import type { HtmlParser } from "../html/parser.ts";
-import { Manifests } from "../manifest.ts";
+import { Manifests, mergeRedirects, redirectPageIdByTitle } from "../manifest.ts";
 import {
   CASTAWAY_INFOBOX_TEMPLATE,
   SeasonManifest,
@@ -211,6 +212,18 @@ export const addSeason = Effect.fn("Scraper.addSeason")(function* (
     }
   }
 
+  // A cast link that isn't its castaway's pinned title reached the pin through a redirect.
+  const resolvedRedirects = new Map<string, number>();
+
+  for (let i = 0; i < castLinks.length; i++) {
+    const linkTitle = normalizeWikiTitle(castLinks[i]!.link);
+    const pin = nextCastawaysByPageId.get(resolvedCastaways[i]!.pageId)!;
+
+    if (linkTitle !== normalizeWikiTitle(pin.title)) {
+      resolvedRedirects.set(linkTitle, pin.pageId);
+    }
+  }
+
   const nextTemplatesByPageId = new Map(existingTemplatesByPageId);
 
   if (tribecolorPage !== undefined && !nextTemplatesByPageId.has(tribecolorPage.pageId)) {
@@ -229,6 +242,11 @@ export const addSeason = Effect.fn("Scraper.addSeason")(function* (
   const nextShared = SharedManifest.make({
     castaways: Array.from(nextCastawaysByPageId.values()),
     templates: Array.from(nextTemplatesByPageId.values()),
+    redirects: mergeRedirects(
+      redirectPageIdByTitle(Option.getOrUndefined(existingShared)),
+      resolvedRedirects,
+      new Set(nextCastawaysByPageId.keys()),
+    ),
   });
 
   // The first survivoR pin: nothing is checked yet, so the Season starts at Episode 0.

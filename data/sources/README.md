@@ -20,6 +20,10 @@ attribution for that Season's data; the full notice is in [THIRD_PARTY_NOTICES.m
     resolved. Every cast-table link must resolve to an existing main-namespace (`ns = 0`) page that transcludes
     `Template:Contestant`; missing or non-castaway targets fail the Season with page, revision, and cell.
   - `templates`: shared templates used across Seasons (`Template:Tribecolor`).
+  - `redirects`: each link title that reached a pinned castaway through a redirect, with that castaway's `pageId`,
+    sorted by title and left out when there are none. `add-season` records its cast table's redirects, and `build`
+    records any other link it had to resolve on the wiki (a vote table or episode guide can link a name the cast
+    table doesn't), so a rebuild from the cache never asks the wiki where a link goes.
 
 No Season has been scraped yet, so there are no manifests. Adding a Season via
 `bun run scraper add-season <n> "<title>"` writes `seasons/<n>.json` (pinning survivoR's current commit, checked

@@ -21,7 +21,7 @@ import { extractCastLinks } from "../extract/cast.ts";
 import { type CastLink, PageSource } from "../extract/schema.ts";
 import type { HtmlParser } from "../html/parser.ts";
 import { Ledger } from "../ledger.ts";
-import { Manifests } from "../manifest.ts";
+import { Manifests, mergeRedirects, redirectPageIdByTitle } from "../manifest.ts";
 import type { Overrides } from "../overrides/service.ts";
 import { type BuildReport, LeftOutSeasonSummary } from "../report.ts";
 import {
@@ -103,9 +103,17 @@ const sharedManifestPageListEquals = (
   );
 };
 
+const redirectListKey = (manifest: SharedManifest): string =>
+  JSON.stringify(
+    (manifest.redirects ?? [])
+      .map((redirect) => [redirect.title, redirect.pageId] as const)
+      .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+
 const sharedManifestEquals = (a: SharedManifest, b: SharedManifest): boolean =>
   sharedManifestPageListEquals(a.castaways, b.castaways) &&
-  sharedManifestPageListEquals(a.templates, b.templates);
+  sharedManifestPageListEquals(a.templates, b.templates) &&
+  redirectListKey(a) === redirectListKey(b);
 
 const recordPreFailed = (
   map: Map<number, { readonly title: string | null; readonly issues: Array<SeasonIssue> }>,
@@ -217,7 +225,8 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
 
   const oldShared = Option.getOrUndefined(sharedOption);
   const oldCastawaysByPageId = new Map<number, SharedManifestPage>();
-  const oldCastawayPageIdByNormalizedTitle = new Map<string, number>();
+  const oldRedirects = redirectPageIdByTitle(oldShared);
+  const oldCastawayPageIdByNormalizedTitle = new Map(oldRedirects);
 
   for (const pin of oldShared?.castaways ?? []) {
     oldCastawaysByPageId.set(pin.pageId, pin);
@@ -862,6 +871,11 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
       ? SharedManifest.make({
           castaways: Array.from(candidateCastawaysByPageId.values()),
           templates: Array.from(candidateTemplatesByPageId.values()),
+          redirects: mergeRedirects(
+            oldRedirects,
+            new Map(),
+            new Set(candidateCastawaysByPageId.keys()),
+          ),
         })
       : undefined;
 
@@ -984,6 +998,11 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
   const finalShared = SharedManifest.make({
     castaways: Array.from(finalCastawaysByPageId.values()),
     templates: Array.from(finalTemplatesByPageId.values()),
+    redirects: mergeRedirects(
+      oldRedirects,
+      buildResult.resolvedRedirects,
+      new Set(finalCastawaysByPageId.keys()),
+    ),
   });
 
   if (

@@ -168,7 +168,8 @@ describe("scraper CLI", () => {
           const rawShared = yield* fs.readFileString(sharedPath);
           const shared = yield* Schema.decodeEffect(SharedManifestFromJson)(rawShared);
 
-          // Sorted deterministically by pageId (250101 before 250202) with resolved canonical titles.
+          // Sorted deterministically by pageId (250101 before 250202) with resolved canonical titles,
+          // and the redirected cast link recorded so a later build needn't resolve it again.
           expect(shared).toEqual({
             castaways: [
               {
@@ -195,6 +196,7 @@ describe("scraper CLI", () => {
                 revTimestamp: fixture.tribecolorPage.revTimestamp,
               },
             ],
+            redirects: [{ title: "Caleb Stone", pageId: 250202 }],
           });
 
           const sourceEntries = yield* fs.readDirectory(env.sourcesDir);
@@ -1057,6 +1059,7 @@ describe("scraper CLI", () => {
 
           // One pin per pageId, sorted ascending by pageId (5001, 5002, 5003).
           // Devon Park stays pinned at rev 80002 (not bumped to 89999), and Tribecolor stays at rev 9000.
+          // Both Seasons' redirects to Devon Park are recorded, sorted by title.
           expect(shared).toEqual({
             castaways: [
               {
@@ -1089,6 +1092,10 @@ describe("scraper CLI", () => {
                 sha1: sha1Hex(tribecolorV1.wikitext),
                 revTimestamp: tribecolorV1.revTimestamp,
               },
+            ],
+            redirects: [
+              { title: "D. Park", pageId: 5002 },
+              { title: "Dev Park", pageId: 5002 },
             ],
           });
         }).pipe(Effect.provide(NodeServices.layer)),
