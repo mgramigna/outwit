@@ -5266,5 +5266,31 @@
       "sha1": "aa0b583b03d2cffbeca1103370a2cf09c044f9e5",
       "revTimestamp": "2026-11-25T01:05:32Z"
     }
+  ],
+  "redirects": [
+    {
+      "title": "Amber Brkich",
+      "pageId": 1317
+    },
+    {
+      "title": "Candice Woodcock",
+      "pageId": 1610
+    },
+    {
+      "title": "Jenna Lewis",
+      "pageId": 1941
+    },
+    {
+      "title": "Kim Spradlin",
+      "pageId": 8621
+    },
+    {
+      "title": "Sierra Thomas",
+      "pageId": 127295
+    },
+    {
+      "title": "Stephenie LaGrossa",
+      "pageId": 1628
+    }
   ]
 }
