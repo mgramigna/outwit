@@ -30,6 +30,8 @@ export * from "./commands/update.ts";
 
 export * from "./config.ts";
 
+export * from "./corpus.ts";
+
 export * from "./errors.ts";
 
 export * from "./extract/cast.ts";

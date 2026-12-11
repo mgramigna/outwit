@@ -846,3 +846,226 @@ export const runWithTestClock = <A, E, R>(
       }
     }),
   );
+
+const FIXTURES_DIR = new URL("../fixtures", import.meta.url).pathname;
+
+// Season 1 "Crestfall" on the fake wiki: the plain Season (see support/plain-season.ts).
+export const makePlainSeasonWikiPages = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+
+  const fixture = (dir: string) =>
+    fs.readFileString(path.join(FIXTURES_DIR, dir, "plain-season.html"));
+
+  const castHtml = yield* fixture("cast");
+  const epguideHtml = yield* fixture("epguide");
+  const votetableHtml = yield* fixture("votetable");
+
+  const castawayPages = [
+    ["Caleb Stone", "April 12, 1983 (1983-04-12)"],
+    ["Nadia Reid", undefined],
+    ["Owen Brooks", "July 19, 1990 (1990-07-19)"],
+    ["Tessa Cole", "January 25, 1998 (1998-01-25)"],
+    ["Devon Park", "November 3, 1994 (1994-11-03)"],
+    ["Maya Lin", "August 30, 1992 (1992-08-30)"],
+  ].map(([title, birthDateHtml], index) =>
+    makeCastawayPage({
+      title: title!,
+      pageId: 10101 + index,
+      revId: 101001 + index,
+      birthDateHtml,
+    }),
+  );
+
+  const seasonPages: ReadonlyArray<FakePageSpec> = [
+    {
+      title: "Survivor: Crestfall",
+      pageId: 10001,
+      ns: 0,
+      revId: 100001,
+      revTimestamp: "2026-11-15T12:00:00Z",
+      wikitext: "== Castaways ==\nCrestfall cast",
+      parsoidHtml: castHtml,
+      infobox: {
+        location: "Coral Atoll, Veridia",
+        filmingdates: "March 1 – March 16, 2025",
+        seasonrun: "May 1 – May 22, 2025",
+        days: "16",
+      },
+    },
+    {
+      title: "Template:S1epguide",
+      pageId: 10002,
+      ns: 10,
+      revId: 100002,
+      revTimestamp: "2026-11-15T12:05:00Z",
+      wikitext: '{| class="wikitable"\n|-\n! Episode 1\n|}',
+      parsoidHtml: epguideHtml,
+    },
+    {
+      title: "Template:S1votetable",
+      pageId: 10003,
+      ns: 10,
+      revId: 100003,
+      revTimestamp: "2026-11-15T12:10:00Z",
+      wikitext: '{| class="wikitable vote-hover"\n|-\n! Vote 1\n|}',
+      parsoidHtml: votetableHtml,
+    },
+  ];
+
+  return [...seasonPages, ...castawayPages, makeTribecolorPage()];
+});
+
+export const ID = {
+  caleb: "US0101",
+  nadia: "US0102",
+  owen: "US0103",
+  tessa: "US0104",
+  devon: "US0105",
+  maya: "US0106",
+} as const;
+
+// survivoR's raw tables for Season 1, as its JSON export has them, agreeing with the wiki. Rows
+// from other versions (and an Australian namesake) must be filtered out before the check.
+export const makeSurvivoRTables = (options?: {
+  readonly winnerId?: string | undefined;
+  readonly throughEpisode?: number | undefined;
+  readonly summaryEnded?: string | undefined;
+}): FakeSurvivoRTables => {
+  const through = options?.throughEpisode ?? 4;
+  const us = { version: "US", season: 1 };
+
+  const cast: ReadonlyArray<readonly [string, string, string, string | null]> = [
+    [ID.caleb, "Caleb Stone", "Caleb", "1983-04-12"],
+    [ID.nadia, "Nadia Reid", "Nadia", null],
+    [ID.owen, "Owen Brooks", "Owen", "1990-07-19"],
+    [ID.tessa, "Tessa Cole", "Tessa", "1998-01-25"],
+    [ID.devon, "Devon Park", "Devon", "1994-11-03"],
+    [ID.maya, "Maya Lin", "Maya", "1992-08-30"],
+  ];
+
+  const ballot = (voter: string, target: string, order: number, episode: number) => ({
+    ...us,
+    episode,
+    castaway_id: voter,
+    vote_id: target,
+    vote_order: 1,
+    nullified: false,
+    order,
+  });
+
+  const tribe = (castawayId: string, episode: number, name: string, status: string) => ({
+    ...us,
+    episode,
+    castaway_id: castawayId,
+    tribe: name,
+    tribe_status: status,
+  });
+
+  const boots = [
+    { ...us, castaway_id: ID.caleb, order: 1, episode: 1, day: 3, result: "1st voted out" },
+    { ...us, castaway_id: ID.nadia, order: 2, episode: 2, day: 6, result: "Medically evacuated" },
+    { ...us, castaway_id: ID.owen, order: 3, episode: 3, day: 12, result: "2nd voted out" },
+    { ...us, castaway_id: ID.tessa, order: 4, episode: 4, day: 15, result: "3rd voted out" },
+    { ...us, castaway_id: ID.devon, order: 5, episode: 4, day: 16, result: "Runner-up" },
+    { ...us, castaway_id: ID.maya, order: 6, episode: 4, day: 16, result: "Sole Survivor" },
+  ];
+
+  const ballots = [
+    ballot(ID.maya, ID.caleb, 1, 1),
+    ballot(ID.owen, ID.caleb, 1, 1),
+    ballot(ID.caleb, ID.owen, 1, 1),
+    ballot(ID.maya, ID.owen, 3, 3),
+    ballot(ID.devon, ID.owen, 3, 3),
+    ballot(ID.tessa, ID.owen, 3, 3),
+    { ...ballot(ID.owen, ID.maya, 3, 3), nullified: true },
+    ballot(ID.maya, ID.tessa, 4, 4),
+    ballot(ID.devon, ID.tessa, 4, 4),
+  ];
+
+  const tribes = [
+    ...[1, 2].flatMap((episode) => [
+      tribe(ID.caleb, episode, "Kestrel", "Original"),
+      tribe(ID.owen, episode, "Kestrel", "Original"),
+      tribe(ID.maya, episode, "Kestrel", "Original"),
+      tribe(ID.nadia, episode, "Osprey", "Original"),
+      tribe(ID.tessa, episode, "Osprey", "Original"),
+      tribe(ID.devon, episode, "Osprey", "Original"),
+    ]),
+    ...[ID.owen, ID.tessa, ID.devon, ID.maya].map((id) => tribe(id, 3, "Vespera", "Merged")),
+    ...[ID.tessa, ID.devon, ID.maya].map((id) => tribe(id, 4, "Vespera", "Merged")),
+  ];
+
+  const episodes = [
+    ["First Tide", "2025-05-01"],
+    ["Broken Compass", "2025-05-08"],
+    ["High Water", "2025-05-15"],
+    ["Crestfall", "2025-05-22"],
+  ] as const;
+
+  // Until the finale airs, survivoR has no Winner or end date (R's NA: the keys are omitted).
+  const summary =
+    through >= 4
+      ? {
+          ...us,
+          n_cast: 6,
+          winner_id: options?.winnerId ?? ID.maya,
+          premiered: "2025-05-01",
+          ended: options?.summaryEnded ?? "2025-05-22",
+        }
+      : { ...us, n_cast: 6, premiered: "2025-05-01" };
+
+  return {
+    season_summary: [
+      { version: "AU", season: 1, n_cast: 24, winner_id: "AU0001", premiered: "2016-08-21" },
+      summary,
+    ],
+    episodes: [
+      ...episodes.slice(0, through).map(([title, airDate], index) => ({
+        ...us,
+        episode: index + 1,
+        episode_title: title,
+        episode_date: airDate,
+        episode_label: index === 3 ? "Finale" : `Ep ${index + 1}`,
+      })),
+      ...(through >= 4
+        ? [{ ...us, episode: 5, episode_title: "Reunion", episode_label: "Reunion" }]
+        : []),
+    ],
+    castaways: [
+      {
+        version: "AU",
+        season: 1,
+        castaway_id: "AU0101",
+        full_name: "Caleb Stone",
+        castaway: "Caleb",
+      },
+      ...cast.map(([castaway_id, full_name, castaway]) => ({
+        ...us,
+        castaway_id,
+        full_name,
+        castaway,
+      })),
+    ],
+    castaway_details: [
+      { castaway_id: "AU0101", date_of_birth: "1970-01-01" },
+      ...cast.map(([castaway_id, , , date_of_birth]) =>
+        date_of_birth === null ? { castaway_id } : { castaway_id, date_of_birth },
+      ),
+    ],
+    boot_order: boots.filter((row) => row.episode <= through),
+    vote_history: ballots.filter((row) => row.episode <= through),
+    jury_votes:
+      through >= 4
+        ? [ID.owen, ID.tessa].flatMap((juror) =>
+            [ID.devon, ID.maya].map((finalist) => ({
+              ...us,
+              castaway_id: juror,
+              finalist_id: finalist,
+              vote: finalist === ID.maya ? 1 : 0,
+            })),
+          )
+        : [],
+    tribe_mapping: tribes.filter((row) => row.episode <= through),
+  };
+};
