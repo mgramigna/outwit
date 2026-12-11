@@ -29,6 +29,7 @@ import {
   type OverrideDecodeError,
   type OverrideIoError,
   type Sha1MismatchError,
+  type SurvivoRError,
   type WikiClientError,
 } from "../errors.ts";
 import { extractCastTable } from "../extract/cast.ts";
@@ -62,12 +63,15 @@ import {
 } from "../report.ts";
 import {
   type PageRole,
-  type SeasonManifest,
+  SeasonManifest,
   type SeasonManifestPage,
   type SharedManifest,
   type SharedManifestPage,
   TRIBECOLOR_TITLE,
 } from "../schema.ts";
+import type { SurvivoRClient } from "../survivor/client.ts";
+import type { SurvivoRSha, SurvivoRTables } from "../survivor/schema.ts";
+import { loadSurvivoRTables, normalizeSurvivoRSeason } from "../survivor/tables.ts";
 import { WikiClient } from "../wiki/client.ts";
 import { fetchRevisions } from "./fetch.ts";
 
@@ -94,6 +98,8 @@ export interface BuildPipelineResult {
   readonly keptSeasonNumbers: ReadonlySet<number>;
   readonly blockedSeasonNumbers: ReadonlySet<number>;
   readonly castawayPageIdsByPublishedSeason: ReadonlyMap<number, ReadonlySet<number>>;
+  // survivoR's last Episode of each published Season, for its manifest's `checkedThroughEpisode`.
+  readonly survivorCheckedThroughEpisodeBySeason: ReadonlyMap<number, number>;
 }
 
 const AuthoredCastawaysToJson = Schema.fromJsonString(AuthoredCastawaysFile);
@@ -212,6 +218,8 @@ interface CandidatePublishedSeason {
   readonly title: string | null;
   readonly castawayFactsByPageId: ReadonlyMap<number, CastawayFact>;
   readonly overrides: SeasonOverrides;
+  readonly survivorSha: SurvivoRSha;
+  readonly survivorCheckedThroughEpisode: number;
 }
 
 type BirthDateOverrideEntry =
@@ -498,13 +506,15 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
   | WikiClientError
   | LedgerError
   | OverrideIoError
-  | BuildIoError,
+  | BuildIoError
+  | SurvivoRError,
   | ScraperConfig
   | Manifests
   | Ledger
   | Overrides
   | RevisionCache
   | WikiClient
+  | SurvivoRClient
   | HtmlParser
   | FileSystem.FileSystem
   | Path.Path
@@ -561,6 +571,25 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
   }
 
   const castawayFactCache = new Map<number, Result.Result<CastawayFact, SourceIssue>>();
+
+  // Seasons pinned to the same survivoR commit share one load of its tables.
+  const survivorTablesBySha = new Map<SurvivoRSha, SurvivoRTables>();
+
+  const loadSurvivoRTablesOnce = Effect.fn("Build.loadSurvivoRTablesOnce")(function* (
+    sha: SurvivoRSha,
+  ) {
+    const cached = survivorTablesBySha.get(sha);
+
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const loaded = yield* loadSurvivoRTables(sha);
+
+    survivorTablesBySha.set(sha, loaded);
+
+    return loaded;
+  });
 
   const loadCastawayFact = Effect.fn("Build.loadCastawayFact")(function* (
     pin: SharedManifestPage,
@@ -997,6 +1026,8 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
       voteTable: workingVoteTable,
     });
 
+    const survivorTables = yield* loadSurvivoRTablesOnce(manifest.survivor.sha);
+
     const outcome = yield* runSeasonPipeline({
       tables,
       seasonInfobox: seasonInfoboxResult.success,
@@ -1006,6 +1037,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
       overrides: pipelineOverrides,
       ledger: committedLedger,
       existingCastawaysByPageId: runCastawaysByPageId,
+      survivor: normalizeSurvivoRSeason(survivorTables, manifest.season),
     });
 
     if (outcome.status === "blocked") {
@@ -1027,6 +1059,8 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
       title: seasonTitle,
       castawayFactsByPageId: castawaysByPageId,
       overrides: decodedOverrides,
+      survivorSha: manifest.survivor.sha,
+      survivorCheckedThroughEpisode: outcome.survivorCheckedThroughEpisode,
     });
   }
 
@@ -1034,6 +1068,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
   const newlyPublishedSeasons: Array<SeasonDataset> = [];
   const publishedSeasonNumbers = new Set<number>();
   const castawayPageIdsByPublishedSeason = new Map<number, ReadonlySet<number>>();
+  const survivorCheckedThroughEpisodeBySeason = new Map<number, number>();
   const publishedCastawaysByPageId = new Map<number, Castaway>();
 
   for (const candidate of candidatePublished) {
@@ -1051,6 +1086,10 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
 
     newlyPublishedSeasons.push(candidate.season);
     publishedSeasonNumbers.add(candidate.season.number);
+    survivorCheckedThroughEpisodeBySeason.set(
+      candidate.season.number,
+      candidate.survivorCheckedThroughEpisode,
+    );
     castawayPageIdsByPublishedSeason.set(
       candidate.season.number,
       new Set(candidate.castaways.map((castaway) => castaway.wikiPageId)),
@@ -1090,6 +1129,8 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
         exits: candidate.season.exits.length,
         juryVotes: candidate.season.finalTribalCouncil?.juryVotes.length ?? 0,
         notices: candidate.notices,
+        survivorSha: candidate.survivorSha,
+        survivorCheckedThroughEpisode: candidate.survivorCheckedThroughEpisode,
       }),
     );
   }
@@ -1314,6 +1355,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
     keptSeasonNumbers,
     blockedSeasonNumbers,
     castawayPageIdsByPublishedSeason,
+    survivorCheckedThroughEpisodeBySeason,
   };
 });
 
@@ -1327,13 +1369,15 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
   | WikiClientError
   | LedgerError
   | OverrideIoError
-  | BuildIoError,
+  | BuildIoError
+  | SurvivoRError,
   | ScraperConfig
   | Manifests
   | Ledger
   | Overrides
   | RevisionCache
   | WikiClient
+  | SurvivoRClient
   | HtmlParser
   | FileSystem.FileSystem
   | Path.Path
@@ -1393,6 +1437,25 @@ export const buildDataset = Effect.fn("Scraper.buildDataset")(function* (
     shared: Option.getOrUndefined(sharedOption),
     manifestedSeasonNumbers: new Set(allManifests.map((manifest) => manifest.season)),
   });
+
+  // build never moves a pin, survivoR's SHA included; it only records how far that pinned commit
+  // checked a Season it published (a new manifest starts at Episode 0).
+  for (const manifest of attemptedManifests) {
+    const checkedThroughEpisode = result.survivorCheckedThroughEpisodeBySeason.get(manifest.season);
+
+    if (
+      checkedThroughEpisode !== undefined &&
+      checkedThroughEpisode !== manifest.survivor.checkedThroughEpisode
+    ) {
+      yield* manifests.writeSeason(
+        SeasonManifest.make({
+          season: manifest.season,
+          pages: manifest.pages,
+          survivor: { sha: manifest.survivor.sha, checkedThroughEpisode },
+        }),
+      );
+    }
+  }
 
   return result.report;
 });

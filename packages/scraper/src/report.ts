@@ -1,7 +1,7 @@
 import { NonNegativeInt, PositiveInt } from "@outwit/domain";
 import { Schema } from "effect";
 import { SeasonIssue, SeasonNotice } from "./assemble/schema.ts";
-import { formatFindingSource } from "./check/schema.ts";
+import { formatFindingSource, formatSurvivoRLocation } from "./check/schema.ts";
 import { formatAcknowledgementSubject } from "./overrides/schema.ts";
 
 export const PublishedSeasonSummary = Schema.Struct({
@@ -17,6 +17,9 @@ export const PublishedSeasonSummary = Schema.Struct({
   exits: NonNegativeInt,
   juryVotes: NonNegativeInt,
   notices: Schema.Array(SeasonNotice),
+  survivorSha: Schema.NonEmptyString,
+  // survivoR's last Episode of the Season; later Episodes were published unchecked by survivoR.
+  survivorCheckedThroughEpisode: NonNegativeInt,
 });
 
 export interface PublishedSeasonSummary extends Schema.Schema.Type<typeof PublishedSeasonSummary> {}
@@ -78,8 +81,14 @@ export const formatSeasonIssue = (issue: SeasonIssue): string => {
 
     case "finding":
       return `[check:${issue.check}] (${formatAcknowledgementSubject(issue.subject)}) ${issue.fact} — ours: ${JSON.stringify(issue.ours)} (${formatFindingSource(issue.oursSource)}) vs other: ${JSON.stringify(issue.other)} (${formatFindingSource(issue.otherSource)})`;
+
+    case "survivor":
+      return `[survivor:${issue.errorKind}] ${formatSurvivoRLocation(issue)}: ${issue.detail}`;
   }
 };
+
+export const formatSurvivoRCoverage = (entry: PublishedSeasonSummary): string =>
+  `survivoR-checked through Episode ${entry.survivorCheckedThroughEpisode}`;
 
 const statusLabel = (entry: BuildSeasonSummary): string =>
   entry.status === "left_out" ? "left out" : entry.status;
@@ -91,7 +100,7 @@ const summaryDetails = (entry: BuildSeasonSummary): string => {
 
       const noticeSuffix = entry.notices.length > 0 ? `, ${entry.notices.length} notice(s)` : "";
 
-      return `${namePrefix}${entry.appearances} appearances, ${entry.episodes} episodes, ${entry.tribalCouncils} councils, ${entry.exits} exits, ${entry.juryVotes} jury votes${noticeSuffix}`;
+      return `${namePrefix}${entry.appearances} appearances, ${entry.episodes} episodes, ${entry.tribalCouncils} councils, ${entry.exits} exits, ${entry.juryVotes} jury votes, ${formatSurvivoRCoverage(entry)}${noticeSuffix}`;
     }
 
     case "kept":
@@ -229,6 +238,7 @@ export const formatMarkdownReport = (report: BuildReport): string => {
       lines.push(
         `- Appearances: ${entry.appearances}, Episodes: ${entry.episodes}, Tribes: ${entry.tribes}, Phases: ${entry.phases}, Tribal Councils: ${entry.tribalCouncils}, Votes: ${entry.votes}, Exits: ${entry.exits}, Jury Votes: ${entry.juryVotes}`,
       );
+      lines.push(`- ${formatSurvivoRCoverage(entry)} (survivoR @ ${entry.survivorSha})`);
 
       for (const notice of entry.notices) {
         lines.push(

@@ -5,8 +5,10 @@ Committed per-Season override files live here as `<n>.json` (see
 Effect Schema that rejects unknown properties, and holds:
 
 - `overrides` — **Corrections** (patching one typed field of one extracted row before `assemble`) and **Supplements**
-  (stating a fact the tables do not, from a closed set of kinds: `alias`, `exitKind`, `nullField`).
-- `acknowledgements` — cross-check acknowledgements keyed by `(check, subject)` recording both values literally.
+  (stating a fact the tables do not, from a closed set of kinds: `alias`, `exitKind`, `nullField`, `voteBack`,
+  `notAPhase`, `survivorPairing`).
+- `acknowledgements` — cross-check acknowledgements keyed by `(check, subject)` recording both values literally. They
+  cover both the internal cross-checks between wiki tables and the survivoR cross-check (`survivor_*` checks).
 
 Every entry requires `reason` (free text with evidence) and `revision` (the wiki revision ID it was written against,
 for context only — a revision bump alone never invalidates an entry). Keys are always source keys (Season and Episode
@@ -21,8 +23,41 @@ the build report with page, revision, and key:
 - **Correction:** fails when the source no longer shows `expected`, when the source already shows `value`, or when its
   source keys match nothing.
 - **Supplement:** fails when the tables now supply its fact (agreeing or conflicting) or when it is never consumed.
+- **`survivorPairing`:** fails as redundant when the two names already match, as conflicting when either side already
+  matches someone else by name (or a second pairing names the same Castaway or survivoR ID), as unmatched when its
+  `wikiPageId` isn't in the Season's cast or its `survivorId` isn't in survivoR's, and as unused when survivoR has no
+  Episode of the Season.
 - **Acknowledgement:** silences a finding only while both literal values (`ours` and `other`) still match; fails as
   stale when either value changes or the mismatch is gone, and as unmatched when its subject no longer exists.
+
+## survivoR pairings (`survivorPairing`)
+
+The survivoR cross-check matches each Appearance to survivoR's cast by name within the Season on every run: our
+Castaway's name against survivoR's `full_name`, then the billed name against its `castaway`, taking only matches unique
+on both sides. A name that still matches nothing (a nickname or a spelling survivoR doesn't share) blocks the Season
+with a `survivor_roster` finding until a `survivorPairing` Supplement pairs it:
+
+```json
+{
+  "kind": "survivorPairing",
+  "wikiPageId": 12345,
+  "survivorId": "US0042",
+  "revision": 987654,
+  "reason": "survivoR lists this Castaway under a former name."
+}
+```
+
+A pairing only ever links names that don't already match; it is not a crosswalk of every Castaway (ADR 0007).
+
+## survivoR Acknowledgements
+
+A `survivor_*` finding can be acknowledged like any cross-check mismatch, against its `check`, `subject`, and the
+literal `ours` and `other` values the build report prints. The subjects are `season` (roster, departure order, cast
+size, Winner, premiere and finale dates, Jury Votes, Phases), `castaway` by `wikiPageId` (identity, Exits, Tribe per
+Phase, birth date), `episode` (Episode title and air date, and survivoR ballots that match none of our Tribal
+Councils), and `tribalCouncil` by `(episode, ordinal)` (a council's ballots). survivoR rows whose `result`, elimination
+`vote_event`, or `tribe_status` text the check doesn't know are not findings: they block the Season until the lookup in
+`src/check/survivor.ts` is extended, and no Acknowledgement silences them.
 
 ## Personal data removal (`nullField`)
 

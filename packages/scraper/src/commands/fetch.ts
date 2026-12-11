@@ -1,13 +1,17 @@
-import { Console, Effect, Option } from "effect";
+import { Console, Effect, type FileSystem, Option, type Path } from "effect";
 import { Command } from "effect/cli";
 import { RevisionCache } from "../cache.ts";
+import type { ScraperConfig } from "../config.ts";
 import {
   type CacheError,
   type ManifestError,
   Sha1MismatchError,
+  type SurvivoRError,
   type WikiClientError,
 } from "../errors.ts";
 import { Manifests } from "../manifest.ts";
+import type { SurvivoRClient } from "../survivor/client.ts";
+import { cacheSurvivoRTables } from "../survivor/tables.ts";
 import { WIKI_BATCH_LIMIT, WikiClient } from "../wiki/client.ts";
 
 export interface PinnedRevisionTarget {
@@ -208,10 +212,35 @@ export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (
   return yield* fetchRevisionTargets(targets);
 });
 
+// Fills the survivoR cache for every commit a Season manifest pins.
+export const fetchPinnedSurvivoR = Effect.fn("Scraper.fetchPinnedSurvivoR")(
+  function* (): Effect.fn.Return<
+    void,
+    ManifestError | SurvivoRError,
+    Manifests | SurvivoRClient | ScraperConfig | FileSystem.FileSystem | Path.Path
+  > {
+    const manifests = yield* Manifests;
+    const shas = new Set((yield* manifests.listSeasons()).map((manifest) => manifest.survivor.sha));
+    let fetched = 0;
+    let alreadyCached = 0;
+
+    for (const sha of shas) {
+      const summary = yield* cacheSurvivoRTables(sha);
+
+      fetched += summary.fetched;
+      alreadyCached += summary.alreadyCached;
+    }
+
+    yield* Console.log(
+      `Fetched ${fetched} survivoR table(s) across ${shas.size} pinned commit(s) (${alreadyCached} already cached).`,
+    );
+  },
+);
+
 export const fetchCommand = Command.make("fetch", {}, () =>
-  fetchRevisions().pipe(Effect.asVoid),
+  fetchRevisions().pipe(Effect.andThen(fetchPinnedSurvivoR()), Effect.asVoid),
 ).pipe(
   Command.withDescription(
-    "Fill the local revision cache for every revision pinned in data/sources/",
+    "Fill the local caches for every wiki revision and survivoR commit pinned in data/sources/",
   ),
 );

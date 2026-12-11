@@ -299,6 +299,20 @@ export const NotAPhaseSupplement = Schema.Struct({
 
 export interface NotAPhaseSupplement extends Schema.Schema.Type<typeof NotAPhaseSupplement> {}
 
+// Pairs one of this Season's Appearances (by its Castaway's wiki page ID) with a survivoR
+// `castaway_id` when name matching can't (Amber Brkich/Mariano). Consumed by the survivoR
+// cross-check, which matches every other Appearance by name on every run (#46, #69).
+export const SurvivorPairingSupplement = Schema.Struct({
+  kind: Schema.tag("survivorPairing"),
+  wikiPageId: PositiveInt,
+  survivorId: Schema.String.check(Schema.isPattern(/^US\d+$/)),
+  ...entryMetaFields,
+});
+
+export interface SurvivorPairingSupplement extends Schema.Schema.Type<
+  typeof SurvivorPairingSupplement
+> {}
+
 // Nullable personal facts eligible for takedown without restating the removed value (#53, #67).
 export const NullFieldName = Schema.Literals(["birthDate", "age", "hometown", "occupation"]);
 
@@ -319,6 +333,7 @@ export const SupplementOverride = Schema.Union([
   NullFieldSupplement,
   VoteBackSupplement,
   NotAPhaseSupplement,
+  SurvivorPairingSupplement,
 ]).pipe(Schema.toTaggedUnion("kind"));
 
 export type SupplementOverride = typeof SupplementOverride.Type;
@@ -330,6 +345,7 @@ export const SeasonOverride = Schema.Union([
   NullFieldSupplement,
   VoteBackSupplement,
   NotAPhaseSupplement,
+  SurvivorPairingSupplement,
 ]).pipe(Schema.toTaggedUnion("kind"));
 
 export type SeasonOverride = typeof SeasonOverride.Type;
@@ -457,6 +473,9 @@ export const formatSupplementKey = (supplement: SupplementOverride): string => {
 
     case "notAPhase":
       return `supplement:notAPhase:${JSON.stringify(supplement.phaseLabel)}`;
+
+    case "survivorPairing":
+      return `supplement:survivorPairing:wikiPageId=${supplement.wikiPageId}->${supplement.survivorId}`;
   }
 };
 

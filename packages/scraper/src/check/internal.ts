@@ -4,7 +4,6 @@ import type {
   DerivedSeasonDataset,
   ExitKind,
   TribalCouncil,
-  Vote,
 } from "@outwit/domain";
 import { Effect, Schema } from "effect";
 import {
@@ -16,7 +15,7 @@ import {
   resolveShortNameFromIndex,
   type SeasonNameIndex,
 } from "../assemble/names.ts";
-import { type SeasonIssue, SourceIssue } from "../assemble/schema.ts";
+import { type CastawayFact, type SeasonIssue, SourceIssue } from "../assemble/schema.ts";
 import type {
   CastRow,
   FinishBlock,
@@ -24,6 +23,7 @@ import type {
   SeasonExtractedTables,
   SeasonInfobox,
 } from "../extract/schema.ts";
+import { emptyIdLedger, type IdLedger } from "../ledger.ts";
 import {
   type Acknowledgement,
   AcknowledgementSubject,
@@ -31,48 +31,12 @@ import {
   formatAcknowledgementKey,
   formatAcknowledgementSubject,
   formatSupplementKey,
+  type SurvivorPairingSupplement,
 } from "../overrides/schema.ts";
+import type { SurvivoRSeason } from "../survivor/schema.ts";
 import { CheckFinding, type InternalCheckName, WikiFindingSource } from "./schema.ts";
-
-export interface ExpandedVoteTarget {
-  readonly round: number;
-  readonly voterId: AppearanceId | null;
-  readonly targetId: AppearanceId;
-  readonly nullified: boolean;
-}
-
-// Pair-ballot convention for Double Duo councils (#51, #73):
-//
-// In our dataset, a Double Duo ballot is one Vote with both pair members in `targetIds` (length 2)
-// so per-council ballot counts and vote-table tallies (e.g. "10-1-1") count each ballot once.
-//
-// Both the Survivor wiki's cast-table "Votes Against" column and survivoR's scalar `vote_history`
-// table (one row per `(voter, target)` across the council's two boot orders) tally a pair ballot
-// once against each member of the pair:
-// - `expandVotesPerTarget` maps each Vote to one `(round, voterId, targetId, nullified)` entry per
-//   target in `vote.targetIds` (1 for a solo ballot, 2 for a pair ballot) for per-target tallies
-//   and for the future survivoR per-council ballot comparison (#69).
-// - `countNonNullifiedVotesAgainst` credits +1 Vote Against to each member of `vote.targetIds` on
-//   every non-nullified Vote (and 0 to both members when `vote.nullified` is true), matching the
-//   wiki's Votes Against column without an Acknowledgement.
-export const expandVotesPerTarget = (
-  votes: ReadonlyArray<Vote>,
-): ReadonlyArray<ExpandedVoteTarget> => {
-  const expanded: Array<ExpandedVoteTarget> = [];
-
-  for (const vote of votes) {
-    for (const targetId of vote.targetIds) {
-      expanded.push({
-        round: vote.round,
-        voterId: vote.voterId,
-        targetId,
-        nullified: vote.nullified,
-      });
-    }
-  }
-
-  return expanded;
-};
+import { checkAgainstSurvivoR } from "./survivor.ts";
+import { expandVotesPerTarget } from "./votes.ts";
 
 export const countNonNullifiedVotesAgainst = (
   councils: ReadonlyArray<TribalCouncil>,
@@ -101,6 +65,16 @@ export interface CheckSeasonInput {
   readonly aliasSupplements: ReadonlyArray<AliasSupplement>;
   readonly unconsumedAliasSupplements?: ReadonlyArray<AliasSupplement>;
   readonly acknowledgements: ReadonlyArray<Acknowledgement>;
+  // survivoR's tables for this Season, normalised; absent counts as checked through Episode 0.
+  readonly survivor?: SurvivoRSeason | undefined;
+  readonly survivorPairings?: ReadonlyArray<SurvivorPairingSupplement> | undefined;
+  readonly castawayFactsByPageId?: ReadonlyMap<number, CastawayFact> | undefined;
+  readonly ledger?: IdLedger | undefined;
+}
+
+export interface CheckSeasonResult {
+  readonly issues: ReadonlyArray<SeasonIssue>;
+  readonly survivorCheckedThroughEpisode: number;
 }
 
 interface NormalizedFinishExit {
@@ -695,7 +669,7 @@ const collectNonNullifiedBallotCellsByPageId = (
 // Pure check stage (#46, #68): compares the validated, derived Season against every other wiki
 // table that states the same fact, applies Acknowledgements with ADR 0008 staleness checks, and
 // returns every remaining blocking issue (unacknowledged findings + check/override issues).
-const runCheckSeason = (input: CheckSeasonInput): ReadonlyArray<SeasonIssue> => {
+const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
   const { tables, seasonInfobox, derivedSeason, castaways, pageIdByTitle } = input;
   const { season: seasonSource, epguide: epguideSource, votetable: votetableSource } = tables.pages;
 
@@ -1455,6 +1429,19 @@ const runCheckSeason = (input: CheckSeasonInput): ReadonlyArray<SeasonIssue> => 
     );
   }
 
+  // 10. The survivoR cross-check (#46, #69). Its findings take Acknowledgements like any other.
+  const survivorResult = checkAgainstSurvivoR({
+    survivor: input.survivor,
+    derivedSeason,
+    pages: tables.pages,
+    castawayByAppearanceId,
+    castawayFactsByPageId: input.castawayFactsByPageId ?? new Map(),
+    pairings: input.survivorPairings ?? [],
+    ledger: input.ledger ?? emptyIdLedger,
+  });
+
+  findings.push(...survivorResult.findings);
+
   // Apply Acknowledgements (ADR 0008): exact match silences a finding; changed value, missing
   // mismatch, missing subject, or duplicate key fails as stale/unmatched/conflict.
   const findingByKey = new Map<string, CheckFinding>();
@@ -1549,11 +1536,20 @@ const runCheckSeason = (input: CheckSeasonInput): ReadonlyArray<SeasonIssue> => 
     }
   }
 
-  return [...checkIssues, ...remainingFindings, ...ackIssues];
+  return {
+    issues: [
+      ...checkIssues,
+      ...remainingFindings,
+      ...survivorResult.survivorIssues,
+      ...ackIssues,
+      ...survivorResult.overrideIssues,
+    ],
+    survivorCheckedThroughEpisode: survivorResult.checkedThroughEpisode,
+  };
 };
 
 export const checkSeason = Effect.fn("Check.checkSeason")(function* (
   input: CheckSeasonInput,
-): Effect.fn.Return<ReadonlyArray<SeasonIssue>> {
+): Effect.fn.Return<CheckSeasonResult> {
   return yield* Effect.sync(() => runCheckSeason(input));
 });

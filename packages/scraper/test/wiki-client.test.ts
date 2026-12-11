@@ -13,6 +13,7 @@ import {
   WikiTransientError,
 } from "../src/index.ts";
 import {
+  FAKE_SURVIVOR_SHA,
   handleMediaWikiApi,
   jsonWebResponse,
   makeCastawayPage,
@@ -202,6 +203,7 @@ describe("WikiClient politeness, pacing, retries, and challenge abort", () => {
 
           const manifest = SeasonManifest.make({
             season: 1,
+            survivor: { sha: FAKE_SURVIVOR_SHA, checkedThroughEpisode: 0 },
             pages: [
               {
                 role: "season",

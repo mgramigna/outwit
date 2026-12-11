@@ -1,4 +1,4 @@
-import { PositiveInt } from "@outwit/domain";
+import { NonNegativeInt, PositiveInt } from "@outwit/domain";
 import { Schema } from "effect";
 import { AcknowledgementSubject } from "../overrides/schema.ts";
 
@@ -17,6 +17,26 @@ export const InternalCheckName = Schema.Literals([
 
 export type InternalCheckName = typeof InternalCheckName.Type;
 
+// The survivoR cross-check (#46, #69): one name per compared fact, so an Acknowledgement names one.
+export const SurvivoRCheckName = Schema.Literals([
+  "survivor_roster",
+  "survivor_identity",
+  "survivor_exits",
+  "survivor_departure_order",
+  "survivor_council_ballots",
+  "survivor_jury_votes",
+  "survivor_phases",
+  "survivor_tribe_memberships",
+  "survivor_cast_size",
+  "survivor_winner",
+  "survivor_premiere_date",
+  "survivor_finale_date",
+  "survivor_episodes",
+  "survivor_birth_date",
+]);
+
+export type SurvivoRCheckName = typeof SurvivoRCheckName.Type;
+
 export const WikiFindingSource = Schema.Struct({
   kind: Schema.tag("wiki"),
   page: Schema.NonEmptyString,
@@ -26,8 +46,19 @@ export const WikiFindingSource = Schema.Struct({
 
 export interface WikiFindingSource extends Schema.Schema.Type<typeof WikiFindingSource> {}
 
-// Tagged union so #69 (survivoR cross-checks) can add a survivoR table/row origin alongside wiki origins.
-export const FindingSource = Schema.Union([WikiFindingSource]).pipe(Schema.toTaggedUnion("kind"));
+// Rows are indexes into the table's JSON array at `sha`; empty when survivoR has no row for the fact.
+export const SurvivoRFindingSource = Schema.Struct({
+  kind: Schema.tag("survivor"),
+  table: Schema.NonEmptyString,
+  sha: Schema.NonEmptyString,
+  rows: Schema.Array(NonNegativeInt),
+});
+
+export interface SurvivoRFindingSource extends Schema.Schema.Type<typeof SurvivoRFindingSource> {}
+
+export const FindingSource = Schema.Union([WikiFindingSource, SurvivoRFindingSource]).pipe(
+  Schema.toTaggedUnion("kind"),
+);
 
 export type FindingSource = typeof FindingSource.Type;
 
@@ -44,5 +75,35 @@ export const CheckFinding = Schema.Struct({
 
 export interface CheckFinding extends Schema.Schema.Type<typeof CheckFinding> {}
 
-export const formatFindingSource = (source: FindingSource): string =>
-  `${source.page} @ rev ${source.revId}, ${source.cell}`;
+// survivoR data the check can't read (a `result` or `tribe_status` the lookups don't know). Blocks
+// its Season until the lookup is extended; an Acknowledgement can't silence it.
+export const SurvivoRIssue = Schema.Struct({
+  kind: Schema.tag("survivor"),
+  errorKind: Schema.NonEmptyString,
+  table: Schema.NonEmptyString,
+  sha: Schema.NonEmptyString,
+  rows: Schema.Array(NonNegativeInt),
+  detail: Schema.String,
+});
+
+export interface SurvivoRIssue extends Schema.Schema.Type<typeof SurvivoRIssue> {}
+
+const formatRows = (rows: ReadonlyArray<number>): string =>
+  rows.length === 0 ? "no row" : `${rows.length === 1 ? "row" : "rows"} ${rows.join(", ")}`;
+
+export const formatSurvivoRLocation = (location: {
+  readonly table: string;
+  readonly sha: string;
+  readonly rows: ReadonlyArray<number>;
+}): string =>
+  `survivoR ${location.table} @ ${location.sha.slice(0, 7)}, ${formatRows(location.rows)}`;
+
+export const formatFindingSource = (source: FindingSource): string => {
+  switch (source.kind) {
+    case "wiki":
+      return `${source.page} @ rev ${source.revId}, ${source.cell}`;
+
+    case "survivor":
+      return formatSurvivoRLocation(source);
+  }
+};

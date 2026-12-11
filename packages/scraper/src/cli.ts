@@ -12,6 +12,7 @@ import { HtmlParserLive } from "./html/parser.ts";
 import { LedgerLive } from "./ledger.ts";
 import { ManifestsLive } from "./manifest.ts";
 import { OverridesLive } from "./overrides/service.ts";
+import { SurvivoRClientLive } from "./survivor/client.ts";
 import { WikiClientLive } from "./wiki/client.ts";
 
 export const scraperCommand = Command.make("scraper").pipe(
@@ -26,7 +27,8 @@ export const scraperCommand = Command.make("scraper").pipe(
 );
 
 // Needs ScraperConfig and WikiPolicy, so tests can supply a policy whose limits (such as the 30 s
-// backoff cap) are reachable within three attempts.
+// backoff cap) are reachable within three attempts. Leaves out SurvivoRClient, which tests replace
+// with a fake so no test reaches GitHub.
 export const ScraperServicesLive = Layer.mergeAll(
   WikiClientLive,
   ManifestsLive,
@@ -37,7 +39,7 @@ export const ScraperServicesLive = Layer.mergeAll(
   SecureRandom.layerWebCrypto,
 );
 
-export const ScraperLive = ScraperServicesLive.pipe(
+export const ScraperLive = Layer.mergeAll(ScraperServicesLive, SurvivoRClientLive).pipe(
   Layer.provideMerge(ScraperConfigLive),
   Layer.provide(WikiPolicyLive),
 );

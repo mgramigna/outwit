@@ -9,6 +9,7 @@ import {
   type ManifestError,
   SeasonManifestExistsError,
   type Sha1MismatchError,
+  type SurvivoRClientError,
   type WikiClientError,
   WikiPageNotFoundError,
 } from "../errors.ts";
@@ -24,6 +25,7 @@ import {
   SharedManifestPage,
   TRIBECOLOR_TITLE,
 } from "../schema.ts";
+import { SurvivoRClient } from "../survivor/client.ts";
 import { WikiClient } from "../wiki/client.ts";
 import type { ParsedRevision, ResolvedPageRevision } from "../wiki/schema.ts";
 
@@ -50,11 +52,13 @@ export const addSeason = Effect.fn("Scraper.addSeason")(function* (
   | Sha1MismatchError
   | WikiClientError
   | ExtractError
-  | CastawayLinkError,
-  Manifests | WikiClient | RevisionCache | HtmlParser
+  | CastawayLinkError
+  | SurvivoRClientError,
+  Manifests | WikiClient | SurvivoRClient | RevisionCache | HtmlParser
 > {
   const manifests = yield* Manifests;
   const wikiClient = yield* WikiClient;
+  const survivorClient = yield* SurvivoRClient;
   const cache = yield* RevisionCache;
 
   const exists = yield* manifests.seasonExists(input.season);
@@ -229,8 +233,12 @@ export const addSeason = Effect.fn("Scraper.addSeason")(function* (
     templates: Array.from(nextTemplatesByPageId.values()),
   });
 
+  // The first survivoR pin: nothing is checked yet, so the Season starts at Episode 0.
+  const survivorSha = yield* survivorClient.resolveHead();
+
   const manifest = SeasonManifest.make({
     season: input.season,
+    survivor: { sha: survivorSha, checkedThroughEpisode: 0 },
     pages: [
       SeasonManifestPage.make({
         role: "season",

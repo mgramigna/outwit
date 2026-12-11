@@ -14,6 +14,7 @@ import {
   ManifestError,
   type OverrideIoError,
   type Sha1MismatchError,
+  type SurvivoRError,
   type WikiClientError,
 } from "../errors.ts";
 import { extractCastLinks } from "../extract/cast.ts";
@@ -31,6 +32,7 @@ import {
   SharedManifestPage,
   TRIBECOLOR_TITLE,
 } from "../schema.ts";
+import { SurvivoRClient } from "../survivor/client.ts";
 import { WikiClient } from "../wiki/client.ts";
 import type { FoundPageLatestRevision, ResolvedPageRevision } from "../wiki/schema.ts";
 import { type PreFailedSeason, runBuildPipeline } from "./build.ts";
@@ -68,6 +70,8 @@ const seasonManifestPageEquals = (a: SeasonManifestPage, b: SeasonManifestPage):
 
 const seasonManifestEquals = (a: SeasonManifest, b: SeasonManifest): boolean =>
   a.season === b.season &&
+  a.survivor.sha === b.survivor.sha &&
+  a.survivor.checkedThroughEpisode === b.survivor.checkedThroughEpisode &&
   a.pages.length === b.pages.length &&
   a.pages.every((page, index) => {
     const other = b.pages[index];
@@ -128,13 +132,15 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
   | WikiClientError
   | LedgerError
   | OverrideIoError
-  | BuildIoError,
+  | BuildIoError
+  | SurvivoRError,
   | ScraperConfig
   | Manifests
   | Ledger
   | Overrides
   | RevisionCache
   | WikiClient
+  | SurvivoRClient
   | HtmlParser
   | FileSystem.FileSystem
   | Path.Path
@@ -204,6 +210,10 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
 
     return emptyResult.report;
   }
+
+  // Every targeted Season is re-checked against survivoR's latest commit; the pin advances with the
+  // rest of the manifest, only for Seasons that publish.
+  const survivorHead = yield* (yield* SurvivoRClient).resolveHead();
 
   const oldShared = Option.getOrUndefined(sharedOption);
   const oldCastawaysByPageId = new Map<number, SharedManifestPage>();
@@ -444,6 +454,10 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
         SeasonManifest.make({
           season: manifest.season,
           pages: [firstPage, ...restPages],
+          survivor: {
+            sha: survivorHead,
+            checkedThroughEpisode: manifest.survivor.checkedThroughEpisode,
+          },
         }),
       );
     }
@@ -885,8 +899,23 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
 
     const candidate = candidateManifestBySeason.get(manifest.season);
 
-    if (candidate !== undefined && !seasonManifestEquals(manifest, candidate)) {
-      yield* manifests.writeSeason(candidate);
+    if (candidate === undefined) {
+      continue;
+    }
+
+    const advanced = SeasonManifest.make({
+      season: candidate.season,
+      pages: candidate.pages,
+      survivor: {
+        sha: candidate.survivor.sha,
+        checkedThroughEpisode:
+          buildResult.survivorCheckedThroughEpisodeBySeason.get(manifest.season) ??
+          candidate.survivor.checkedThroughEpisode,
+      },
+    });
+
+    if (!seasonManifestEquals(manifest, advanced)) {
+      yield* manifests.writeSeason(advanced);
     }
   }
 

@@ -38,6 +38,7 @@ export interface ScraperConfigData {
   readonly sourcesDir: string;
   readonly overridesDir: string;
   readonly cacheDir: string;
+  readonly survivorCacheDir: string;
   readonly seedSqlPath: string;
   readonly reportPath: string;
 }
@@ -71,6 +72,11 @@ export const ScraperConfigLive = Layer.effect(
     );
 
     const cacheDirOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_CACHE_DIR"));
+
+    const survivorCacheDirOverride = yield* Config.option(
+      Config.NonEmptyString("OUTWIT_SURVIVOR_CACHE_DIR"),
+    );
+
     const seedSqlOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_SEED_SQL_PATH"));
     const reportPathOverride = yield* Config.option(Config.NonEmptyString("OUTWIT_REPORT_PATH"));
 
@@ -84,6 +90,10 @@ export const ScraperConfigLive = Layer.effect(
 
     const cacheDir = Option.getOrElse(cacheDirOverride, () =>
       path.join(repoRoot, "packages", "scraper", ".cache", "wiki"),
+    );
+
+    const survivorCacheDir = Option.getOrElse(survivorCacheDirOverride, () =>
+      path.join(repoRoot, "packages", "scraper", ".cache", "survivor"),
     );
 
     const seedSqlPath = Option.getOrElse(seedSqlOverride, () =>
@@ -100,6 +110,7 @@ export const ScraperConfigLive = Layer.effect(
       sourcesDir,
       overridesDir,
       cacheDir,
+      survivorCacheDir,
       seedSqlPath,
       reportPath,
     });
