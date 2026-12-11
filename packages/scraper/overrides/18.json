@@ -1,0 +1,21 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_episodes",
+      "subject": {
+        "kind": "episode",
+        "episode": 6
+      },
+      "ours": {
+        "title": "The First 15 Days",
+        "airDate": "2009-03-25"
+      },
+      "other": {
+        "title": "The First Fifteen Days",
+        "airDate": "2009-03-25"
+      },
+      "revision": 864625,
+      "reason": "Template:S18epguide @ rev 864625 titles Episode 6 \"The First 15 Days\"; survivoR episodes @ 4e571ca titles it \"The First Fifteen Days\". One writes the number in digits and the other in words, which spelling normalization doesn't equate. The air dates agree. The data keeps the wiki's title, since survivoR is a check, not a source (#106)."
+    }
+  ]
+}

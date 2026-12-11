@@ -150,14 +150,17 @@ export const normalizeSurvivoRName = (name: string): string =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-const normalizeTitle = (title: string): string =>
-  title
-    .normalize("NFKC")
-    .replace(/[‘’´`]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+// Tribe names and Episode titles are compared by spelling only: survivoR drops accents and writes
+// some punctuation, "&" and capitalisation differently from the wiki, and the published data keeps
+// the wiki's spelling.
+const normalizeSpelling = (text: string): string =>
+  text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
 
 const isJsonRecord = Schema.is(Schema.Record(Schema.String, Schema.Json));
 
@@ -1068,7 +1071,7 @@ export const checkAgainstSurvivoR = (input: SurvivoRCheckInput): SurvivoRCheckRe
     const normalizedList = (list: ReturnType<typeof toList>) =>
       list.map((entry) => ({
         phase: entry.phase,
-        tribes: entry.tribes.map((tribe) => tribe.trim().toLowerCase()),
+        tribes: sortedStrings(entry.tribes.map(normalizeSpelling)),
       }));
 
     for (const { appearance, castaway, other } of matchedEntries) {
@@ -1140,8 +1143,8 @@ export const checkAgainstSurvivoR = (input: SurvivoRCheckInput): SurvivoRCheckRe
       ours !== null &&
       theirs !== null &&
       ours.airDate === theirs.airDate &&
-      (ours.title === null ? null : normalizeTitle(ours.title)) ===
-        (theirs.title === null ? null : normalizeTitle(theirs.title));
+      (ours.title === null ? null : normalizeSpelling(ours.title)) ===
+        (theirs.title === null ? null : normalizeSpelling(theirs.title));
 
     if (!agree) {
       addFinding({

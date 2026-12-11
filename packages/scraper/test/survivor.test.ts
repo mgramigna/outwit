@@ -753,6 +753,50 @@ describe("survivoR cross-check at the Season pipeline seam (Seam 2, #69)", () =>
     }),
   );
 
+  it.effect("ignores spelling-only differences in Tribe names and Episode titles (#106)", () =>
+    Effect.gen(function* () {
+      const full = makeSurvivoR();
+
+      // Each pair is one real wiki-vs-survivoR spelling from the #79 run, reduced to its variant.
+      const titles: ReadonlyArray<readonly [ours: string, theirs: string]> = [
+        ["Pick a Castaway... Any Castaway", "Pick a Castaway...Any Castaway"],
+        ["Q & A", "Q and A"],
+        ["What the...? (Part 1)", "What the...?, Part 1"],
+        ["They Came at Us with Spears!", "They Came at Us With Spears"],
+      ];
+
+      const wikiEpisodes = makePlainSeasonInput().tables.episodes.map((row, index) => ({
+        ...row,
+        title: titles[index]?.[0] ?? row.title,
+      }));
+
+      const result = yield* runPipeline({
+        ...makePlainSeasonInput({ episodes: wikiEpisodes }),
+        survivor: makeSurvivoR({
+          episodes: full.episodes.map((entry, index) => ({
+            ...entry,
+            title: titles[index]?.[1] ?? entry.title,
+          })),
+          // survivoR strips the accents the wiki prints ("Jacaré" vs "Jacare").
+          tribeSnapshots: full.tribeSnapshots.map((entry) =>
+            entry.tribe === "Kestrel" ? { ...entry, tribe: "Késtrel" } : entry,
+          ),
+        }),
+      });
+
+      expect(issueKindsOf(result)).toEqual([]);
+
+      // A different word is still a finding.
+      const reworded = yield* runPipeline(
+        withSurvivoR(makeAiringSurvivoR({ 2: "Broken Compasses" })),
+      );
+
+      expect(survivorFindings(reworded).map((finding) => finding.check)).toEqual([
+        "survivor_episodes",
+      ]);
+    }),
+  );
+
   it.effect("compares birth dates only where both sides state one", () =>
     Effect.gen(function* () {
       const full = makeSurvivoR();

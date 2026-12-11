@@ -1,0 +1,21 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_episodes",
+      "subject": {
+        "kind": "episode",
+        "episode": 3
+      },
+      "ours": {
+        "title": "This Is Not Survival... It's a Thrival",
+        "airDate": "2007-02-22"
+      },
+      "other": {
+        "title": "This Is Not Survival...It's Thrival",
+        "airDate": "2007-02-22"
+      },
+      "revision": 864332,
+      "reason": "Template:S14epguide @ rev 864332 titles Episode 3 \"This Is Not Survival... It's a Thrival\"; survivoR episodes @ 4e571ca titles it \"This Is Not Survival...It's Thrival\". survivoR drops the word \"a\", which spelling normalization doesn't ignore. The air dates agree. The data keeps the wiki's title, since survivoR is a check, not a source (#106)."
+    }
+  ]
+}
