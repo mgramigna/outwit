@@ -100,8 +100,6 @@ const makeSurvivoR = (update?: Partial<SurvivoRSeason>): SurvivoRSeason =>
     summary: {
       castSize: 6,
       winnerId: MAYA,
-      premiered: "2025-05-01",
-      ended: "2025-05-22",
       row: 0,
     },
     episodes: [
@@ -169,7 +167,7 @@ const makeAiringSurvivoR = (episodeTitles?: Readonly<Record<number, string>>): S
   const full = makeSurvivoR();
 
   return makeSurvivoR({
-    summary: { castSize: 6, winnerId: null, premiered: "2025-05-01", ended: null, row: 0 },
+    summary: { castSize: 6, winnerId: null, row: 0 },
     episodes: full.episodes
       .filter((entry) => entry.episode <= 2)
       .map((entry) => ({
@@ -613,16 +611,24 @@ describe("survivoR cross-check at the Season pipeline seam (Seam 2, #69)", () =>
 
   it.effect("compares Jury Votes, Winner, cast size and premiere and finale dates", () =>
     Effect.gen(function* () {
+      const full = makeSurvivoR();
+
+      // survivoR's first and last Episode air dates are its premiere and finale dates.
+      const shiftedAirDates = new Map([
+        [1, "2025-04-30"],
+        [4, "2025-05-29"],
+      ]);
+
+      const shiftedEpisodes = full.episodes.map((entry) => ({
+        ...entry,
+        airDate: shiftedAirDates.get(entry.episode) ?? entry.airDate,
+      }));
+
       const result = yield* runPipeline(
         withSurvivoR(
           makeSurvivoR({
-            summary: {
-              castSize: 7,
-              winnerId: DEVON,
-              premiered: "2025-04-30",
-              ended: "2025-05-29",
-              row: 0,
-            },
+            summary: { castSize: 7, winnerId: DEVON, row: 0 },
+            episodes: shiftedEpisodes,
             juryVotes: [
               { jurorId: OWEN, finalistId: DEVON, row: 400 },
               { jurorId: TESSA, finalistId: MAYA, row: 401 },
@@ -635,15 +641,36 @@ describe("survivoR cross-check at the Season pipeline seam (Seam 2, #69)", () =>
         survivorFindings(result).map((finding) => [finding.check, finding.ours, finding.other]),
       ).toEqual([
         ["survivor_cast_size", 6, 7],
-        ["survivor_premiere_date", "2025-05-01", "2025-04-30"],
         ["survivor_winner", "Maya Lin", "Devon Park"],
+        ["survivor_premiere_date", "2025-05-01", "2025-04-30"],
         ["survivor_finale_date", "2025-05-22", "2025-05-29"],
         [
           "survivor_jury_votes",
           ["Owen Brooks -> Maya Lin", "Tessa Cole -> Maya Lin"],
           ["Owen Brooks -> Devon Park", "Tessa Cole -> Maya Lin"],
         ],
+        [
+          "survivor_episodes",
+          { title: "First Tide", airDate: "2025-05-01" },
+          { title: "First Tide", airDate: "2025-04-30" },
+        ],
+        [
+          "survivor_episodes",
+          { title: "Crestfall", airDate: "2025-05-22" },
+          { title: "Crestfall", airDate: "2025-05-29" },
+        ],
       ]);
+
+      const premiere = survivorFindings(result).find(
+        (finding) => finding.check === "survivor_premiere_date",
+      );
+
+      const finale = survivorFindings(result).find(
+        (finding) => finding.check === "survivor_finale_date",
+      );
+
+      expect(premiere?.otherSource).toMatchObject({ table: "episodes", rows: [10] });
+      expect(finale?.otherSource).toMatchObject({ table: "episodes", rows: [13] });
     }),
   );
 

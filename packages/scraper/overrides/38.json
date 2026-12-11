@@ -34,16 +34,6 @@
       "reason": "Survivor: Edge of Extinction @ rev 859182, cast row 19 (Chris Underwood) Votes Against reads 9, which counts every ballot cast against Chris, nullified ones included. Template:S38votetable @ rev 861063 has 5 counted ballots plus 4 struck through as nullified (the tally shows them as 0): row 10 (Victoria) col 17 (ep 13); row 5 (Gavin), row 7 (Julie), row 9 (Lauren) col 18 (ep 13). Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
     },
     {
-      "check": "survivor_finale_date",
-      "subject": {
-        "kind": "season"
-      },
-      "ours": "2019-05-15",
-      "other": "2019-12-18",
-      "revision": 859182,
-      "reason": "Survivor: Edge of Extinction @ rev 859182 infobox seasonrun ends 2019-05-15; survivoR season_summary @ 4e571ca row 13 `ended` reads 2019-12-18. survivoR season_summary @ 4e571ca `ended` holds the next Season's finale, not this one's: at this SHA every US Season 1-41 is shifted by one (Seasons 42-50 match), e.g. Season 21's `ended` is 2011-05-15, Season 22's finale. survivoR's own episodes table @ 4e571ca dates this Season's last broadcast episode 14 on 2019-05-15, equal to ours; 2019-12-18 is Season 39's finale."
-    },
-    {
       "check": "survivor_birth_date",
       "subject": {
         "kind": "castaway",

@@ -40,16 +40,6 @@
       "reason": "Template:S22epguide @ rev 864781, episode 6 titles the episode \"Their Red-Headed Stepchild\"; survivoR episodes @ 4e571ca row 407 spells it \"Their Red-Headed Step Child\". Same episode and air date (2011-03-23); only the spelling of \"Stepchild\" differs, and the wiki's spelling is kept."
     },
     {
-      "check": "survivor_finale_date",
-      "subject": {
-        "kind": "season"
-      },
-      "ours": "2011-05-15",
-      "other": "2011-12-18",
-      "revision": 865482,
-      "reason": "Survivor: Redemption Island @ rev 865482 infobox seasonrun ends 2011-05-15; survivoR season_summary @ 4e571ca row 29 `ended` reads 2011-12-18. survivoR season_summary @ 4e571ca `ended` holds the next Season's finale, not this one's: at this SHA every US Season 1-41 is shifted by one (Seasons 42-50 match), e.g. Season 21's `ended` is 2011-05-15, Season 22's finale. survivoR's own episodes table @ 4e571ca dates this Season's last broadcast episode 15 (the Reunion) on 2011-05-15, equal to ours; 2011-12-18 is Season 23's finale."
-    },
-    {
       "check": "survivor_birth_date",
       "subject": {
         "kind": "castaway",

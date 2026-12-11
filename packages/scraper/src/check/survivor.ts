@@ -876,18 +876,6 @@ export const checkAgainstSurvivoR = (input: SurvivoRCheckInput): SurvivoRCheckRe
       });
     }
 
-    if ((derivedSeason.premiereDate ?? null) !== summary.premiered) {
-      addFinding({
-        check: "survivor_premiere_date",
-        subject: seasonSubject,
-        fact: "Season premiere date",
-        ours: derivedSeason.premiereDate,
-        other: summary.premiered,
-        oursSource: wikiSource(seasonSource, "infobox seasonrun (premiere)"),
-        otherSource: survivorSource("season_summary", [summary.row]),
-      });
-    }
-
     if (complete) {
       const ours =
         finalTribalCouncil === null ? null : nameOfAppearance(finalTribalCouncil.winnerId);
@@ -905,19 +893,48 @@ export const checkAgainstSurvivoR = (input: SurvivoRCheckInput): SurvivoRCheckRe
           otherSource: survivorSource("season_summary", [summary.row]),
         });
       }
-
-      if (derivedSeason.finaleDate !== summary.ended) {
-        addFinding({
-          check: "survivor_finale_date",
-          subject: seasonSubject,
-          fact: "Season finale date",
-          ours: derivedSeason.finaleDate,
-          other: summary.ended,
-          oursSource: wikiSource(seasonSource, "infobox seasonrun (finale)"),
-          otherSource: survivorSource("season_summary", [summary.row]),
-        });
-      }
     }
+  }
+
+  // Premiere and finale dates come from survivoR's episodes table, its first and last non-Reunion
+  // Episode, not from `season_summary`: at 4e571ca its `ended` holds the next Season's finale for
+  // every US Season 1-41.
+  const survivorEpisodesInOrder = survivor.episodes
+    .filter((entry) => entry.episode >= 1)
+    .toSorted((left, right) => left.episode - right.episode);
+
+  const firstSurvivorEpisode = survivorEpisodesInOrder[0];
+  const lastSurvivorEpisode = survivorEpisodesInOrder[survivorEpisodesInOrder.length - 1];
+
+  if (
+    firstSurvivorEpisode !== undefined &&
+    (derivedSeason.premiereDate ?? null) !== firstSurvivorEpisode.airDate
+  ) {
+    addFinding({
+      check: "survivor_premiere_date",
+      subject: seasonSubject,
+      fact: "Season premiere date",
+      ours: derivedSeason.premiereDate,
+      other: firstSurvivorEpisode.airDate,
+      oursSource: wikiSource(seasonSource, "infobox seasonrun (premiere)"),
+      otherSource: survivorSource("episodes", [firstSurvivorEpisode.row]),
+    });
+  }
+
+  if (
+    complete &&
+    lastSurvivorEpisode !== undefined &&
+    derivedSeason.finaleDate !== lastSurvivorEpisode.airDate
+  ) {
+    addFinding({
+      check: "survivor_finale_date",
+      subject: seasonSubject,
+      fact: "Season finale date",
+      ours: derivedSeason.finaleDate,
+      other: lastSurvivorEpisode.airDate,
+      oursSource: wikiSource(seasonSource, "infobox seasonrun (finale)"),
+      otherSource: survivorSource("episodes", [lastSurvivorEpisode.row]),
+    });
   }
 
   if (complete && (finalTribalCouncil !== null || survivor.juryVotes.length > 0)) {

@@ -369,8 +369,6 @@ export const normalizeSurvivoRSeason = (tables: SurvivoRTables, season: number):
         : {
             castSize: summaryRow.value.n_cast ?? null,
             winnerId: summaryRow.value.winner_id ?? null,
-            premiered: summaryRow.value.premiered ?? null,
-            ended: summaryRow.value.ended ?? null,
             row: summaryRow.row,
           },
     episodes,

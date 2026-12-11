@@ -1,16 +1,6 @@
 {
   "acknowledgements": [
     {
-      "check": "survivor_finale_date",
-      "subject": {
-        "kind": "season"
-      },
-      "ours": "2011-12-18",
-      "other": "2012-05-13",
-      "revision": 864808,
-      "reason": "Survivor: South Pacific @ rev 864808 infobox seasonrun ends 2011-12-18; survivoR season_summary @ 4e571ca row 28 `ended` reads 2012-05-13. survivoR season_summary @ 4e571ca `ended` holds the next Season's finale, not this one's: at this SHA every US Season 1-41 is shifted by one (Seasons 42-50 match), e.g. Season 21's `ended` is 2011-05-15, Season 22's finale. survivoR's own episodes table @ 4e571ca dates this Season's last broadcast episode 16 on 2011-12-18, equal to ours; 2012-05-13 is Season 24's finale."
-    },
-    {
       "check": "survivor_birth_date",
       "subject": {
         "kind": "castaway",

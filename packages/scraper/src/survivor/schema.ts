@@ -31,8 +31,6 @@ export const SurvivoRSeasonSummaryRow = Schema.Struct({
   season: PositiveInt,
   n_cast: Schema.optionalKey(NonNegativeInt),
   winner_id: Schema.optionalKey(Schema.NonEmptyString),
-  premiered: Schema.optionalKey(Schema.String),
-  ended: Schema.optionalKey(Schema.String),
 });
 
 export interface SurvivoRSeasonSummaryRow extends Schema.Schema.Type<
@@ -143,8 +141,6 @@ export interface SurvivoRTables {
 export const SurvivoRSeasonSummary = Schema.Struct({
   castSize: Schema.NullOr(NonNegativeInt),
   winnerId: Schema.NullOr(Schema.NonEmptyString),
-  premiered: Schema.NullOr(Schema.String),
-  ended: Schema.NullOr(Schema.String),
   row: NonNegativeInt,
 });
 
