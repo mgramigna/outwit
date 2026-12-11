@@ -7,11 +7,8 @@
 # it. Author the per-step stages below the marker.
 
 set -euo pipefail
-# mapfile, and empty arrays under set -u, need bash 4.4+ (macOS ships 3.2: brew install bash).
-if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
-  echo "This wizard needs bash 4.4 or newer (found $BASH_VERSION). On macOS: brew install bash, then re-run." >&2
-  exit 1
-fi
+# Runs on macOS's bash 3.2: no mapfile, and a possibly-empty array is expanded as
+# ${a[@]+"${a[@]}"}, since bash < 4.4 calls an empty array unbound under set -u.
 
 # ──────────────────────────────────────────────────────────────────────────
 # Wizard library: delightful, consistent UX, identical across every wizard.
@@ -317,9 +314,10 @@ pinned_missing_counts() {
   [[ -f "$SOURCES_DIR/shared.json" ]] && files+=("$SOURCES_DIR/shared.json")
   shopt -u nullglob
   if (( ${#files[@]} )); then
-    mapfile -t revs < <(jq -r '(.pages // [])[].revId, (.castaways // [])[].revId, (.templates // [])[].revId' "${files[@]}" | sort -u)
+    while IFS= read -r rev; do revs+=("$rev"); done \
+      < <(jq -r '(.pages // [])[].revId, (.castaways // [])[].revId, (.templates // [])[].revId' "${files[@]}" | sort -u)
   fi
-  for rev in "${revs[@]}"; do
+  for rev in ${revs[@]+"${revs[@]}"}; do
     total=$((total + 1))
     [[ -f "$WIKI_CACHE/$rev/wikitext" ]] || no_wt=$((no_wt + 1))
     [[ -f "$WIKI_CACHE/$rev/parsoid.html" ]] || no_html=$((no_html + 1))
@@ -552,7 +550,7 @@ else
     fi
     tree=$(cd "$stage_dir" && export GIT_INDEX_FILE="$idx" \
       && git --git-dir="$git_dir" --work-tree=. add -A -f . && git --git-dir="$git_dir" write-tree)
-    commit=$(git --git-dir="$git_dir" commit-tree "$tree" "${parent[@]}" -m "#79 live run: cache, logs and report ($(ts))")
+    commit=$(git --git-dir="$git_dir" commit-tree "$tree" ${parent[@]+"${parent[@]}"} -m "#79 live run: cache, logs and report ($(ts))")
     rm -rf "$stage_dir" "$idx"
     git -C "$REPO_ROOT" push "$REMOTE" "${commit}:refs/heads/${CACHE_BRANCH}"
     note "Pushed $CACHE_BRANCH at ${commit:0:7}."
