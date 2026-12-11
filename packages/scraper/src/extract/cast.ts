@@ -3,18 +3,25 @@ import { ExtractError } from "../errors.ts";
 import { type HtmlDocument, type HtmlElement, HtmlParser } from "../html/parser.ts";
 import { parseFinish } from "./finish.ts";
 import { expandTable, type GridCell, headerPaths } from "./grid.ts";
-import { CastLink, CastRow, CastTribeCell, type PageSource } from "./schema.ts";
+import { CastLink, CastRow, CastTribeCell, type FinishBlock, type PageSource } from "./schema.ts";
 
-const UNSUPPORTED_CAST_HEADERS = new Set([
-  "Relationship",
-  "Redemption Island Status",
-  "Edge of Extinction Status",
-  "(Dis)advantages On Hand",
-]);
+const UNSUPPORTED_CAST_HEADERS = new Set(["(Dis)advantages On Hand"]);
+
+// Blood vs. Water's pairs (S27, S29) are context with no field in the domain.
+const IGNORED_CAST_HEADERS = new Set(["Relationship"]);
+
+const RETURN_STATUS_HEADERS = new Set(["Redemption Island Status", "Edge of Extinction Status"]);
 
 const KNOWN_TRIBE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribebox3", "tribeboxcolspan"]);
 const OUT_KEYS = new Set(["out", "outrow"]);
-const STATUS_KEYS = new Set(["status", "none", "tie", "redemption", "extinction", "jury"]);
+
+// A Redemption Island / Edge of Extinction status cell for someone never sent there.
+const EMPTY_RETURN_STATUS_KEYS = new Set(["out", "outrow", "outbottom", "none"]);
+
+// A tribe column cell for an Appearance on Redemption Island or the Edge of Extinction at that
+// point: out of the game, so no Tribe (ADR 0006). Both twists print the `redemption` key.
+const SIDE_PLACE_KEYS = new Set(["redemption", "extinction"]);
+const STATUS_KEYS = new Set(["status", "none", "tie", "jury"]);
 
 const isTopLevelTable = (el: HtmlElement): boolean =>
   el.tagName === "table" && el.parentElement?.closest("table") === null;
@@ -116,6 +123,7 @@ interface CastColumnMap {
   readonly nameCol: number;
   readonly tribeCols: ReadonlyArray<{ readonly col: number; readonly phaseLabel: string }>;
   readonly finishCol: number;
+  readonly returnStatusCol: number | null;
   readonly votesCol: number;
 }
 
@@ -126,6 +134,7 @@ const mapCastColumns = Effect.fn("Extract.mapCastColumns")(function* (
   const contestantCols: Array<number> = [];
   const tribeCols: Array<{ readonly col: number; readonly phaseLabel: string }> = [];
   let finishCol: number | null = null;
+  let returnStatusCol: number | null = null;
   let votesCol: number | null = null;
 
   for (let col = 0; col < paths.length; col++) {
@@ -133,6 +142,26 @@ const mapCastColumns = Effect.fn("Extract.mapCastColumns")(function* (
 
     if (label === "Contestant") {
       contestantCols.push(col);
+      continue;
+    }
+
+    if (IGNORED_CAST_HEADERS.has(label)) {
+      continue;
+    }
+
+    if (RETURN_STATUS_HEADERS.has(label)) {
+      if (returnStatusCol !== null) {
+        return yield* new ExtractError({
+          kind: "unknown_header",
+          table: "cast",
+          page: source.page,
+          revId: source.revId,
+          cell: `header col ${col}`,
+          detail: `Duplicate return status column "${label}"`,
+        });
+      }
+
+      returnStatusCol = col;
       continue;
     }
 
@@ -259,6 +288,7 @@ const mapCastColumns = Effect.fn("Extract.mapCastColumns")(function* (
     nameCol: contestantCols[1]!,
     tribeCols,
     finishCol,
+    returnStatusCol,
     votesCol,
   };
 });
@@ -348,6 +378,15 @@ const readCastTribeCell = Effect.fn("Extract.readCastTribeCell")(function* (
     });
   }
 
+  if (SIDE_PLACE_KEYS.has(rawKey)) {
+    return CastTribeCell.make({
+      phaseLabel,
+      slug: null,
+      name: null,
+      status: rawKey,
+    });
+  }
+
   if (STATUS_KEYS.has(rawKey)) {
     return yield* new ExtractError({
       kind: "unsupported_shape",
@@ -389,6 +428,50 @@ const readCastTribeCell = Effect.fn("Extract.readCastTribeCell")(function* (
     name,
     status: null,
   });
+});
+
+// The Redemption Island / Edge of Extinction Status cell: null for an Appearance never sent there,
+// otherwise one Finish block per event there (Returnee, Eliminated, Quit, Switched), split at <hr>.
+const readReturnStatusCell = Effect.fn("Extract.readReturnStatusCell")(function* (
+  cell: GridCell | undefined,
+  rowIndex: number,
+  source: PageSource,
+  cellLabel: string,
+): Effect.fn.Return<ReadonlyArray<FinishBlock> | null, ExtractError> {
+  if (cell === undefined) {
+    return null;
+  }
+
+  const key = cell.template?.args[0]?.trim().toLowerCase() ?? null;
+
+  if (cell.template !== null && !KNOWN_TRIBE_TEMPLATES.has(cell.template.name)) {
+    return yield* new ExtractError({
+      kind: "unknown_template",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Unknown template "{{${cell.template.name}}}" in return status cell`,
+    });
+  }
+
+  if (cell.text === "" && (key === null || EMPTY_RETURN_STATUS_KEYS.has(key))) {
+    return null;
+  }
+
+  // A status cell spanning several castaways would assign the same events to each of them.
+  if (cell.origin.row !== rowIndex) {
+    return yield* new ExtractError({
+      kind: "invalid_cell",
+      table: "cast",
+      page: source.page,
+      revId: source.revId,
+      cell: cellLabel,
+      detail: `Return status cell "${cell.text}" spans several castaway rows`,
+    });
+  }
+
+  return yield* parseFinish(cell.blocks, { table: "cast", source, cell: cellLabel });
 });
 
 const findContestantNameCol = Effect.fn("Extract.findContestantNameCol")(function* (
@@ -650,6 +733,16 @@ export const extractCastTable = Effect.fn("Extract.extractCastTable")(function* 
       cell: `${rowTag} col ${cols.finishCol} (Finish)`,
     });
 
+    const returnStatus =
+      cols.returnStatusCol === null
+        ? null
+        : yield* readReturnStatusCell(
+            row[cols.returnStatusCol],
+            rowIndex,
+            source,
+            `${rowTag} col ${cols.returnStatusCol} (Return Status)`,
+          );
+
     const votesCell = row[cols.votesCol];
     const votesText = votesCell?.text.trim() ?? "";
 
@@ -675,7 +768,7 @@ export const extractCastTable = Effect.fn("Extract.extractCastTable")(function* 
         isReturnee,
         tribes,
         finish,
-        returnStatus: null,
+        returnStatus,
         votesAgainst: Number.parseInt(votesText, 10),
       }),
     );

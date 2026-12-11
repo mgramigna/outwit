@@ -31,16 +31,10 @@ const extractOrdinals = (listText: string): ReadonlyArray<number> => {
   return ordinals;
 };
 
+const SWITCHED_RE = /^Switched(?: with (.+))?$/;
+
 const isUnsupportedFinishLine = (line: string): string | null => {
-  if (RETURNEE_RE.test(line)) {
-    return `Return Finish line "${line}" is not supported yet`;
-  }
-
-  if (/^Switched(?: with .+)?$/.test(line)) {
-    return `Switched Finish line "${line}" is not supported yet`;
-  }
-
-  if (line === "Removed from Jury" || line === "Withdrew from Jury") {
+  if (line === "Withdrew from Jury") {
     return `Jury-change Finish line "${line}" is not supported yet`;
   }
 
@@ -196,6 +190,31 @@ const parseFinishBlock = Effect.fn("Extract.parseFinishBlock")(function* (
 
     if (line === "Returned") {
       events.push(FinishEvent.cases.returned.make({}));
+      continue;
+    }
+
+    const returneeMatch = RETURNEE_RE.exec(line);
+
+    if (returneeMatch !== null) {
+      events.push(
+        FinishEvent.cases.returnee.make({
+          ordinal: returneeMatch[1] === undefined ? null : Number.parseInt(returneeMatch[1], 10),
+        }),
+      );
+      continue;
+    }
+
+    const switchedMatch = SWITCHED_RE.exec(line);
+
+    if (switchedMatch !== null) {
+      const partner = switchedMatch[1]?.trim() ?? "";
+
+      events.push(FinishEvent.cases.switched.make({ partner: partner === "" ? null : partner }));
+      continue;
+    }
+
+    if (line === "Removed from Jury") {
+      events.push(FinishEvent.cases.removed_from_jury.make({}));
       continue;
     }
 

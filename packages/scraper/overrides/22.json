@@ -1,0 +1,54 @@
+{
+  "acknowledgements": [
+    {
+      "check": "votes_against_vs_votes",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 3565
+      },
+      "ours": 7,
+      "other": 9,
+      "revision": 865482,
+      "reason": "Survivor: Redemption Island @ rev 865482, cast row 4 (Kristina Kell) Votes Against reads 9, which counts every ballot cast against Kristina, nullified ones included. Template:S22votetable @ rev 864789 has 7 counted ballots plus 2 struck through as nullified (the tally shows them as 0): row 5 (Phillip) col 3 (ep 2); row 8 (Andrea) col 3 (ep 2). Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
+    },
+    {
+      "check": "votes_against_vs_votes",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 1294
+      },
+      "ours": 6,
+      "other": 7,
+      "revision": 865482,
+      "reason": "Survivor: Redemption Island @ rev 865482, cast row 19 (Rob Mariano) Votes Against reads 7, which counts every ballot cast against Rob, nullified ones included. Template:S22votetable @ rev 864789 has 6 counted ballots plus 1 struck through as nullified (the tally shows them as 0): row 8 (Andrea) col 18 (ep 14). Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
+    },
+    {
+      "check": "survivor_episodes",
+      "subject": {
+        "kind": "episode",
+        "episode": 6
+      },
+      "ours": {
+        "title": "Their Red-Headed Stepchild",
+        "airDate": "2011-03-23"
+      },
+      "other": {
+        "title": "Their Red-Headed Step Child",
+        "airDate": "2011-03-23"
+      },
+      "revision": 864781,
+      "reason": "Template:S22epguide @ rev 864781, episode 6 titles the episode \"Their Red-Headed Stepchild\"; survivoR episodes @ 4e571ca row 407 spells it \"Their Red-Headed Step Child\". Same episode and air date (2011-03-23); only the spelling of \"Stepchild\" differs, and the wiki's spelling is kept."
+    },
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 3376
+      },
+      "ours": "1974-11-03",
+      "other": "1973-11-03",
+      "revision": 862240,
+      "reason": "Francesca Hogi @ rev 862240 infobox birthdate reads 1974-11-03; survivoR castaway_details @ 4e571ca row 321 has 1973-11-03. The wiki disagrees with itself: Survivor: Redemption Island @ rev 865482 cast row 2 gives her age as 36, and the cast table states age at filming start (2010-08-16; 92 of the 94 cast rows in Seasons 22, 23, 27, 38 and 40 fit their birth date that way). 36 on 2010-08-16 fits 1973-11-03, not 1974-11-03 (35). survivoR is a check, not a source, so the wiki value stands until the wiki is corrected."
+    }
+  ]
+}

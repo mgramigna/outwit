@@ -48,8 +48,6 @@ const makePlainSeasonWikiPages = Effect.gen(function* () {
     }),
   );
 
-  const infobox = (source: string, value: string) => ({ type: "data", data: { source, value } });
-
   const seasonPages: ReadonlyArray<FakePageSpec> = [
     {
       title: "Survivor: Crestfall",
@@ -59,18 +57,11 @@ const makePlainSeasonWikiPages = Effect.gen(function* () {
       revTimestamp: "2026-11-15T12:00:00Z",
       wikitext: "== Castaways ==\nCrestfall cast",
       parsoidHtml: castHtml,
-      properties: {
-        infoboxes: JSON.stringify([
-          {
-            type: "infobox",
-            data: [
-              infobox("location", "Coral Atoll, Veridia"),
-              infobox("filmingdates", "March 1 – March 16, 2025"),
-              infobox("seasonrun", "May 1 – May 22, 2025"),
-              infobox("days", "16"),
-            ],
-          },
-        ]),
+      infobox: {
+        location: "Coral Atoll, Veridia",
+        filmingdates: "March 1 – March 16, 2025",
+        seasonrun: "May 1 – May 22, 2025",
+        days: "16",
       },
     },
     {
@@ -110,6 +101,7 @@ const ID = {
 const makeSurvivoRTables = (options?: {
   readonly winnerId?: string | undefined;
   readonly throughEpisode?: number | undefined;
+  readonly summaryEnded?: string | undefined;
 }): FakeSurvivoRTables => {
   const through = options?.throughEpisode ?? 4;
   const us = { version: "US", season: 1 };
@@ -190,7 +182,7 @@ const makeSurvivoRTables = (options?: {
           n_cast: 6,
           winner_id: options?.winnerId ?? ID.maya,
           premiered: "2025-05-01",
-          ended: "2025-05-22",
+          ended: options?.summaryEnded ?? "2025-05-22",
         }
       : { ...us, n_cast: 6, premiered: "2025-05-01" };
 
@@ -368,6 +360,30 @@ describe("survivoR cross-check at the CLI seam (#69)", () => {
         expect((yield* readManifest(env.sourcesDir)).survivor.checkedThroughEpisode).toBe(0);
       }).pipe(Effect.provide(NodeServices.layer)),
     ),
+  );
+
+  it.effect(
+    "build takes survivoR's finale date from its episodes table, not season_summary's ended",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          // At 4e571ca, season_summary `ended` holds the next Season's finale for US Seasons 1-41.
+          const { run } = yield* setUp({
+            [FAKE_SURVIVOR_SHA]: makeSurvivoRTables({ summaryEnded: "2025-12-18" }),
+          });
+
+          expect(Exit.isSuccess(yield* run(["add-season", "1", "Survivor: Crestfall"]))).toBe(true);
+
+          const build = yield* run(["build"]);
+
+          expect(Exit.isSuccess(build)).toBe(true);
+
+          if (Exit.isSuccess(build)) {
+            expect(build.value).toContain("published");
+            expect(build.value).not.toContain("survivor_finale_date");
+          }
+        }).pipe(Effect.provide(NodeServices.layer)),
+      ),
   );
 
   it.effect(

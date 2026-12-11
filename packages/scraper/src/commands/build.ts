@@ -33,7 +33,7 @@ import {
   type WikiClientError,
 } from "../errors.ts";
 import { extractCastTable } from "../extract/cast.ts";
-import { extractEpisodeGuide } from "../extract/epguide.ts";
+import { extractEpisodeGuideTable } from "../extract/epguide.ts";
 import { extractCastawayInfobox, extractSeasonInfobox } from "../extract/infobox.ts";
 import { PageSource, SeasonExtractedTables } from "../extract/schema.ts";
 import { extractTribecolor } from "../extract/tribecolor.ts";
@@ -610,9 +610,9 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
       yield* cache.verifyCachedWikitext(pin.revId, pin.sha1);
     }
 
-    const properties = yield* cache.readProperties(pin.revId);
+    const html = yield* cache.readParsoidHtml(pin.revId);
     const source = PageSource.make({ page: pin.title, revId: pin.revId });
-    const parsed = yield* extractCastawayInfobox(properties, source).pipe(Effect.result);
+    const parsed = yield* extractCastawayInfobox(html, source).pipe(Effect.result);
 
     const outcome: Result.Result<CastawayFact, SourceIssue> = Result.isFailure(parsed)
       ? Result.fail(extractErrorToIssue(parsed.failure))
@@ -720,7 +720,6 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
     const seasonHtml = yield* readCachedHtml(seasonPage);
     const epguideHtml = yield* readCachedHtml(epguidePage);
     const votetableHtml = yield* readCachedHtml(votetablePage);
-    const seasonProperties = yield* cache.readProperties(seasonPage.revId);
 
     const seasonIssues: Array<SeasonIssue> = [];
 
@@ -739,7 +738,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
 
     const castResult = yield* extractCastTable(seasonHtml, seasonSource).pipe(Effect.result);
 
-    const epguideResult = yield* extractEpisodeGuide(epguideHtml, epguideSource).pipe(
+    const epguideResult = yield* extractEpisodeGuideTable(epguideHtml, epguideSource).pipe(
       Effect.result,
     );
 
@@ -747,7 +746,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
       Effect.result,
     );
 
-    const seasonInfoboxResult = yield* extractSeasonInfobox(seasonProperties, seasonSource).pipe(
+    const seasonInfoboxResult = yield* extractSeasonInfobox(seasonHtml, seasonSource).pipe(
       Effect.result,
     );
 
@@ -855,7 +854,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
       }
 
       if (Result.isSuccess(epguideResult)) {
-        for (const episodeRow of epguideResult.success) {
+        for (const episodeRow of epguideResult.success.episodes) {
           const epCell = `episode ${episodeRow.number} Eliminated`;
 
           for (const departure of [...episodeRow.departures, ...episodeRow.sideDepartures]) {
@@ -1022,7 +1021,8 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
         votetable: votetableSource,
       },
       cast: castResult.success,
-      episodes: epguideResult.success,
+      episodes: epguideResult.success.episodes,
+      hasReunionRow: epguideResult.success.hasReunionRow,
       voteTable: workingVoteTable,
     });
 

@@ -19,6 +19,7 @@ import {
   PhaseId,
   Return,
   ReturnId,
+  type ReturnKind,
   SeasonDataset,
   SeasonId,
   TribalCouncil,
@@ -53,6 +54,7 @@ import {
   emptySeasonOverrides,
   type ExitKindSupplement,
   formatSupplementKey,
+  type MidPhaseMoveSupplement,
   type NotAPhaseSupplement,
   type NullFieldName,
   type NullFieldSupplement,
@@ -111,6 +113,13 @@ const RETURNED_STATUS_RE = /^(?:returned|voted\s+back)$/i;
 
 const normalizePhaseLabel = (label: string): string =>
   label.replace(/\s+/g, " ").trim().toLowerCase();
+
+// The cast table and the vote table print one stretch as "Post-Swap Tribe" and "Post-Swap Tribes".
+const normalizeMoveLabel = (label: string): string =>
+  normalizePhaseLabel(label).replace(/\s+tribes?$/, "");
+
+// A cast-table tribe cell for an Appearance on Redemption Island or the Edge of Extinction then.
+const SIDE_PLACE_TRIBE_STATUSES = new Set(["redemption", "extinction"]);
 
 const voteBackKey = (episode: number, column: string): string =>
   `${episode}:${column.replace(/\s+/g, " ").trim().toLowerCase()}`;
@@ -188,6 +197,8 @@ const mapVoteTableStatusToExitKind = (status: string): ExitKind | null => {
       return "fire_making";
     case "draw":
       return "rock_draw";
+    case "switched":
+      return "switched";
     default:
       // "Eliminated", "Tiebreaker", "Exiled", "Deadlock", etc. do not uniquely identify an Exit kind.
       return null;
@@ -405,6 +416,9 @@ const mapFinishToExitKind = (
       case "ejected":
         exitKinds.push("removed");
         break;
+      case "switched":
+        exitKinds.push("switched");
+        break;
       case "eliminated":
         hasAmbiguousEliminated = true;
         break;
@@ -412,6 +426,8 @@ const mapFinishToExitKind = (
       case "runner_up":
       case "jury_vote":
       case "returned":
+      case "returnee":
+      case "removed_from_jury":
         break;
     }
   }
@@ -506,6 +522,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
   const nullFieldOverrideByKey = new Map<string, NullFieldSupplement>();
   const voteBackOverrideByKey = new Map<string, VoteBackSupplement>();
   const notAPhaseOverrideByLabel = new Map<string, NotAPhaseSupplement>();
+  const midPhaseMoveOverrideByLabel = new Map<string, MidPhaseMoveSupplement>();
 
   for (const override of input.overrides?.overrides ?? []) {
     switch (override.kind) {
@@ -592,6 +609,25 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         break;
       }
 
+      case "midPhaseMove": {
+        const key = normalizeMoveLabel(override.phaseLabel);
+
+        if (midPhaseMoveOverrideByLabel.has(key)) {
+          issues.push(
+            makeOverrideIssue(
+              seasonSource,
+              "override_conflict",
+              formatSupplementKey(override),
+              `Duplicate midPhaseMove Supplement for "${override.phaseLabel}" (written against rev ${override.revision})`,
+            ),
+          );
+        } else {
+          midPhaseMoveOverrideByLabel.set(key, override);
+        }
+
+        break;
+      }
+
       // Consumed, and checked for staleness, by the survivoR cross-check in the check stage.
       case "survivorPairing":
         break;
@@ -607,6 +643,44 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
     usage[use] += 1;
     notAPhaseUsage.set(key, usage);
+  };
+
+  // midPhaseMove Supplements whose label a table printed, and those already failed as stale.
+  const seenMidPhaseMoveKeys = new Set<string>();
+  const flaggedMidPhaseMoveKeys = new Set<string>();
+
+  // A phase label's role once midPhaseMove Supplements apply: the Supplement turns a label the tables
+  // read as a Phase into a mid-Phase move. It is redundant when the label already reads as one
+  // (a mutiny), and conflicts when the label names the Original or Merged Phase.
+  const applyMidPhaseMove = (label: string, role: PhaseColumnRole): PhaseColumnRole => {
+    const key = normalizeMoveLabel(label);
+    const supplement = midPhaseMoveOverrideByLabel.get(key);
+
+    if (supplement === undefined) {
+      return role;
+    }
+
+    seenMidPhaseMoveKeys.add(key);
+
+    if (role === "swap" || role === "unsupported") {
+      return "mutiny";
+    }
+
+    if (!flaggedMidPhaseMoveKeys.has(key)) {
+      flaggedMidPhaseMoveKeys.add(key);
+      issues.push(
+        makeOverrideIssue(
+          seasonSource,
+          role === "mutiny" ? "override_redundant" : "override_conflict",
+          formatSupplementKey(supplement),
+          role === "mutiny"
+            ? `midPhaseMove Supplement is redundant (written against rev ${supplement.revision}): "${label}" already reads as a move within its Phase`
+            : `midPhaseMove Supplement conflicts with the tables (written against rev ${supplement.revision}): "${label}" names the ${role} Phase`,
+        ),
+      );
+    }
+
+    return role;
   };
 
   const consumedNullFieldKeys = new Set<string>();
@@ -663,17 +737,6 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
   for (const castRow of tables.cast) {
     const rowCell = `cast row ${castRow.row} (${castRow.page})`;
-
-    if (castRow.returnStatus !== null) {
-      issues.push(
-        makeIssue(
-          seasonSource,
-          "unsupported_mechanic",
-          `${rowCell} Return Status`,
-          "Redemption Island / Edge of Extinction return status is not supported in plain Seasons",
-        ),
-      );
-    }
 
     const wikiPageId = normalizedPageIdByTitle.get(normalizeWikiTitle(castRow.page));
 
@@ -767,15 +830,13 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       );
     }
 
-    if (episodeRow.sideDepartures.length > 0) {
+    if (episodeRow.kind === "recap" && episodeRow.sideDepartures.length > 0) {
       issues.push(
         makeIssue(
           epguideSource,
-          episodeRow.kind === "recap" ? "inconsistent_data" : "unsupported_mechanic",
+          "inconsistent_data",
           epCell,
-          episodeRow.kind === "recap"
-            ? `Recap Episode ${episodeRow.number} cannot have side departures in episode guide`
-            : `Episode ${episodeRow.number} has side departures (RI/EoE), which are not supported in plain Seasons`,
+          `Recap Episode ${episodeRow.number} cannot have side departures in episode guide`,
         ),
       );
     }
@@ -848,7 +909,10 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         continue;
       }
 
-      const role = classifyCastPhaseLabel(tribeCell.phaseLabel);
+      const role = applyMidPhaseMove(
+        tribeCell.phaseLabel,
+        classifyCastPhaseLabel(tribeCell.phaseLabel),
+      );
 
       if (role === "unsupported") {
         issues.push(
@@ -908,7 +972,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         lastNonMutinyLabel = tribeCell.phaseLabel;
       }
 
-      if (tribeCell.status === "out") {
+      if (tribeCell.status === "out" || SIDE_PLACE_TRIBE_STATUSES.has(tribeCell.status ?? "")) {
         continue;
       }
 
@@ -1153,7 +1217,10 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       const isFirstPhaseGroup =
         phaseGroups.length === 0 || (phaseGroups.length === 1 && lastGroup?.label === rawLabel);
 
-      const classified = classifyVotePhaseLabel(rawLabel, isFirstPhaseGroup);
+      const classified = applyMidPhaseMove(
+        rawLabel,
+        classifyVotePhaseLabel(rawLabel, isFirstPhaseGroup),
+      );
 
       if (classified === "unsupported") {
         issues.push(
@@ -1930,6 +1997,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
   }
 
   const tribeMemberships: Array<TribeMembership> = [];
+  const movedMembershipCountByMoveLabel = new Map<string, number>();
 
   for (const entry of castEntries) {
     const tribeCellByLabel = new Map(
@@ -2006,6 +2074,13 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       if (parentPhase === undefined || tribe === undefined || moveStartEpisode === undefined) {
         continue;
       }
+
+      const moveLabelKey = normalizeMoveLabel(mutinyCol.phaseLabel);
+
+      movedMembershipCountByMoveLabel.set(
+        moveLabelKey,
+        (movedMembershipCountByMoveLabel.get(moveLabelKey) ?? 0) + 1,
+      );
 
       tribeMemberships.push(
         TribeMembership.make({
@@ -2193,8 +2268,264 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
   const outOfGameAppearances = new Set<AppearanceId>();
   const exitCountByAppearance = new Map<AppearanceId, number>();
   const lastExitOrderByAppearance = new Map<AppearanceId, number>();
+  // Appearances whose Exit from Redemption Island / the Edge of Extinction ended their Season.
+  const doneAppearances = new Set<AppearanceId>();
   let exitOrder = 0;
   let councilNumber = 0;
+
+  // Side events from the episode guide's Redemption Island / Edge of Extinction columns, never from
+  // vote-table status cells (#75, ADR 0006). One group is one event: same Episode, same Day.
+  interface SideEntry {
+    readonly name: string;
+    readonly page: string | null;
+    // null for a Return.
+    readonly exitKind: ExitKind | null;
+    readonly returnKind: ReturnKind;
+    readonly cell: string;
+  }
+
+  interface SideGroup {
+    readonly episode: number;
+    readonly day: number | null;
+    readonly entries: Array<SideEntry>;
+  }
+
+  const pendingSideGroups: Array<SideGroup> = [];
+
+  for (const episodeRow of tables.episodes.toSorted((left, right) => left.number - right.number)) {
+    for (const departure of episodeRow.sideDepartures) {
+      const cell = `ep ${episodeRow.number} side departure "${departure.names.join(", ")}"`;
+      const block = departure.finish[0];
+
+      if (block === undefined || departure.place === undefined) {
+        issues.push(
+          makeIssue(
+            epguideSource,
+            "missing_data",
+            cell,
+            "Side departure has no Finish or no Redemption Island / Edge of Extinction column",
+          ),
+        );
+
+        continue;
+      }
+
+      const isReturn = block.events.some((event) => event.kind === "returnee");
+      const isQuit = block.events.some((event) => event.kind === "quit");
+      const placeKind = departure.place === "redemption_island" ? "duel" : "return_challenge";
+      const exitKind: ExitKind | null = isReturn ? null : isQuit ? "quit" : placeKind;
+
+      let group = pendingSideGroups.find(
+        (candidate) => candidate.episode === episodeRow.number && candidate.day === block.day,
+      );
+
+      if (group === undefined) {
+        group = { episode: episodeRow.number, day: block.day, entries: [] };
+        pendingSideGroups.push(group);
+      }
+
+      for (let index = 0; index < departure.names.length; index++) {
+        group.entries.push({
+          name: departure.names[index]!,
+          page: departure.pages[index] ?? null,
+          exitKind,
+          returnKind: placeKind,
+          cell,
+        });
+      }
+    }
+  }
+
+  // Same-event side Exits, then same-event Returns, each ordered by the Appearance's previous Exit
+  // (ADR 0006): the source orders neither a multi-way duel's losers nor a return challenge's.
+  const flushSideGroup = Effect.fn("Assemble.flushSideGroup")(function* (group: SideGroup) {
+    const episode = episodeByNumber.get(group.episode);
+
+    if (episode === undefined) {
+      issues.push(
+        makeIssue(
+          epguideSource,
+          "inconsistent_data",
+          `ep ${group.episode} side departures`,
+          `Side departures reference Episode ${group.episode}, which does not exist in episode guide`,
+        ),
+      );
+
+      return;
+    }
+
+    const resolved: Array<{ readonly appearanceId: AppearanceId; readonly entry: SideEntry }> = [];
+
+    for (const entry of group.entries) {
+      const appearanceId =
+        entry.page !== null
+          ? resolveLinkedName(entry.page, entry.cell)
+          : resolveShortName(entry.name, entry.cell);
+
+      if (appearanceId === null) {
+        continue;
+      }
+
+      const name = castEntryByAppearanceId.get(appearanceId)?.castaway.name ?? entry.name;
+
+      if (!outOfGameAppearances.has(appearanceId) || doneAppearances.has(appearanceId)) {
+        issues.push(
+          makeIssue(
+            epguideSource,
+            "inconsistent_data",
+            entry.cell,
+            doneAppearances.has(appearanceId)
+              ? `Castaway "${name}" already left ${entry.exitKind === null ? "and cannot come back" : "for good"}`
+              : `Castaway "${name}" ${entry.exitKind === null ? "comes back" : "leaves Redemption Island / the Edge of Extinction"} while still in the game`,
+          ),
+        );
+
+        continue;
+      }
+
+      resolved.push({ appearanceId, entry });
+    }
+
+    const byPreviousExit = (
+      left: { readonly appearanceId: AppearanceId },
+      right: { readonly appearanceId: AppearanceId },
+    ): number =>
+      (lastExitOrderByAppearance.get(left.appearanceId) ?? 0) -
+      (lastExitOrderByAppearance.get(right.appearanceId) ?? 0);
+
+    for (const { appearanceId, entry } of resolved
+      .filter(({ entry }) => entry.exitKind !== null)
+      .toSorted(byPreviousExit)) {
+      exitOrder += 1;
+      doneAppearances.add(appearanceId);
+      lastExitOrderByAppearance.set(appearanceId, exitOrder);
+      exits.push(
+        Exit.make({
+          id: yield* mintId(random, "ext", ExitId),
+          appearanceId,
+          order: exitOrder,
+          kind: entry.exitKind!,
+          episodeId: episode.id,
+          day: group.day,
+          tribalCouncilId: null,
+        }),
+      );
+    }
+
+    for (const { appearanceId, entry } of resolved
+      .filter(({ entry }) => entry.exitKind === null)
+      .toSorted(byPreviousExit)) {
+      exitOrder += 1;
+      outOfGameAppearances.delete(appearanceId);
+      returns.push(
+        Return.make({
+          id: yield* mintId(random, "ret", ReturnId),
+          appearanceId,
+          order: exitOrder,
+          kind: entry.returnKind,
+          episodeId: episode.id,
+          day: group.day,
+        }),
+      );
+    }
+  });
+
+  // A `switched` Exit puts the castaway the episode guide names ("Switched with Laura B.") back into
+  // the game in their place, right after it (S27's Day 1 switch, #47).
+  const returnSwitchedPartner = Effect.fn("Assemble.returnSwitchedPartner")(function* (
+    exit: Exit,
+    episodeNumber: number,
+  ) {
+    const exitCell = `ep ${episodeNumber} switched Exit`;
+    let partnerName: string | null = null;
+
+    for (const departure of tables.episodes.find((row) => row.number === episodeNumber)
+      ?.departures ?? []) {
+      const partner = departure.finish
+        .flatMap((block) => block.events)
+        .find((finishEvent) => finishEvent.kind === "switched")?.partner;
+
+      if (partner === undefined || partner === null) {
+        continue;
+      }
+
+      const names = departure.names.map((name, index) =>
+        resolveCellName(name, departure.pages[index] ?? null, exitCell),
+      );
+
+      if (names.includes(exit.appearanceId)) {
+        partnerName = partner;
+        break;
+      }
+    }
+
+    if (partnerName === null) {
+      issues.push(
+        makeIssue(
+          epguideSource,
+          "missing_data",
+          exitCell,
+          `Switched Exit in Episode ${episodeNumber} has no "Switched with <name>" Finish in the episode guide`,
+        ),
+      );
+
+      return;
+    }
+
+    const partnerId = resolveShortName(partnerName, `${exitCell} partner "${partnerName}"`);
+
+    if (partnerId === null) {
+      return;
+    }
+
+    if (!outOfGameAppearances.has(partnerId) || doneAppearances.has(partnerId)) {
+      issues.push(
+        makeIssue(
+          epguideSource,
+          "inconsistent_data",
+          exitCell,
+          `"${partnerName}" switches into the game while not out of it`,
+        ),
+      );
+
+      return;
+    }
+
+    exitOrder += 1;
+    outOfGameAppearances.delete(partnerId);
+    returns.push(
+      Return.make({
+        id: yield* mintId(random, "ret", ReturnId),
+        appearanceId: partnerId,
+        order: exitOrder,
+        kind: "switched",
+        episodeId: exit.episodeId,
+        day: exit.day,
+      }),
+    );
+  });
+
+  // Flushes side events that happened before a vote-table departure in `episode` on `day`. A side
+  // event on the same Day goes after it: S40 Sandra is voted out and quits the Edge on Day 16.
+  const flushSideGroupsBefore = Effect.fn("Assemble.flushSideGroupsBefore")(function* (
+    episode: number,
+    day: number | null,
+  ) {
+    while (pendingSideGroups.length > 0) {
+      const next = pendingSideGroups[0]!;
+
+      const isEarlier =
+        next.episode < episode ||
+        (next.episode === episode && next.day !== null && day !== null && next.day < day);
+
+      if (!isEarlier) {
+        return;
+      }
+
+      pendingSideGroups.shift();
+      yield* flushSideGroup(next);
+    }
+  });
 
   interface CollectedVoteEntry {
     readonly voterAppearanceId: AppearanceId;
@@ -2322,8 +2653,29 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     const event = departureEvents[eventIndex];
 
     if (event === undefined) {
+      yield* flushSideGroupsBefore(Number.POSITIVE_INFINITY, null);
       break;
     }
+
+    // The event's Day is its departures' Finish Day, read ahead of assembling it.
+    const eventDays = event.rounds[event.rounds.length - 1]!.columns.flatMap(({ colIndex }) => {
+      const appearanceId = votedOutAppearanceByColIndex.get(colIndex);
+
+      const entry =
+        appearanceId === undefined ? undefined : castEntryByAppearanceId.get(appearanceId);
+
+      const day =
+        appearanceId === undefined || entry === undefined
+          ? undefined
+          : entry.castRow.finish[exitCountByAppearance.get(appearanceId) ?? 0]?.day;
+
+      return day === undefined || day === null ? [] : [day];
+    });
+
+    yield* flushSideGroupsBefore(
+      event.episode,
+      eventDays.length === 0 ? null : Math.min(...eventDays),
+    );
 
     const markerRounds = event.rounds.slice(0, -1);
     const terminalRound = event.rounds[event.rounds.length - 1]!;
@@ -2609,17 +2961,21 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         lastExitOrderByAppearance.set(exit.appearanceId, exitOrder);
 
         if (exit.kind !== null) {
-          exits.push(
-            Exit.make({
-              id: yield* mintId(random, "ext", ExitId),
-              appearanceId: exit.appearanceId,
-              order: exitOrder,
-              kind: exit.kind,
-              episodeId: episode.id,
-              day: exit.day,
-              tribalCouncilId: null,
-            }),
-          );
+          const made = Exit.make({
+            id: yield* mintId(random, "ext", ExitId),
+            appearanceId: exit.appearanceId,
+            order: exitOrder,
+            kind: exit.kind,
+            episodeId: episode.id,
+            day: exit.day,
+            tribalCouncilId: null,
+          });
+
+          exits.push(made);
+
+          if (made.kind === "switched") {
+            yield* returnSwitchedPartner(made, episode.number);
+          }
         }
       }
 
@@ -2779,18 +3135,90 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       lastExitOrderByAppearance.set(exit.appearanceId, exitOrder);
 
       if (exit.kind !== null) {
-        exits.push(
-          Exit.make({
-            id: yield* mintId(random, "ext", ExitId),
-            appearanceId: exit.appearanceId,
-            order: exitOrder,
-            kind: exit.kind,
-            episodeId: episode.id,
-            day: exit.day,
-            tribalCouncilId: councilId,
-          }),
-        );
+        const made = Exit.make({
+          id: yield* mintId(random, "ext", ExitId),
+          appearanceId: exit.appearanceId,
+          order: exitOrder,
+          kind: exit.kind,
+          episodeId: episode.id,
+          day: exit.day,
+          tribalCouncilId: councilId,
+        });
+
+        exits.push(made);
+
+        if (made.kind === "switched") {
+          yield* returnSwitchedPartner(made, episode.number);
+        }
       }
+    }
+  }
+
+  // A returnee out of the game when its Phase began joins that Phase's Tribe at its Return, so the
+  // membership starts in the Return's Episode (S38 Chris, S40 Natalie rejoin the merged Tribe).
+  const episodeNumberById = new Map(episodes.map((episode) => [episode.id, episode.number]));
+
+  for (let index = 0; index < tribeMemberships.length; index++) {
+    const membership = tribeMemberships[index]!;
+
+    if (membership.startEpisodeId !== null) {
+      continue;
+    }
+
+    const phaseIndex = phases.findIndex((phase) => phase.id === membership.phaseId);
+    const phaseStart = phaseStartEpisodeNumberByPhaseId.get(membership.phaseId);
+    const nextPhase = phases[phaseIndex + 1];
+
+    const nextPhaseStart =
+      nextPhase === undefined
+        ? Number.POSITIVE_INFINITY
+        : (phaseStartEpisodeNumberByPhaseId.get(nextPhase.id) ?? Number.POSITIVE_INFINITY);
+
+    if (phaseStart === undefined) {
+      continue;
+    }
+
+    const timeline = [
+      ...exits.flatMap((exit) =>
+        exit.appearanceId === membership.appearanceId
+          ? [{ order: exit.order, episodeId: exit.episodeId, isReturn: false }]
+          : [],
+      ),
+      ...returns.flatMap((entry) =>
+        entry.appearanceId === membership.appearanceId
+          ? [{ order: entry.order, episodeId: entry.episodeId, isReturn: true }]
+          : [],
+      ),
+    ].toSorted((left, right) => left.order - right.order);
+
+    let inGame = true;
+
+    // A Return in the Phase's first Episode (S23 Ozzy rejoins at the merge) precedes a membership
+    // that starts there, so it counts as in the game at the Phase start.
+    for (const item of timeline) {
+      const episodeNumber = episodeNumberById.get(item.episodeId) ?? 0;
+
+      if (episodeNumber > phaseStart || (episodeNumber === phaseStart && !item.isReturn)) {
+        break;
+      }
+
+      inGame = item.isReturn;
+    }
+
+    const rejoin = timeline.find((item) => {
+      const episodeNumber = episodeNumberById.get(item.episodeId) ?? 0;
+
+      return item.isReturn && episodeNumber > phaseStart && episodeNumber < nextPhaseStart;
+    });
+
+    if (!inGame && rejoin !== undefined) {
+      tribeMemberships[index] = TribeMembership.make({
+        id: membership.id,
+        appearanceId: membership.appearanceId,
+        phaseId: membership.phaseId,
+        tribeId: membership.tribeId,
+        startEpisodeId: rejoin.episodeId,
+      });
     }
   }
 
@@ -2973,8 +3401,9 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
     // ADR 0003: Winner is stored explicitly from cast-table Finish Sole Survivor, never taken
     // from the most Jury Votes; finish_vs_jury_votes checks Finish against the Jury Vote tally.
+    // A returnee's earlier Exits come first in its Finish (S38 Chris: "3rd Voted Out", then the win).
     const winnerEntries = castEntries.filter((entry) =>
-      entry.castRow.finish[0]?.events.some((event) => event.kind === "sole_survivor"),
+      entry.castRow.finish.at(-1)?.events.some((event) => event.kind === "sole_survivor"),
     );
 
     if (winnerEntries.length !== 1) {
@@ -3086,6 +3515,27 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
           labelInCast
             ? `notAPhase Supplement is redundant (written against rev ${supplement.revision}): no cell under "${supplement.phaseLabel}" names a Tribe and no vote-table column sits under it`
             : `notAPhase Supplement matched no cast-table column or vote-table phase header "${supplement.phaseLabel}" (written against rev ${supplement.revision})`,
+        ),
+      );
+    }
+  }
+
+  for (const [key, supplement] of midPhaseMoveOverrideByLabel) {
+    if (flaggedMidPhaseMoveKeys.has(key)) {
+      continue;
+    }
+
+    const seen = seenMidPhaseMoveKeys.has(key);
+
+    if (!seen || (movedMembershipCountByMoveLabel.get(key) ?? 0) === 0) {
+      issues.push(
+        makeOverrideIssue(
+          seasonSource,
+          seen ? "override_conflict" : "override_unused",
+          formatSupplementKey(supplement),
+          seen
+            ? `midPhaseMove Supplement conflicts with the tables (written against rev ${supplement.revision}): no Appearance changes Tribe in "${supplement.phaseLabel}"`
+            : `midPhaseMove Supplement matched no cast-table column or vote-table phase header "${supplement.phaseLabel}" (written against rev ${supplement.revision})`,
         ),
       );
     }

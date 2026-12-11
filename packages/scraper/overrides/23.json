@@ -1,0 +1,15 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 6226
+      },
+      "ours": "1984-10-01",
+      "other": "1985-10-01",
+      "revision": 864475,
+      "reason": "Keith Tollefson @ rev 864475 infobox birthdate reads 1984-10-01; survivoR castaway_details @ 4e571ca row 343 has 1985-10-01. The wiki disagrees with itself: Survivor: South Pacific @ rev 864808 cast row 9 gives his age as 25 at filming start (2011-05-30), which fits 1985-10-01; 1984-10-01 would make him 26. survivoR is a check, not a source, so the wiki value stands until the wiki is corrected."
+    }
+  ]
+}

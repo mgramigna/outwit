@@ -299,6 +299,19 @@ export const NotAPhaseSupplement = Schema.Struct({
 
 export interface NotAPhaseSupplement extends Schema.Schema.Type<typeof NotAPhaseSupplement> {}
 
+// A printed phase label (cast-table tribe column and vote-table phase header, a trailing "Tribe" or
+// "Tribes" aside) that is a move within the preceding Phase rather than a Phase of its own: each
+// Appearance whose Tribe there differs from the preceding column's gets a Tribe Membership in the
+// preceding Phase, starting in the Episode of the header's first column (ADR 0002). S27's
+// "Post-Swap" column is Laura B. joining Galang on Day 1 after switching with Rupert (#47).
+export const MidPhaseMoveSupplement = Schema.Struct({
+  kind: Schema.tag("midPhaseMove"),
+  phaseLabel: Schema.NonEmptyString,
+  ...entryMetaFields,
+});
+
+export interface MidPhaseMoveSupplement extends Schema.Schema.Type<typeof MidPhaseMoveSupplement> {}
+
 // Pairs one of this Season's Appearances (by its Castaway's wiki page ID) with a survivoR
 // `castaway_id` when name matching can't (Amber Brkich/Mariano). Consumed by the survivoR
 // cross-check, which matches every other Appearance by name on every run (#46, #69).
@@ -333,6 +346,7 @@ export const SupplementOverride = Schema.Union([
   NullFieldSupplement,
   VoteBackSupplement,
   NotAPhaseSupplement,
+  MidPhaseMoveSupplement,
   SurvivorPairingSupplement,
 ]).pipe(Schema.toTaggedUnion("kind"));
 
@@ -345,6 +359,7 @@ export const SeasonOverride = Schema.Union([
   NullFieldSupplement,
   VoteBackSupplement,
   NotAPhaseSupplement,
+  MidPhaseMoveSupplement,
   SurvivorPairingSupplement,
 ]).pipe(Schema.toTaggedUnion("kind"));
 
@@ -473,6 +488,9 @@ export const formatSupplementKey = (supplement: SupplementOverride): string => {
 
     case "notAPhase":
       return `supplement:notAPhase:${JSON.stringify(supplement.phaseLabel)}`;
+
+    case "midPhaseMove":
+      return `supplement:midPhaseMove:${JSON.stringify(supplement.phaseLabel)}`;
 
     case "survivorPairing":
       return `supplement:survivorPairing:wikiPageId=${supplement.wikiPageId}->${supplement.survivorId}`;

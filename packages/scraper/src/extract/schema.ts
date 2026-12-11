@@ -28,6 +28,18 @@ export const FinishEvent = Schema.Union([
   Schema.Struct({ kind: Schema.tag("jury_vote") }),
   // An episode-guide departure cell naming castaways who came back into the game (S7's vote-back).
   Schema.Struct({ kind: Schema.tag("returned") }),
+  // "1st Returnee": back in the game from Redemption Island or the Edge of Extinction.
+  Schema.Struct({
+    kind: Schema.tag("returnee"),
+    ordinal: Schema.NullOr(PositiveInt),
+  }),
+  // "Switched" (S27 Rupert and Laura B.'s Day 1 swap); `partner` is the "Switched with <name>" name.
+  Schema.Struct({
+    kind: Schema.tag("switched"),
+    partner: Schema.NullOr(Schema.NonEmptyString),
+  }),
+  // "Removed from Jury" on a return (S38 Chris, S40 Natalie) is not represented (ADR 0006).
+  Schema.Struct({ kind: Schema.tag("removed_from_jury") }),
 ]).pipe(Schema.toTaggedUnion("kind"));
 
 export type FinishEvent = typeof FinishEvent.Type;
@@ -94,12 +106,19 @@ export const CastRow = Schema.Struct({
 
 export interface CastRow extends Schema.Schema.Type<typeof CastRow> {}
 
+// Where an episode guide's side columns (`sideDepartures`) place an event out of the game.
+export const SidePlace = Schema.Literals(["redemption_island", "edge_of_extinction"]);
+
+export type SidePlace = typeof SidePlace.Type;
+
 export const EpisodeDeparture = Schema.Struct({
   names: Schema.NonEmptyArray(Schema.NonEmptyString),
   pages: Schema.NonEmptyArray(Schema.NullOr(Schema.NonEmptyString)),
   rounds: Schema.Array(Schema.NonEmptyString),
   tribeKey: Schema.NullOr(Schema.NonEmptyString),
   finish: Schema.Array(FinishBlock),
+  // Set only on side departures: the column group (Redemption Island or Edge of Extinction) they sit in.
+  place: Schema.optionalKey(SidePlace),
 });
 
 export interface EpisodeDeparture extends Schema.Schema.Type<typeof EpisodeDeparture> {}
@@ -114,6 +133,15 @@ export const EpisodeRow = Schema.Struct({
 });
 
 export interface EpisodeRow extends Schema.Schema.Type<typeof EpisodeRow> {}
+
+export const EpisodeGuide = Schema.Struct({
+  episodes: Schema.Array(EpisodeRow),
+  // True when the guide's last row was a Reunion broadcast, dropped from `episodes` because a
+  // Reunion is not an Episode; the infobox `episodes` count includes it.
+  hasReunionRow: Schema.Boolean,
+});
+
+export interface EpisodeGuide extends Schema.Schema.Type<typeof EpisodeGuide> {}
 
 export const VoteTarget = Schema.Struct({
   name: Schema.NonEmptyString,
@@ -195,6 +223,7 @@ export const SeasonExtractedTables = Schema.Struct({
   }),
   cast: Schema.Array(CastRow),
   episodes: Schema.Array(EpisodeRow),
+  hasReunionRow: EpisodeGuide.fields.hasReunionRow,
   voteTable: VoteTable,
 });
 

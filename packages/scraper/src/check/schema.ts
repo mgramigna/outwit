@@ -4,6 +4,7 @@ import { AcknowledgementSubject } from "../overrides/schema.ts";
 
 export const InternalCheckName = Schema.Literals([
   "cast_finish_vs_exits",
+  "cast_status_vs_side_events",
   "epguide_vs_votetable_departures",
   "votes_against_vs_votes",
   "finish_vs_jury_votes",

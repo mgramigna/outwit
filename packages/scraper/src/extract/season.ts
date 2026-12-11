@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import type { ExtractError } from "../errors.ts";
 import type { HtmlParser } from "../html/parser.ts";
 import { extractCastTable } from "./cast.ts";
-import { extractEpisodeGuide } from "./epguide.ts";
+import { extractEpisodeGuideTable } from "./epguide.ts";
 import { type PageSource, SeasonExtractedTables } from "./schema.ts";
 import { extractVoteTable } from "./votetable.ts";
 
@@ -26,7 +26,7 @@ export const extractSeasonTables = Effect.fn("Extract.extractSeasonTables")(func
   input: SeasonHtmlInput,
 ): Effect.fn.Return<SeasonExtractedTables, ExtractError, HtmlParser> {
   const cast = yield* extractCastTable(input.seasonPage.html, input.seasonPage.source);
-  const episodes = yield* extractEpisodeGuide(input.epguidePage.html, input.epguidePage.source);
+  const guide = yield* extractEpisodeGuideTable(input.epguidePage.html, input.epguidePage.source);
   const voteTable = yield* extractVoteTable(input.votetablePage.html, input.votetablePage.source);
 
   return SeasonExtractedTables.make({
@@ -37,7 +37,8 @@ export const extractSeasonTables = Effect.fn("Extract.extractSeasonTables")(func
       votetable: input.votetablePage.source,
     },
     cast,
-    episodes,
+    episodes: guide.episodes,
+    hasReunionRow: guide.hasReunionRow,
     voteTable,
   });
 });

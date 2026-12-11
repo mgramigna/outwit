@@ -6,7 +6,7 @@ Effect Schema that rejects unknown properties, and holds:
 
 - `overrides` — **Corrections** (patching one typed field of one extracted row before `assemble`) and **Supplements**
   (stating a fact the tables do not, from a closed set of kinds: `alias`, `exitKind`, `nullField`, `voteBack`,
-  `notAPhase`, `survivorPairing`).
+  `notAPhase`, `midPhaseMove`, `survivorPairing`).
 - `acknowledgements` — cross-check acknowledgements keyed by `(check, subject)` recording both values literally. They
   cover both the internal cross-checks between wiki tables and the survivoR cross-check (`survivor_*` checks).
 
@@ -29,6 +29,26 @@ the build report with page, revision, and key:
   Episode of the Season.
 - **Acknowledgement:** silences a finding only while both literal values (`ours` and `other`) still match; fails as
   stale when either value changes or the mismatch is gone, and as unmatched when its subject no longer exists.
+
+## Mid-Phase moves (`midPhaseMove`)
+
+A cast-table tribe column and vote-table phase header that record a move within a Phase, not a new Phase, are named by
+their printed label (a trailing "Tribe" or "Tribes" aside). Each Appearance whose Tribe there differs from the preceding
+column gets a Tribe Membership in the preceding Phase, starting in the Episode of the header's first column. Season
+27's "Post-Swap" columns are Laura B. joining Galang on Day 1 after Rupert took her place on Redemption Island (#47):
+
+```json
+{
+  "kind": "midPhaseMove",
+  "phaseLabel": "Post-Swap",
+  "revision": 865671,
+  "reason": "Only Laura B. changes Tribe there; no tribes are reshuffled."
+}
+```
+
+It fails as redundant on a label that already reads as a move within its Phase (a Mutiny), as conflicting on a label
+the tables name as the original tribes or the merge or when no Appearance changes Tribe under it, and as unused when
+neither table prints the label.
 
 ## survivoR pairings (`survivorPairing`)
 

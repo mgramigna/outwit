@@ -21,7 +21,7 @@ attribution for that Season's data; the full notice is in [THIRD_PARTY_NOTICES.m
 No Season has been scraped yet, so there are no manifests. Adding a Season via
 `bun run scraper add-season <n> "<title>"` writes `seasons/<n>.json` (pinning survivoR's current commit, checked
 through Episode 0) and updates `shared.json` without moving existing pins. `bun run scraper fetch` caches every pinned
-revision (including infobox `properties.json` for season and castaway pages) and every pinned survivoR commit's tables
+revision's wikitext and Parsoid HTML (season and castaway infobox values are read from that HTML) and every pinned survivoR commit's tables
 (in `packages/scraper/.cache/survivor/<sha>/`, gitignored) without modifying any manifest. `bun run scraper build [seasons...]` fetches any missing pinned revisions without
 moving pins, extracts and assembles each manifested Season, validates and derives it through `@outwit/domain`,
 cross-checks it against its pinned survivoR commit (recording `checkedThroughEpisode` for each Season that passes, never
