@@ -1,0 +1,33 @@
+{
+  "season": 34,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Game Changers",
+      "pageId": 150205,
+      "revId": 855843,
+      "sha1": "8fbcbaa39ae6fdee4b6d05a2b0921019411859d7",
+      "revTimestamp": "2026-10-11T04:39:57Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S34epguide",
+      "pageId": 150219,
+      "revId": 863304,
+      "sha1": "24697dd0fb8efd9fa98f106f9ebd4cd98a1c4e89",
+      "revTimestamp": "2026-11-23T21:03:11Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S34votetable",
+      "pageId": 150223,
+      "revId": 861042,
+      "sha1": "169e2e3b39090e49c20b4dd67ea6bb0de8a45e87",
+      "revTimestamp": "2026-11-13T06:24:13Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

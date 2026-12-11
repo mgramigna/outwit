@@ -1,0 +1,33 @@
+{
+  "season": 5,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Thailand",
+      "pageId": 1832,
+      "revId": 861800,
+      "sha1": "1641072844e009729a75ea7583b3ad189350921f",
+      "revTimestamp": "2026-11-16T02:51:20Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S5epguide",
+      "pageId": 32695,
+      "revId": 861866,
+      "sha1": "3c03cc1dcae79d84bae6cfd77ac232af923b0620",
+      "revTimestamp": "2026-11-16T09:42:56Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S5votetable",
+      "pageId": 32696,
+      "revId": 861811,
+      "sha1": "5491e88f0dbeb405939194266f4b9e3dde40e937",
+      "revTimestamp": "2026-11-16T04:34:01Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

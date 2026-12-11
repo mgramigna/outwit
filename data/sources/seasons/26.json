@@ -1,0 +1,33 @@
+{
+  "season": 26,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Caramoan",
+      "pageId": 35609,
+      "revId": 852257,
+      "sha1": "26bcd6d2d47bd556b23115a63596f2de44599e7a",
+      "revTimestamp": "2026-09-06T23:41:44Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S26epguide",
+      "pageId": 39077,
+      "revId": 863299,
+      "sha1": "120868cfdc919d9c7a69c73f94d81b6e2a61a52d",
+      "revTimestamp": "2026-11-23T21:02:20Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S26votetable",
+      "pageId": 39078,
+      "revId": 861005,
+      "sha1": "25499d119b808e496ae182bb5017f58d6900d162",
+      "revTimestamp": "2026-11-13T06:19:50Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

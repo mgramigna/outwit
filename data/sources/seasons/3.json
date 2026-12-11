@@ -1,0 +1,33 @@
+{
+  "season": 3,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Africa",
+      "pageId": 1831,
+      "revId": 863313,
+      "sha1": "8d84b6b870ecde1e0a543f1d748da4991508f2a4",
+      "revTimestamp": "2026-11-23T21:11:24Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S3epguide",
+      "pageId": 32687,
+      "revId": 861857,
+      "sha1": "d48ae3610fa79b4a4b204139d740ee7940117d86",
+      "revTimestamp": "2026-11-16T09:28:59Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S3votetable",
+      "pageId": 32688,
+      "revId": 863314,
+      "sha1": "fe6ae81b452b7deb554109640c9f0780f90b3d10",
+      "revTimestamp": "2026-11-23T21:12:12Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 14
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "season": 27,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Blood vs. Water",
+      "pageId": 58540,
+      "revId": 865671,
+      "sha1": "5941d763bf21ae1feb5add91726695180b35b408",
+      "revTimestamp": "2026-12-09T13:31:56Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S27epguide",
+      "pageId": 76426,
+      "revId": 862913,
+      "sha1": "a347d1daed9e395b862fbf5b55a1642bf2d6a2c9",
+      "revTimestamp": "2026-11-23T07:10:00Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S27votetable",
+      "pageId": 78002,
+      "revId": 861009,
+      "sha1": "25060c2f4cd79b933a548645c8a6478204dcbca1",
+      "revTimestamp": "2026-11-13T06:20:17Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 14
+  }
+}

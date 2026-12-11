@@ -1,0 +1,33 @@
+{
+  "season": 9,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Vanuatu",
+      "pageId": 1886,
+      "revId": 863202,
+      "sha1": "111f91dc5cfcb198db6ac6477a7bd5a3ad3144ac",
+      "revTimestamp": "2026-11-23T09:31:02Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S9epguide",
+      "pageId": 32704,
+      "revId": 863285,
+      "sha1": "43f8e2601f9a1d93a67903e0868dceb1c5f42c86",
+      "revTimestamp": "2026-11-23T21:01:42Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S9votetable",
+      "pageId": 32705,
+      "revId": 863205,
+      "sha1": "8a5eb2d5e8dcd5c5ac8ec9cb99e408ac313d4456",
+      "revTimestamp": "2026-11-23T09:38:12Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

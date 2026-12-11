@@ -1,0 +1,33 @@
+{
+  "season": 35,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Heroes vs. Healers vs. Hustlers",
+      "pageId": 153303,
+      "revId": 859179,
+      "sha1": "69e3e529250e1e3be0d5c7f573b1c1269ebf8a7a",
+      "revTimestamp": "2026-11-05T04:49:21Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S35epguide",
+      "pageId": 155069,
+      "revId": 863305,
+      "sha1": "ed968ae33c34f4ad890f8e17a57ab6abee6788ca",
+      "revTimestamp": "2026-11-23T21:03:14Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S35votetable",
+      "pageId": 155068,
+      "revId": 861047,
+      "sha1": "b7519b0060ea5954ef88e7918d6c4fe0b46ca4f1",
+      "revTimestamp": "2026-11-13T06:24:50Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "season": 8,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: All-Stars",
+      "pageId": 1834,
+      "revId": 863347,
+      "sha1": "f166a3eb012867c38bf54e3d2a9d80818ad3562d",
+      "revTimestamp": "2026-11-24T01:08:41Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S8epguide",
+      "pageId": 32702,
+      "revId": 863284,
+      "sha1": "41cfa443ce36636342a5148f2132614ae609123e",
+      "revTimestamp": "2026-11-23T21:01:39Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S8votetable",
+      "pageId": 32701,
+      "revId": 863348,
+      "sha1": "415349f4553a05e51aec1c270fda4aad1a2bd8ea",
+      "revTimestamp": "2026-11-24T01:09:01Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

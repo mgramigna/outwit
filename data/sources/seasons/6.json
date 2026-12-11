@@ -1,0 +1,33 @@
+{
+  "season": 6,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: The Amazon",
+      "pageId": 1887,
+      "revId": 863323,
+      "sha1": "862a5422270ccad74eb62bd5fd2a4d4a9ab99f21",
+      "revTimestamp": "2026-11-23T23:08:37Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S6epguide",
+      "pageId": 32697,
+      "revId": 861891,
+      "sha1": "c8806019cbdf214c8a59dbf562b91ca5a442fc89",
+      "revTimestamp": "2026-11-16T10:41:39Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S6votetable",
+      "pageId": 32698,
+      "revId": 863324,
+      "sha1": "632207cc70e6ee3a687b6df68fa4ac408fbcb07b",
+      "revTimestamp": "2026-11-23T23:08:54Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

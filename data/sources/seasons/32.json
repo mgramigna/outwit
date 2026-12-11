@@ -1,0 +1,33 @@
+{
+  "season": 32,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Kaôh Rōng",
+      "pageId": 140138,
+      "revId": 855842,
+      "sha1": "70297a1c34e7c871815c18c2189d1dbf87e214a5",
+      "revTimestamp": "2026-10-11T04:39:31Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S32epguide",
+      "pageId": 140369,
+      "revId": 863312,
+      "sha1": "ae229cee2474d004b0af2ab33a15c15fdfc3df6f",
+      "revTimestamp": "2026-11-23T21:03:49Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S32votetable",
+      "pageId": 140370,
+      "revId": 861032,
+      "sha1": "6630f6062533400a88077608155350d0c3d1aa6d",
+      "revTimestamp": "2026-11-13T06:23:02Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

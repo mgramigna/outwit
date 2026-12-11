@@ -1,0 +1,33 @@
+{
+  "season": 17,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Gabon",
+      "pageId": 2158,
+      "revId": 864578,
+      "sha1": "21367fe2cf2574fb5a90f130671c0399f42d95bd",
+      "revTimestamp": "2026-11-29T20:57:30Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S17epguide",
+      "pageId": 32722,
+      "revId": 864615,
+      "sha1": "5ba9d172d5128152b6065929fa824d5e59c838a7",
+      "revTimestamp": "2026-11-29T23:18:50Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S17votetable",
+      "pageId": 32725,
+      "revId": 864619,
+      "sha1": "6eb9487727886775e418111b7e674e1e0b5ffb43",
+      "revTimestamp": "2026-11-29T23:21:36Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

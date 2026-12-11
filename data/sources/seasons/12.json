@@ -1,0 +1,33 @@
+{
+  "season": 12,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Panama",
+      "pageId": 1835,
+      "revId": 864571,
+      "sha1": "ca2e7d4526fedfef25f6041772a12d60e42af595",
+      "revTimestamp": "2026-11-29T20:53:15Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S12epguide",
+      "pageId": 32710,
+      "revId": 864181,
+      "sha1": "4ca4a9e844ad4761954e61cdbab5c540bb09135e",
+      "revTimestamp": "2026-11-27T01:24:25Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S12votetable",
+      "pageId": 32711,
+      "revId": 864251,
+      "sha1": "4251804bd619c91e43137e03d84fe8356837b0a3",
+      "revTimestamp": "2026-11-27T07:15:41Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

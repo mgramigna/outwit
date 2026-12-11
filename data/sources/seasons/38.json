@@ -1,0 +1,33 @@
+{
+  "season": 38,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Edge of Extinction",
+      "pageId": 165187,
+      "revId": 859182,
+      "sha1": "90f735619f24e579687a3013c8a99fa44a3f9c07",
+      "revTimestamp": "2026-11-05T04:50:33Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S38epguide",
+      "pageId": 165192,
+      "revId": 863308,
+      "sha1": "97171132af6a5982a0cb161e457ed9286d0532b4",
+      "revTimestamp": "2026-11-23T21:03:21Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S38votetable",
+      "pageId": 165193,
+      "revId": 861063,
+      "sha1": "3eff4479361f02bd2703bcd3ba1fe46cc6062b8e",
+      "revTimestamp": "2026-11-13T06:26:37Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 13
+  }
+}

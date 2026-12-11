@@ -1,0 +1,33 @@
+{
+  "season": 39,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Island of the Idols",
+      "pageId": 167725,
+      "revId": 861899,
+      "sha1": "80d2913f860eb7e85623f8b2c2fef0aa3a3ec0be",
+      "revTimestamp": "2026-11-16T16:24:22Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S39epguide",
+      "pageId": 169074,
+      "revId": 863309,
+      "sha1": "ea9ff86ab16b68b4d1fbb02eae5c60a3f8d6f87c",
+      "revTimestamp": "2026-11-23T21:03:23Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S39votetable",
+      "pageId": 168872,
+      "revId": 861069,
+      "sha1": "759758cf476b2db1a1f6996afd1d8ec7254e5fcf",
+      "revTimestamp": "2026-11-13T06:27:11Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

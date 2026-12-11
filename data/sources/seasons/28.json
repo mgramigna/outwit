@@ -1,0 +1,33 @@
+{
+  "season": 28,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Cagayan",
+      "pageId": 92426,
+      "revId": 850195,
+      "sha1": "2e9aceee2898fa44005cadfa5558648aa1d1be5c",
+      "revTimestamp": "2026-08-15T09:54:07Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S28epguide",
+      "pageId": 102857,
+      "revId": 863300,
+      "sha1": "e08ff25cfdeb46a39088224547c571f5219c3f79",
+      "revTimestamp": "2026-11-23T21:02:24Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S28votetable",
+      "pageId": 104957,
+      "revId": 861013,
+      "sha1": "e66478149fdabfef8f944f80d4e9cec7fe5965db",
+      "revTimestamp": "2026-11-13T06:20:46Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

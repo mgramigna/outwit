@@ -1,0 +1,33 @@
+{
+  "season": 25,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Philippines",
+      "pageId": 17832,
+      "revId": 864876,
+      "sha1": "3eb5249bdf61232178b80186dcaecf6aaffc3794",
+      "revTimestamp": "2026-12-02T19:27:40Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S25epguide",
+      "pageId": 33322,
+      "revId": 863298,
+      "sha1": "144e427b384691beee10475272a82eb7453da49f",
+      "revTimestamp": "2026-11-23T21:02:17Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S25votetable",
+      "pageId": 33323,
+      "revId": 861000,
+      "sha1": "4050cb5110b76d30d73d493033751ccc5ab7e712",
+      "revTimestamp": "2026-11-13T06:19:16Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

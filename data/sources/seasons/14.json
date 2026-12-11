@@ -1,0 +1,33 @@
+{
+  "season": 14,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Fiji",
+      "pageId": 1551,
+      "revId": 864574,
+      "sha1": "9029092a3784cdddd1159042b177309ee6ef1fbc",
+      "revTimestamp": "2026-11-29T20:53:57Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S14epguide",
+      "pageId": 32714,
+      "revId": 864332,
+      "sha1": "0ebb4b21ad62d219b75ae1e88e94099c8885a9cc",
+      "revTimestamp": "2026-11-28T01:36:18Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S14votetable",
+      "pageId": 32715,
+      "revId": 864345,
+      "sha1": "dcfcd0384f50d0dd71728ed8f706869729991369",
+      "revTimestamp": "2026-11-28T03:54:16Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

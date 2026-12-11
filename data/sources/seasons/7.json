@@ -1,0 +1,33 @@
+{
+  "season": 7,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Pearl Islands",
+      "pageId": 1837,
+      "revId": 863350,
+      "sha1": "f42876e28e7e6f38a7538d2e50df9e321da2983a",
+      "revTimestamp": "2026-11-24T01:17:53Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S7epguide",
+      "pageId": 32699,
+      "revId": 863283,
+      "sha1": "fe3f15b911cb16f0550ff25d530c37ff83ee4495",
+      "revTimestamp": "2026-11-23T21:01:37Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S7votetable",
+      "pageId": 32700,
+      "revId": 863184,
+      "sha1": "a62936920227ae47c08edea0f6dc30b23334dde3",
+      "revTimestamp": "2026-11-23T08:50:40Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

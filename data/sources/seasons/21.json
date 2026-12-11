@@ -1,0 +1,33 @@
+{
+  "season": 21,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Nicaragua",
+      "pageId": 2915,
+      "revId": 864732,
+      "sha1": "bdc5ae3938a763b1175896faccceb79288ffdd29",
+      "revTimestamp": "2026-11-30T21:38:08Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S21epguide",
+      "pageId": 33101,
+      "revId": 864764,
+      "sha1": "e57d8f66da2606cfadd6b1f7e4ccef1d2c945d7a",
+      "revTimestamp": "2026-12-01T07:02:03Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S21votetable",
+      "pageId": 33102,
+      "revId": 864770,
+      "sha1": "6dc40b37abb6a9962296f515d57691c9b783376c",
+      "revTimestamp": "2026-12-01T07:28:15Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 0
+  }
+}

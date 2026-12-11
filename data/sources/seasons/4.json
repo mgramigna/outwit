@@ -1,0 +1,33 @@
+{
+  "season": 4,
+  "pages": [
+    {
+      "role": "season",
+      "title": "Survivor: Marquesas",
+      "pageId": 1566,
+      "revId": 863319,
+      "sha1": "80ca73b9e9b0459bb7c99ef59b75fd5b91997a30",
+      "revTimestamp": "2026-11-23T23:03:42Z"
+    },
+    {
+      "role": "epguide",
+      "title": "Template:S4epguide",
+      "pageId": 32693,
+      "revId": 861864,
+      "sha1": "b97db1540c40aaa9a76b7e0c42c96507b5b277bb",
+      "revTimestamp": "2026-11-16T09:37:15Z"
+    },
+    {
+      "role": "votetable",
+      "title": "Template:S4votetable",
+      "pageId": 32694,
+      "revId": 863320,
+      "sha1": "10aa8e106cadae21cd14ef3c278e23fdd523902c",
+      "revTimestamp": "2026-11-23T23:04:09Z"
+    }
+  ],
+  "survivor": {
+    "sha": "4e571ca302e0d97f3d9028d6f38febc544600757",
+    "checkedThroughEpisode": 14
+  }
+}
