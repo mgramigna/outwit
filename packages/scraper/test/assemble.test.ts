@@ -682,6 +682,7 @@ const makePlainSeasonInput = (overrides?: {
     cast,
     episodes,
     hasReunionRow: false,
+    unairedEpisodes: [],
     voteTable,
   });
 
@@ -3845,6 +3846,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             cast,
             episodes,
             hasReunionRow: false,
+            unairedEpisodes: [],
             voteTable,
           }),
           seasonInfobox: withInfobox(base.seasonInfobox, {

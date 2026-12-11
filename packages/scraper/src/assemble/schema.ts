@@ -60,7 +60,8 @@ export const SeasonIssue = Schema.Union([
 
 export type SeasonIssue = typeof SeasonIssue.Type;
 
-export const SeasonNoticeKind = Schema.Literals(["billed_name_fallback"]);
+// `airing_season`: the Season has no Final Tribal Council yet; the notice says what that leaves out.
+export const SeasonNoticeKind = Schema.Literals(["billed_name_fallback", "airing_season"]);
 
 export type SeasonNoticeKind = typeof SeasonNoticeKind.Type;
 

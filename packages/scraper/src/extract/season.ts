@@ -39,6 +39,7 @@ export const extractSeasonTables = Effect.fn("Extract.extractSeasonTables")(func
     cast,
     episodes: guide.episodes,
     hasReunionRow: guide.hasReunionRow,
+    unairedEpisodes: guide.unairedEpisodes,
     voteTable,
   });
 });

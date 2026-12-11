@@ -806,6 +806,7 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
             ),
             episodes: base.tables.episodes,
             hasReunionRow: base.tables.hasReunionRow,
+            unairedEpisodes: base.tables.unairedEpisodes,
             voteTable: base.tables.voteTable,
           });
 

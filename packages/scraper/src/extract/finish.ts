@@ -34,12 +34,10 @@ const extractOrdinals = (listText: string): ReadonlyArray<number> => {
 const SWITCHED_RE = /^Switched(?: with (.+))?$/;
 
 const isUnsupportedFinishLine = (line: string): string | null => {
-  if (line === "Withdrew from Jury") {
-    return `Jury-change Finish line "${line}" is not supported yet`;
-  }
-
+  // The airing Season prints projected Finishes only in rows whose departure is still a placeholder,
+  // which extract skips; a placeholder anywhere else is a departure the source doesn't name.
   if (line === "Day TBD" || line === "TBD") {
-    return `Airing-season Finish line "${line}" is not supported yet`;
+    return `Placeholder Finish line "${line}" names no departure that has aired`;
   }
 
   return null;
@@ -215,6 +213,11 @@ const parseFinishBlock = Effect.fn("Extract.parseFinishBlock")(function* (
 
     if (line === "Removed from Jury") {
       events.push(FinishEvent.cases.removed_from_jury.make({}));
+      continue;
+    }
+
+    if (line === "Withdrew from Jury") {
+      events.push(FinishEvent.cases.withdrew_from_jury.make({}));
       continue;
     }
 

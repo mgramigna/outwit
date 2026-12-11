@@ -2541,3 +2541,169 @@ describe("extract: Redemption Island and Edge of Extinction", () => {
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
+
+describe("extract: the airing Season", () => {
+  it.effect(
+    "reads a blank Finish and Votes Against as still in the game, ignores the advantages column, and reads Withdrew from Jury",
+    () =>
+      Effect.gen(function* () {
+        const rows = yield* extractCastTable(
+          yield* readFixture("cast", "airing-season.html"),
+          castSource,
+        ).pipe(Effect.provide(TestLayer));
+
+        expect(
+          rows.map((row) => [row.name, row.finish.length, row.votesAgainst, row.tribes.length]),
+        ).toEqual([
+          ["Caleb Stone", 1, 2, 2],
+          ["Nadia Reid", 1, 3, 2],
+          ["Maya Lin", 0, 2, 2],
+          ["Devon Park", 0, null, 2],
+        ]);
+
+        expect(rows[1]?.finish).toEqual([
+          {
+            events: [{ kind: "voted_out", ordinal: 2 }, { kind: "withdrew_from_jury" }],
+            juryOrdinal: null,
+            day: 6,
+            raw: "2nd Voted Out / Withdrew from Jury / Day 6",
+          },
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("fails on a blank Votes Against for an Appearance with a Finish", () =>
+    Effect.gen(function* () {
+      const html = (yield* readFixture("cast", "airing-season.html")).replace(
+        "<td>3</td>",
+        "<td></td>",
+      );
+
+      yield* expectExtractError(
+        extractCastTable(html, castSource).pipe(Effect.provide(TestLayer)),
+        { kind: "invalid_cell", table: "cast", source: castSource, cellIncludes: "Votes Against" },
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "drops an unaired Episode whose departures are TBD placeholders, its Jury Vote rows, and the Aftershow row",
+    () =>
+      Effect.gen(function* () {
+        const guide = yield* extractEpisodeGuideTable(
+          yield* readFixture("epguide", "airing-season.html"),
+          epguideSource,
+        ).pipe(Effect.provide(TestLayer));
+
+        expect(
+          guide.episodes.map((episode) => [
+            episode.number,
+            episode.title,
+            episode.departures.map((departure) => departure.names),
+          ]),
+        ).toEqual([
+          [1, "First Tide", [["Caleb"]]],
+          [2, "Broken Compass", [["Nadia"]]],
+        ]);
+
+        expect(guide.unairedEpisodes).toEqual([3]);
+        expect(guide.hasReunionRow).toBe(true);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("fails when an Episode with departures follows an unaired one", () =>
+    Effect.gen(function* () {
+      const html = (yield* readFixture("epguide", "airing-season.html")).replaceAll(
+        "Caleb (2-1)",
+        "TBD (TBD)",
+      );
+
+      const error = yield* expectExtractError(
+        extractEpisodeGuideTable(html, epguideSource).pipe(Effect.provide(TestLayer)),
+        { kind: "invalid_cell", table: "epguide", source: epguideSource, cellIncludes: "ep 2" },
+      );
+
+      expect(error.detail).toContain("follows Episode 1");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("fails when one Episode mixes a named departure with a TBD placeholder", () =>
+    Effect.gen(function* () {
+      const html = (yield* readFixture("epguide", "airing-season.html")).replaceAll(
+        "TBD<br />(no vote)",
+        "Owen<br />(no vote)",
+      );
+
+      const error = yield* expectExtractError(
+        extractEpisodeGuideTable(html, epguideSource).pipe(Effect.provide(TestLayer)),
+        { kind: "invalid_cell", table: "epguide", source: epguideSource, cellIncludes: "ep 3" },
+      );
+
+      expect(error.detail).toContain("mixes named departures");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "drops the unaired TBD columns, so their TBD and {{TBA}} ballots are never read, and finds no jury block",
+    () =>
+      Effect.gen(function* () {
+        const voteTable = yield* extractVoteTable(
+          yield* readFixture("votetable", "airing-season.html"),
+          votetableSource,
+        ).pipe(Effect.provide(TestLayer));
+
+        expect(
+          voteTable.columns.map((column) => [
+            column.phaseLabel,
+            column.episode,
+            column.votedOut.text,
+            column.votedOut.page,
+            column.tally,
+            column.isJury,
+          ]),
+        ).toEqual([
+          ["Original Tribes", 1, "Caleb", "Caleb Stone", "2-1", false],
+          ["Merged Tribe", 2, "Nadia", "Nadia Reid", "3-1", false],
+        ]);
+
+        // Voters still in the game are unlinked short names; assemble resolves them by first name.
+        expect(voteTable.voters.map((voter) => [voter.name, voter.page])).toEqual([
+          ["Maya", null],
+          ["Devon", null],
+          ["Tessa", null],
+          ["Owen", null],
+          ["Nadia", null],
+          ["Caleb", null],
+        ]);
+
+        expect(
+          voteTable.voters.map((voter) => voter.cells.map((cells) => cells.map((c) => c.kind))),
+        ).toEqual([
+          [["vote"], ["vote"]],
+          [["absent"], ["vote"]],
+          [["vote"], ["vote"]],
+          [["absent"], ["vote"]],
+          [["absent"], ["vote"]],
+          [["vote"], ["out"]],
+        ]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("fails when a named Voted Out column follows a TBD placeholder column", () =>
+    Effect.gen(function* () {
+      const html = yield* readFixture("votetable", "airing-season.html");
+      const lastPlaceholder = html.lastIndexOf("<br />TBD");
+
+      const withNamedLastColumn = `${html.slice(0, lastPlaceholder)}<br />Owen${html.slice(
+        lastPlaceholder + "<br />TBD".length,
+      )}`;
+
+      const error = yield* expectExtractError(
+        extractVoteTable(withNamedLastColumn, votetableSource).pipe(Effect.provide(TestLayer)),
+        { kind: "invalid_cell", table: "votetable", source: votetableSource, cellIncludes: "ep 3" },
+      );
+
+      expect(error.detail).toContain("only trailing columns can be unaired");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+});

@@ -921,8 +921,11 @@ export const checkAgainstSurvivoR = (input: SurvivoRCheckInput): SurvivoRCheckRe
     });
   }
 
+  // Only a finished Season has a finale: while ours is airing, survivoR's last Episode is just the
+  // latest to air, even once survivoR has caught up with ours. A survivoR Winner still flags.
   if (
     complete &&
+    finalTribalCouncil !== null &&
     lastSurvivorEpisode !== undefined &&
     derivedSeason.finaleDate !== lastSurvivorEpisode.airDate
   ) {

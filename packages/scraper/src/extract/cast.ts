@@ -5,10 +5,9 @@ import { parseFinish } from "./finish.ts";
 import { expandTable, type GridCell, headerPaths } from "./grid.ts";
 import { CastLink, CastRow, CastTribeCell, type FinishBlock, type PageSource } from "./schema.ts";
 
-const UNSUPPORTED_CAST_HEADERS = new Set(["(Dis)advantages On Hand"]);
-
-// Blood vs. Water's pairs (S27, S29) are context with no field in the domain.
-const IGNORED_CAST_HEADERS = new Set(["Relationship"]);
+// Blood vs. Water's pairs (S27, S29) are context with no field in the domain. The airing Season's
+// "(Dis)advantages On Hand" lists idols and advantages, which are out of scope as records (#54).
+const IGNORED_CAST_HEADERS = new Set(["Relationship", "(Dis)advantages On Hand"]);
 
 const RETURN_STATUS_HEADERS = new Set(["Redemption Island Status", "Edge of Extinction Status"]);
 
@@ -224,17 +223,6 @@ const mapCastColumns = Effect.fn("Extract.mapCastColumns")(function* (
 
       votesCol = col;
       continue;
-    }
-
-    if (UNSUPPORTED_CAST_HEADERS.has(label)) {
-      return yield* new ExtractError({
-        kind: "unsupported_shape",
-        table: "cast",
-        page: source.page,
-        revId: source.revId,
-        cell: `header col ${col}`,
-        detail: `Optional cast column "${label}" is not supported in plain Seasons`,
-      });
     }
 
     return yield* new ExtractError({
@@ -727,11 +715,17 @@ export const extractCastTable = Effect.fn("Extract.extractCastTable")(function* 
 
     const finishCell = row[cols.finishCol];
 
-    const finish = yield* parseFinish(finishCell?.blocks ?? [], {
-      table: "cast",
-      source,
-      cell: `${rowTag} col ${cols.finishCol} (Finish)`,
-    });
+    // An airing Season leaves the Finish of an Appearance still in the game blank, so an empty
+    // Finish reads as no departure yet (`[]`). Assemble and the cross-checks fail it in a Season
+    // that has a Final Tribal Council, where everyone has a Finish.
+    const finish =
+      finishCell === undefined || finishCell.blocks.length === 0
+        ? []
+        : yield* parseFinish(finishCell.blocks, {
+            table: "cast",
+            source,
+            cell: `${rowTag} col ${cols.finishCol} (Finish)`,
+          });
 
     const returnStatus =
       cols.returnStatusCol === null
@@ -746,7 +740,11 @@ export const extractCastTable = Effect.fn("Extract.extractCastTable")(function* 
     const votesCell = row[cols.votesCol];
     const votesText = votesCell?.text.trim() ?? "";
 
-    if (!/^\d+$/.test(votesText)) {
+    // The airing Season may leave Votes Against blank for an Appearance still in the game; that
+    // reads as unknown (`null`), so the Votes Against check skips it, never as 0.
+    const isBlankStillInGameVotes = votesText === "" && finish.length === 0;
+
+    if (!isBlankStillInGameVotes && !/^\d+$/.test(votesText)) {
       return yield* new ExtractError({
         kind: "invalid_cell",
         table: "cast",
@@ -769,7 +767,7 @@ export const extractCastTable = Effect.fn("Extract.extractCastTable")(function* 
         tribes,
         finish,
         returnStatus,
-        votesAgainst: Number.parseInt(votesText, 10),
+        votesAgainst: isBlankStillInGameVotes ? null : Number.parseInt(votesText, 10),
       }),
     );
   }
