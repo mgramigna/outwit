@@ -8,7 +8,6 @@ import {
   CastawayLinkError,
   ExtractError,
   extractCastawayInfobox,
-  PageProperties,
   PageSource,
   runScraperCli,
   SeasonExtractedTables,
@@ -26,12 +25,12 @@ import {
   makeSeasonWithSharedPages,
   makeTribecolorPage,
   runWithTestClock,
+  servedParsoidHtml,
   textWebResponse,
 } from "./support/fake-wiki.ts";
 
 const SeasonManifestFromJson = Schema.fromJsonString(SeasonManifest);
 const SharedManifestFromJson = Schema.fromJsonString(SharedManifest);
-const PagePropertiesFromJson = Schema.fromJsonString(PageProperties);
 const SeasonExtractedTablesFromJson = Schema.fromJsonString(SeasonExtractedTables);
 const AuthoredCastawaysFromJson = Schema.fromJsonString(AuthoredCastawaysFile);
 const AuthoredSeasonFromJson = Schema.fromJsonString(AuthoredSeasonFile);
@@ -281,7 +280,7 @@ describe("scraper CLI", () => {
   );
 
   it.effect(
-    "fetch caches wikitext, Parsoid HTML, season and castaway properties, and Tribecolor content atomically, skips cached revisions, and never changes manifests",
+    "fetch caches wikitext, Parsoid HTML (with season and castaway infoboxes), and Tribecolor content atomically, skips cached revisions, and never changes manifests",
     () =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -335,56 +334,47 @@ describe("scraper CLI", () => {
           const [castawayA, castawayB] = fixture.castawayPages;
           const tribecolorRev = fixture.tribecolorPage;
 
-          for (const pageWithProps of [seasonRev!, castawayA!, castawayB!]) {
+          for (const pageWithInfobox of [seasonRev!, castawayA!, castawayB!]) {
             expect(
               yield* fs.readFileString(
-                path.join(env.cacheDir, String(pageWithProps.revId), "wikitext"),
+                path.join(env.cacheDir, String(pageWithInfobox.revId), "wikitext"),
               ),
-            ).toBe(pageWithProps.wikitext);
+            ).toBe(pageWithInfobox.wikitext);
 
             expect(
               yield* fs.readFileString(
-                path.join(env.cacheDir, String(pageWithProps.revId), "parsoid.html"),
+                path.join(env.cacheDir, String(pageWithInfobox.revId), "parsoid.html"),
               ),
-            ).toBe(pageWithProps.parsoidHtml);
+            ).toBe(servedParsoidHtml(pageWithInfobox));
 
-            const rawProps = yield* fs.readFileString(
-              path.join(env.cacheDir, String(pageWithProps.revId), "properties.json"),
-            );
-
-            const props = yield* Schema.decodeEffect(PagePropertiesFromJson)(rawProps);
-
-            expect(props).toEqual(pageWithProps.properties);
+            // Infobox values come from the Parsoid HTML; prop=properties is never fetched.
+            expect(
+              yield* fs.exists(
+                path.join(env.cacheDir, String(pageWithInfobox.revId), "properties.json"),
+              ),
+            ).toBe(false);
           }
 
-          // Decode cached castaway properties into birthDate (CalendarDate or null).
-          const rawPropsA = yield* fs.readFileString(
-            path.join(env.cacheDir, String(castawayA!.revId), "properties.json"),
-          );
-
-          const propsA = yield* Schema.decodeEffect(PagePropertiesFromJson)(rawPropsA);
-
+          // Decode the cached castaway HTML's infobox into birthDate (CalendarDate or null).
           const infoboxA = yield* extractCastawayInfobox(
-            propsA,
+            yield* fs.readFileString(
+              path.join(env.cacheDir, String(castawayA!.revId), "parsoid.html"),
+            ),
             PageSource.make({ page: castawayA!.title, revId: castawayA!.revId }),
           ).pipe(Effect.provide(env.layer));
 
           expect(infoboxA.birthDate).toBe("1984-06-14");
 
-          const rawPropsB = yield* fs.readFileString(
-            path.join(env.cacheDir, String(castawayB!.revId), "properties.json"),
-          );
-
-          const propsB = yield* Schema.decodeEffect(PagePropertiesFromJson)(rawPropsB);
-
           const infoboxB = yield* extractCastawayInfobox(
-            propsB,
+            yield* fs.readFileString(
+              path.join(env.cacheDir, String(castawayB!.revId), "parsoid.html"),
+            ),
             PageSource.make({ page: castawayB!.title, revId: castawayB!.revId }),
           ).pipe(Effect.provide(env.layer));
 
           expect(infoboxB.birthDate).toBeNull();
 
-          // Templates (epguide, votetable, Tribecolor) store wikitext and parsoid.html, no properties.json.
+          // Templates (epguide, votetable, Tribecolor) store wikitext and parsoid.html.
           for (const templateRev of [epguideRev!, votetableRev!, tribecolorRev]) {
             expect(
               yield* fs.readFileString(
@@ -1355,7 +1345,7 @@ describe("scraper CLI", () => {
   );
 
   it.effect(
-    "decoding cached castaway properties fails loudly on a malformed birthdate after fetch",
+    "decoding a cached castaway infobox fails loudly on a malformed birthdate after fetch",
     () =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -1392,15 +1382,13 @@ describe("scraper CLI", () => {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
 
-          const rawProps = yield* fs.readFileString(
-            path.join(env.cacheDir, String(badBirthdateCastaway.revId), "properties.json"),
+          const cachedHtml = yield* fs.readFileString(
+            path.join(env.cacheDir, String(badBirthdateCastaway.revId), "parsoid.html"),
           );
-
-          const props = yield* Schema.decodeEffect(PagePropertiesFromJson)(rawProps);
 
           const decodeExit = yield* Effect.exit(
             extractCastawayInfobox(
-              props,
+              cachedHtml,
               PageSource.make({
                 page: badBirthdateCastaway.title,
                 revId: badBirthdateCastaway.revId,
@@ -1500,30 +1488,11 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "== Castaways ==\nCrestfall cast",
               parsoidHtml: castHtml,
-              properties: {
-                infoboxes: JSON.stringify([
-                  {
-                    type: "infobox",
-                    data: [
-                      {
-                        type: "data",
-                        data: { source: "location", value: "Coral Atoll, Veridia" },
-                      },
-                      {
-                        type: "data",
-                        data: { source: "filmingdates", value: "March 1 – March 16, 2025" },
-                      },
-                      {
-                        type: "data",
-                        data: { source: "seasonrun", value: "May 1 – May 22, 2025" },
-                      },
-                      {
-                        type: "data",
-                        data: { source: "days", value: "16" },
-                      },
-                    ],
-                  },
-                ]),
+              infobox: {
+                location: "Coral Atoll, Veridia",
+                filmingdates: "March 1 – March 16, 2025",
+                seasonrun: "May 1 – May 22, 2025",
+                days: "16",
               },
             },
             {
@@ -1711,17 +1680,7 @@ describe("scraper CLI", () => {
             birthDateHtml: "February 29, 1985",
           });
 
-          const seasonInfoboxProps = {
-            infoboxes: JSON.stringify([
-              {
-                type: "infobox",
-                data: [
-                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
-                  { type: "data", data: { source: "days", value: "16" } },
-                ],
-              },
-            ]),
-          };
+          const seasonInfobox = { location: "Coral Atoll", days: "16" };
 
           const tribecolor = makeTribecolorPage();
 
@@ -1735,7 +1694,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "== Castaways ==\nS1",
               parsoidHtml: castHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S1epguide",
@@ -1764,7 +1723,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "== Castaways ==\nS2",
               parsoidHtml: castHtml.replaceAll("Caleb Stone", "Caleb Stone-Wright"),
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S2epguide",
@@ -1795,7 +1754,7 @@ describe("scraper CLI", () => {
               parsoidHtml: swapCastHtml
                 .replace("Sole Survivor", "Withdrew from Jury")
                 .replaceAll("Maya Lin", "Zane Mercer"),
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S3epguide",
@@ -1971,14 +1930,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "== Castaways ==\nS1",
               parsoidHtml: castHtml,
-              properties: {
-                infoboxes: JSON.stringify([
-                  {
-                    type: "infobox",
-                    data: [{ type: "data", data: { source: "days", value: "16" } }],
-                  },
-                ]),
-              },
+              infobox: { days: "16" },
             },
             {
               title: "Template:S1epguide",
@@ -2059,17 +2011,7 @@ describe("scraper CLI", () => {
             path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
           );
 
-          const seasonInfoboxProps = {
-            infoboxes: JSON.stringify([
-              {
-                type: "infobox",
-                data: [
-                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
-                  { type: "data", data: { source: "days", value: "16" } },
-                ],
-              },
-            ]),
-          };
+          const seasonInfobox = { location: "Coral Atoll", days: "16" };
 
           const castawaysV1 = [
             makeCastawayPage({ title: "Caleb Stone", pageId: 40101, revId: 401001 }),
@@ -2089,7 +2031,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "== Castaways ==\nS1",
               parsoidHtml: castHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S1epguide",
@@ -2163,7 +2105,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-16T12:00:00Z",
               wikitext: "== Castaways ==\nS2",
               parsoidHtml: castHtml.replaceAll("Devon Park", "Devon Park-Chen"),
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S2epguide",
@@ -2309,17 +2251,7 @@ describe("scraper CLI", () => {
             path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
           );
 
-          const seasonInfoboxProps = {
-            infoboxes: JSON.stringify([
-              {
-                type: "infobox",
-                data: [
-                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
-                  { type: "data", data: { source: "days", value: "16" } },
-                ],
-              },
-            ]),
-          };
+          const seasonInfobox = { location: "Coral Atoll", days: "16" };
 
           const castawaysV1 = [
             makeCastawayPage({ title: "Caleb Stone", pageId: 50101, revId: 501001 }),
@@ -2339,7 +2271,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "== Castaways ==\nS1",
               parsoidHtml: castHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S1epguide",
@@ -2543,17 +2475,7 @@ describe("scraper CLI", () => {
             path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
           );
 
-          const makeSeasonProps = (location: string) => ({
-            infoboxes: JSON.stringify([
-              {
-                type: "infobox",
-                data: [
-                  { type: "data", data: { source: "location", value: location } },
-                  { type: "data", data: { source: "days", value: "16" } },
-                ],
-              },
-            ]),
-          });
+          const makeSeasonInfobox = (location: string) => ({ location, days: "16" });
 
           const castawaysV1 = [
             makeCastawayPage({
@@ -2577,7 +2499,7 @@ describe("scraper CLI", () => {
             revTimestamp: "2026-11-15T12:00:00Z",
             wikitext: "== Castaways ==\nS1 v1",
             parsoidHtml: castHtml,
-            properties: makeSeasonProps("Coral Atoll"),
+            infobox: makeSeasonInfobox("Coral Atoll"),
           };
 
           const s1EpguideV1 = {
@@ -2656,7 +2578,7 @@ describe("scraper CLI", () => {
             revId: 610011,
             revTimestamp: "2026-11-20T12:00:00Z",
             wikitext: "== Castaways ==\nS1 v2",
-            properties: makeSeasonProps("Emerald Atoll"),
+            infobox: makeSeasonInfobox("Emerald Atoll"),
           };
 
           const calebV2 = makeCastawayPage({
@@ -2807,17 +2729,7 @@ describe("scraper CLI", () => {
             path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
           );
 
-          const makeSeasonProps = (location: string) => ({
-            infoboxes: JSON.stringify([
-              {
-                type: "infobox",
-                data: [
-                  { type: "data", data: { source: "location", value: location } },
-                  { type: "data", data: { source: "days", value: "16" } },
-                ],
-              },
-            ]),
-          });
+          const makeSeasonInfobox = (location: string) => ({ location, days: "16" });
 
           // Distinct cast for Season 1 (70101..70106) and Season 2/3 (70201..70206) so we can verify
           // Season 1's exclusive castaway pin & data stay untouched when Season 1 is kept.
@@ -2875,7 +2787,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "S1 v1",
               parsoidHtml: castHtml,
-              properties: makeSeasonProps("Coral Atoll"),
+              infobox: makeSeasonInfobox("Coral Atoll"),
             },
             {
               title: "Template:S1epguide",
@@ -2906,7 +2818,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "S2 v1",
               parsoidHtml: s2CastHtml,
-              properties: makeSeasonProps("Sunlit Cove"),
+              infobox: makeSeasonInfobox("Sunlit Cove"),
             },
             {
               title: "Template:S2epguide",
@@ -2937,7 +2849,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "S3 v1",
               parsoidHtml: s3BrokenCastHtml,
-              properties: makeSeasonProps("Gale Ridge"),
+              infobox: makeSeasonInfobox("Gale Ridge"),
             },
             {
               title: "Template:S3epguide",
@@ -3038,7 +2950,7 @@ describe("scraper CLI", () => {
             revId: 720011,
             revTimestamp: "2026-11-20T12:00:00Z",
             wikitext: "S2 v2 valid",
-            properties: makeSeasonProps("Sapphire Bay"),
+            infobox: makeSeasonInfobox("Sapphire Bay"),
           };
 
           const s3StillBrokenV2 = {
@@ -3239,17 +3151,7 @@ describe("scraper CLI", () => {
             path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
           );
 
-          const seasonInfoboxProps = {
-            infoboxes: JSON.stringify([
-              {
-                type: "infobox",
-                data: [
-                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
-                  { type: "data", data: { source: "days", value: "16" } },
-                ],
-              },
-            ]),
-          };
+          const seasonInfobox = { location: "Coral Atoll", days: "16" };
 
           const s2Castaways = [
             makeCastawayPage({ title: "Caleb Stone", pageId: 80101, revId: 801001 }),
@@ -3313,7 +3215,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "S1 v1",
               parsoidHtml: s1BlockedCastHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S1epguide",
@@ -3344,7 +3246,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "S2 v1",
               parsoidHtml: castHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S2epguide",
@@ -3604,17 +3506,7 @@ describe("scraper CLI", () => {
             path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
           );
 
-          const seasonInfoboxProps = {
-            infoboxes: JSON.stringify([
-              {
-                type: "infobox",
-                data: [
-                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
-                  { type: "data", data: { source: "days", value: "16" } },
-                ],
-              },
-            ]),
-          };
+          const seasonInfobox = { location: "Coral Atoll", days: "16" };
 
           const renameNonDevon = (html: string, suffix: string): string =>
             html
@@ -3683,7 +3575,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: `S${season} cast`,
               parsoidHtml: seasonCastHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: `Template:S${season}epguide`,
@@ -4026,17 +3918,7 @@ describe("scraper CLI", () => {
             path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
           );
 
-          const seasonInfoboxProps = {
-            infoboxes: JSON.stringify([
-              {
-                type: "infobox",
-                data: [
-                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
-                  { type: "data", data: { source: "days", value: "16" } },
-                ],
-              },
-            ]),
-          };
+          const seasonInfobox = { location: "Coral Atoll", days: "16" };
 
           const s1Castaways = [
             makeCastawayPage({ title: "Caleb Stone", pageId: 100101, revId: 1001001 }),
@@ -4056,7 +3938,7 @@ describe("scraper CLI", () => {
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "S1 v1",
               parsoidHtml: castHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S1epguide",

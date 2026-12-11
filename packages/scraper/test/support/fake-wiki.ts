@@ -52,9 +52,26 @@ export interface FakePageSpec {
   readonly wikitext: string;
   readonly parsoidHtml: string;
   readonly sha1Override?: string | undefined;
-  readonly properties?: Readonly<Record<string, Schema.Json>> | undefined;
+  // Portable infobox values by `data-source` key, served as an infobox ahead of `parsoidHtml`.
+  readonly infobox?: Readonly<Record<string, string>> | undefined;
   readonly templates?: ReadonlyArray<string> | undefined;
 }
+
+// An invented, minimal portable infobox: one `.pi-data` item per `data-source` key.
+export const renderPortableInfobox = (fields: Readonly<Record<string, string>>): string => {
+  const items = Object.entries(fields).map(
+    ([source, value]) =>
+      `<div class="pi-item pi-data" data-source="${source}"><h3 class="pi-data-label">${source}</h3><div class="pi-data-value">${value}</div></div>`,
+  );
+
+  return `<aside class="portable-infobox">${items.join("")}</aside>`;
+};
+
+// The Parsoid HTML the fake wiki serves (and so the revision cache stores) for a page.
+export const servedParsoidHtml = (page: FakePageSpec): string =>
+  page.infobox === undefined
+    ? page.parsoidHtml
+    : `${renderPortableInfobox(page.infobox)}${page.parsoidHtml}`;
 
 export interface FakeWikiState {
   readonly pagesByTitle: ReadonlyMap<string, FakePageSpec>;
@@ -215,48 +232,20 @@ export const makeCastawayPage = (options: {
   readonly birthDateHtml?: string | undefined;
   readonly ns?: number | undefined;
   readonly templates?: ReadonlyArray<string> | undefined;
-  readonly properties?: Readonly<Record<string, Schema.Json>> | undefined;
-}): FakePageSpec => {
-  const infoboxData =
-    options.birthDateHtml === undefined
-      ? []
-      : [
-          {
-            type: "group",
-            data: {
-              value: [
-                {
-                  type: "data",
-                  data: {
-                    label: "Born",
-                    source: "birthdate",
-                    value: options.birthDateHtml,
-                  },
-                },
-              ],
-            },
-          },
-        ];
-
-  return {
-    title: options.title,
-    pageId: options.pageId,
-    ns: options.ns ?? 0,
-    revId: options.revId,
-    revTimestamp: options.revTimestamp ?? "2026-11-15T11:30:00Z",
-    wikitext: `{{Contestant|name=${options.title}}}`,
-    parsoidHtml: `<section><p>${options.title}</p></section>`,
-    templates: options.templates ?? [CASTAWAY_INFOBOX_TEMPLATE],
-    properties: options.properties ?? {
-      infoboxes: JSON.stringify([
-        {
-          type: "infobox",
-          data: infoboxData,
-        },
-      ]),
-    },
-  };
-};
+  readonly infobox?: Readonly<Record<string, string>> | undefined;
+}): FakePageSpec => ({
+  title: options.title,
+  pageId: options.pageId,
+  ns: options.ns ?? 0,
+  revId: options.revId,
+  revTimestamp: options.revTimestamp ?? "2026-11-15T11:30:00Z",
+  wikitext: `{{Contestant|name=${options.title}}}`,
+  parsoidHtml: `<section><p>${options.title}</p></section>`,
+  templates: options.templates ?? [CASTAWAY_INFOBOX_TEMPLATE],
+  infobox:
+    options.infobox ??
+    (options.birthDateHtml === undefined ? {} : { birthdate: options.birthDateHtml }),
+});
 
 export const makeTribecolorPage = (options?: {
   readonly pageId?: number | undefined;
@@ -298,14 +287,7 @@ export const makeSeasonPages = (
       revTimestamp: "2026-11-15T12:00:00Z",
       wikitext: `== Castaways ==\nSeason ${season} cast`,
       parsoidHtml: makeCastTableHtml(castLinks),
-      properties: {
-        infoboxes: JSON.stringify([
-          {
-            type: "infobox",
-            data: [{ type: "data", data: { source: "days", value: "26" } }],
-          },
-        ]),
-      },
+      infobox: { days: "26" },
     },
     {
       title: `Template:S${season}epguide`,
@@ -674,23 +656,12 @@ export const handleMediaWikiApi = (
       });
     }
 
-    const prop = url.searchParams.get("prop") ?? "";
-    const props = prop.split("|");
-
-    const parsePayload = props.includes("properties")
-      ? {
-          title: page.title,
-          pageid: page.pageId,
-          revid: page.revId,
-          text: page.parsoidHtml,
-          properties: page.properties ?? {},
-        }
-      : {
-          title: page.title,
-          pageid: page.pageId,
-          revid: page.revId,
-          text: page.parsoidHtml,
-        };
+    const parsePayload = {
+      title: page.title,
+      pageid: page.pageId,
+      revid: page.revId,
+      text: servedParsoidHtml(page),
+    };
 
     return jsonWebResponse(request, { parse: parsePayload });
   }

@@ -12,15 +12,15 @@ import {
   extractTribecolor,
   extractVoteTable,
   HtmlParserLive,
-  PageProperties,
   PageSource,
   SeasonExtractedTables,
 } from "../src/index.ts";
+import { renderPortableInfobox } from "./support/fake-wiki.ts";
 
 const FIXTURES_DIR = new URL("./fixtures", import.meta.url).pathname;
 
 const readFixture = (
-  kind: "cast" | "epguide" | "votetable",
+  kind: "cast" | "epguide" | "infobox" | "votetable",
   name: string,
 ): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* () {
@@ -1922,31 +1922,72 @@ describe("extract: cast table link discovery", () => {
 
 const infoboxSource = PageSource.make({ page: "Caleb Stone", revId: 770001 });
 
-const propsWithBirthDate = (value: Schema.Json): PageProperties =>
-  PageProperties.make({
-    infoboxes: JSON.stringify([
-      {
-        type: "infobox",
-        data: [
-          {
-            type: "group",
-            data: {
-              value: [
-                {
-                  type: "data",
-                  data: {
-                    label: "Born",
-                    source: "birthdate",
-                    value,
-                  },
-                },
-              ],
-            },
-          },
-        ],
-      },
-    ]),
-  });
+const htmlWithBirthDate = (value: string): string =>
+  `<section>${renderPortableInfobox({ birthdate: value })}<p>Caleb Stone</p></section>`;
+
+describe("extract: infobox values from the Parsoid HTML", () => {
+  it.effect(
+    "reads season and castaway infobox values from .portable-infobox [data-source] items",
+    () =>
+      Effect.gen(function* () {
+        const seasonHtml = yield* readFixture("infobox", "season.html");
+        const castawayHtml = yield* readFixture("infobox", "castaway.html");
+
+        const season = yield* extractSeasonInfobox(seasonHtml, castSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(season).toEqual({
+          location: "Coral Atoll, Veridia",
+          filmingStart: "2025-03-01",
+          filmingEnd: "2025-03-16",
+          premiereDate: "2025-05-01",
+          finaleDate: "2025-05-22",
+          dayCount: 16,
+          survivors: 6,
+          episodes: 4,
+        });
+
+        // The castaway page's own "days" item and its second (returnee stats) infobox are ignored.
+        const castaway = yield* extractCastawayInfobox(castawayHtml, infoboxSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(castaway.birthDate).toBe("1983-04-12");
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("fails loudly on a season or castaway page with no portable infobox", () =>
+    Effect.gen(function* () {
+      const html = "<section><p>No infobox here.</p></section>";
+
+      yield* expectExtractError(
+        extractSeasonInfobox(html, castSource).pipe(Effect.provide(TestLayer)),
+        { kind: "table_not_found", table: "infobox", source: castSource, cellIncludes: "infobox" },
+      );
+
+      yield* expectExtractError(
+        extractCastawayInfobox(html, infoboxSource).pipe(Effect.provide(TestLayer)),
+        {
+          kind: "table_not_found",
+          table: "infobox",
+          source: infoboxSource,
+          cellIncludes: "infobox",
+        },
+      );
+    }),
+  );
+
+  it.effect("fails loudly on an infobox item with no value element", () =>
+    expectExtractError(
+      extractCastawayInfobox(
+        '<aside class="portable-infobox"><div class="pi-item pi-data" data-source="birthdate"><h3 class="pi-data-label">Born</h3></div></aside>',
+        infoboxSource,
+      ).pipe(Effect.provide(TestLayer)),
+      { kind: "invalid_cell", table: "infobox", source: infoboxSource, cellIncludes: "birthdate" },
+    ),
+  );
+});
 
 describe("extract: castaway infobox birthdate", () => {
   for (const scenario of [
@@ -1979,7 +2020,7 @@ describe("extract: castaway infobox birthdate", () => {
     it.effect(`decodes ${scenario.name} to CalendarDate`, () =>
       Effect.gen(function* () {
         const result = yield* extractCastawayInfobox(
-          propsWithBirthDate(scenario.raw),
+          htmlWithBirthDate(scenario.raw),
           infoboxSource,
         ).pipe(Effect.provide(TestLayer));
 
@@ -1988,41 +2029,11 @@ describe("extract: castaway infobox birthdate", () => {
     );
   }
 
-  it.effect("decodes birthdate nested inside a panel/section container", () =>
+  it.effect("decodes birthdate nested inside group sections", () =>
     Effect.gen(function* () {
-      const properties = PageProperties.make({
-        infoboxes: JSON.stringify([
-          {
-            type: "infobox",
-            data: [
-              {
-                type: "panel",
-                data: {
-                  value: [
-                    {
-                      type: "section",
-                      data: {
-                        label: "Bio",
-                        value: [
-                          {
-                            type: "data",
-                            data: {
-                              source: "birthdate",
-                              value: "October 9, 1987 (1987-10-09)",
-                            },
-                          },
-                        ],
-                      },
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        ]),
-      });
+      const html = `<aside class="portable-infobox"><section class="pi-item pi-group"><section><div class="pi-item pi-data" data-source="birthdate"><section><h3 class="pi-data-label">Born</h3><div class="pi-data-value">October 9, 1987 (1987-10-09)</div></section></div></section></section></aside>`;
 
-      const result = yield* extractCastawayInfobox(properties, infoboxSource).pipe(
+      const result = yield* extractCastawayInfobox(html, infoboxSource).pipe(
         Effect.provide(TestLayer),
       );
 
@@ -2030,26 +2041,17 @@ describe("extract: castaway infobox birthdate", () => {
     }),
   );
 
-  it.effect("returns null when birthdate or infoboxes is absent or empty", () =>
+  it.effect("returns null when the birthdate item is absent or empty", () =>
     Effect.gen(function* () {
-      const absentInfoboxes = yield* extractCastawayInfobox(
-        PageProperties.make({}),
-        infoboxSource,
-      ).pipe(Effect.provide(TestLayer));
-
-      expect(absentInfoboxes.birthDate).toBeNull();
-
       const absentField = yield* extractCastawayInfobox(
-        PageProperties.make({
-          infoboxes: JSON.stringify([{ type: "infobox", data: [] }]),
-        }),
+        `<section>${renderPortableInfobox({ hometown: "Portland, Oregon" })}</section>`,
         infoboxSource,
       ).pipe(Effect.provide(TestLayer));
 
       expect(absentField.birthDate).toBeNull();
 
       const emptyFootnoteOnly = yield* extractCastawayInfobox(
-        propsWithBirthDate('  <sup><a href="#cite_note-1">[1]</a></sup>  '),
+        htmlWithBirthDate('  <sup><a href="#cite_note-1">[1]</a></sup>  '),
         infoboxSource,
       ).pipe(Effect.provide(TestLayer));
 
@@ -2072,7 +2074,7 @@ describe("extract: castaway infobox birthdate", () => {
   ] as const) {
     it.effect(`fails loudly on malformed birthdate (${scenario.name})`, () =>
       expectExtractError(
-        extractCastawayInfobox(propsWithBirthDate(scenario.raw), infoboxSource).pipe(
+        extractCastawayInfobox(htmlWithBirthDate(scenario.raw), infoboxSource).pipe(
           Effect.provide(TestLayer),
         ),
         {
@@ -2084,48 +2086,17 @@ describe("extract: castaway infobox birthdate", () => {
       ),
     );
   }
-
-  it.effect("fails loudly when properties.infoboxes is malformed JSON", () =>
-    expectExtractError(
-      extractCastawayInfobox(PageProperties.make({ infoboxes: "{not-json" }), infoboxSource).pipe(
-        Effect.provide(TestLayer),
-      ),
-      {
-        kind: "invalid_cell",
-        table: "infobox",
-        source: infoboxSource,
-        cellIncludes: "infoboxes",
-      },
-    ),
-  );
 });
 
 describe("extract: season infobox", () => {
-  const propsWithSeasonFields = (fields: Readonly<Record<string, string>>): PageProperties =>
-    PageProperties.make({
-      infoboxes: JSON.stringify([
-        {
-          type: "infobox",
-          data: [
-            {
-              type: "group",
-              data: {
-                value: Object.entries(fields).map(([source, value]) => ({
-                  type: "data",
-                  data: { source, value },
-                })),
-              },
-            },
-          ],
-        },
-      ]),
-    });
+  const seasonHtmlWith = (fields: Readonly<Record<string, string>>): string =>
+    `<section>${renderPortableInfobox(fields)}<p>Survivor: Crestfall</p></section>`;
 
   it.effect(
     "extracts location, filming dates, season run, day count, survivors, and episodes with HTML cleanup",
     () =>
       Effect.gen(function* () {
-        const properties = propsWithSeasonFields({
+        const properties = seasonHtmlWith({
           location:
             '<a href="./Coral_Atoll">Coral Atoll</a>, <a href="./Veridia">Veridia</a><br />South Pacific<sup><a href="#cite_note-1">[1]</a></sup>',
           filmingdates: "March 13 – April 20, 2025<sup>[2]</sup>",
@@ -2155,7 +2126,7 @@ describe("extract: season infobox", () => {
   it.effect("supports same-month shorthand, open-ended airing ranges, and TBD/absent fields", () =>
     Effect.gen(function* () {
       const airing = yield* extractSeasonInfobox(
-        propsWithSeasonFields({
+        seasonHtmlWith({
           filmingdates: "March 13–29, 2025",
           seasonrun: "September 18, 2025 – present",
           days: "26 days",
@@ -2177,7 +2148,7 @@ describe("extract: season infobox", () => {
       });
 
       const tbd = yield* extractSeasonInfobox(
-        propsWithSeasonFields({
+        seasonHtmlWith({
           location: "TBD",
           filmingdates: "TBA",
           seasonrun: "TBD",
@@ -2199,7 +2170,7 @@ describe("extract: season infobox", () => {
         episodes: null,
       });
 
-      const empty = yield* extractSeasonInfobox(PageProperties.make({}), castSource).pipe(
+      const empty = yield* extractSeasonInfobox(seasonHtmlWith({}), castSource).pipe(
         Effect.provide(TestLayer),
       );
 
@@ -2221,7 +2192,7 @@ describe("extract: season infobox", () => {
     () =>
       Effect.gen(function* () {
         yield* expectExtractError(
-          extractSeasonInfobox(propsWithSeasonFields({ days: "0" }), castSource).pipe(
+          extractSeasonInfobox(seasonHtmlWith({ days: "0" }), castSource).pipe(
             Effect.provide(TestLayer),
           ),
           {
@@ -2233,7 +2204,7 @@ describe("extract: season infobox", () => {
         );
 
         yield* expectExtractError(
-          extractSeasonInfobox(propsWithSeasonFields({ survivors: "0" }), castSource).pipe(
+          extractSeasonInfobox(seasonHtmlWith({ survivors: "0" }), castSource).pipe(
             Effect.provide(TestLayer),
           ),
           {
@@ -2245,7 +2216,7 @@ describe("extract: season infobox", () => {
         );
 
         yield* expectExtractError(
-          extractSeasonInfobox(propsWithSeasonFields({ episodes: "many" }), castSource).pipe(
+          extractSeasonInfobox(seasonHtmlWith({ episodes: "many" }), castSource).pipe(
             Effect.provide(TestLayer),
           ),
           {
@@ -2259,10 +2230,9 @@ describe("extract: season infobox", () => {
         // Non-safe integers (> Number.MAX_SAFE_INTEGER) must fail with a typed ExtractError, never a Cause.Die defect.
         for (const field of ["days", "survivors", "episodes"] as const) {
           yield* expectExtractError(
-            extractSeasonInfobox(
-              propsWithSeasonFields({ [field]: "9007199254740992" }),
-              castSource,
-            ).pipe(Effect.provide(TestLayer)),
+            extractSeasonInfobox(seasonHtmlWith({ [field]: "9007199254740992" }), castSource).pipe(
+              Effect.provide(TestLayer),
+            ),
             {
               kind: "invalid_cell",
               table: "infobox",
@@ -2274,7 +2244,7 @@ describe("extract: season infobox", () => {
 
         yield* expectExtractError(
           extractSeasonInfobox(
-            propsWithSeasonFields({ filmingdates: "April 20, 2025 – March 13, 2025" }),
+            seasonHtmlWith({ filmingdates: "April 20, 2025 – March 13, 2025" }),
             castSource,
           ).pipe(Effect.provide(TestLayer)),
           {
@@ -2287,7 +2257,7 @@ describe("extract: season infobox", () => {
 
         yield* expectExtractError(
           extractSeasonInfobox(
-            propsWithSeasonFields({ seasonrun: "May 1, 2025 May 22, 2025" }),
+            seasonHtmlWith({ seasonrun: "May 1, 2025 May 22, 2025" }),
             castSource,
           ).pipe(Effect.provide(TestLayer)),
           {

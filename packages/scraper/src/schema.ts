@@ -59,14 +59,9 @@ export const SharedManifest = Schema.Struct({
 
 export interface SharedManifest extends Schema.Schema.Type<typeof SharedManifest> {}
 
-export const PageProperties = Schema.JsonObject;
-
-export type PageProperties = typeof PageProperties.Type;
-
 export const CacheRevisionStatus = Schema.Struct({
   hasWikitext: Schema.Boolean,
   hasParsoidHtml: Schema.Boolean,
-  hasProperties: Schema.Boolean,
 });
 
 export interface CacheRevisionStatus extends Schema.Schema.Type<typeof CacheRevisionStatus> {}
@@ -75,7 +70,6 @@ export const CachedRevision = Schema.Struct({
   revId: PositiveInt,
   wikitext: Schema.String,
   parsoidHtml: Schema.String,
-  properties: Schema.optionalKey(PageProperties),
 });
 
 export interface CachedRevision extends Schema.Schema.Type<typeof CachedRevision> {}

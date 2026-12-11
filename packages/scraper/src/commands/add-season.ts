@@ -125,9 +125,7 @@ export const addSeason = Effect.fn("Scraper.addSeason")(function* (
 
     seasonHtml = yield* cache.readParsoidHtml(seasonPage.revId);
   } else {
-    fetchedSeasonParse = yield* wikiClient.fetchParsoidHtml(seasonPage.revId, {
-      includeProperties: true,
-    });
+    fetchedSeasonParse = yield* wikiClient.fetchParsoidHtml(seasonPage.revId);
     seasonHtml = fetchedSeasonParse.parsoidHtml;
   }
 
@@ -274,10 +272,6 @@ export const addSeason = Effect.fn("Scraper.addSeason")(function* (
 
   if (fetchedSeasonParse !== undefined) {
     yield* cache.writeParsoidHtml(seasonPage.revId, fetchedSeasonParse.parsoidHtml);
-
-    if (fetchedSeasonParse.properties !== undefined) {
-      yield* cache.writeProperties(seasonPage.revId, fetchedSeasonParse.properties);
-    }
   }
 
   yield* Console.log(

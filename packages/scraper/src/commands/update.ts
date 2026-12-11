@@ -283,10 +283,9 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
     const status = yield* cache.status(seasonPage.revId);
 
     if (!status.hasParsoidHtml) {
-      yield* fetchRevisionTargets(
-        [{ revId: seasonPage.revId, sha1: seasonPage.sha1, needsProperties: true }],
-        { silent: true },
-      );
+      yield* fetchRevisionTargets([{ revId: seasonPage.revId, sha1: seasonPage.sha1 }], {
+        silent: true,
+      });
     } else if (status.hasWikitext) {
       yield* cache.verifyCachedWikitext(seasonPage.revId, seasonPage.sha1);
     }
@@ -585,7 +584,6 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
         seasonPageFetchTargets.push({
           revId: seasonPage.revId,
           sha1: seasonPage.sha1,
-          needsProperties: true,
         });
       }
     }
@@ -813,7 +811,6 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
       buildFetchTargets.push({
         revId: page.revId,
         sha1: page.sha1,
-        needsProperties: page.role === "season",
       });
     }
 
@@ -842,7 +839,6 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
     buildFetchTargets.push({
       revId: candidateTribecolorPin.revId,
       sha1: candidateTribecolorPin.sha1,
-      needsProperties: false,
     });
   }
 
@@ -853,7 +849,6 @@ export const updateDataset = Effect.fn("Scraper.updateDataset")(function* (
       buildFetchTargets.push({
         revId: pin.revId,
         sha1: pin.sha1,
-        needsProperties: true,
       });
     }
   }

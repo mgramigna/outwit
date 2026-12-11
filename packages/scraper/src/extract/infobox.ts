@@ -1,39 +1,13 @@
 import type { CalendarDate } from "@outwit/domain";
-import { Effect, Option, Predicate, Result, Schema } from "effect";
+import { Effect, Result } from "effect";
 import { ExtractError } from "../errors.ts";
 import { HtmlParser, type HtmlElement } from "../html/parser.ts";
-import type { PageProperties } from "../schema.ts";
 import {
   parseCalendarDateResult,
   parseDateRangeResult,
   parseStrictIsoDateResult,
 } from "./dates.ts";
 import { CastawayInfobox, type PageSource, SeasonInfobox } from "./schema.ts";
-
-const PortableInfoboxEntry = Schema.Struct({
-  type: Schema.String,
-  data: Schema.optionalKey(Schema.Array(Schema.Json)),
-});
-
-const PortableInfoboxListFromJson = Schema.fromJsonString(Schema.Array(PortableInfoboxEntry));
-
-const PortableInfoboxDataNode = Schema.Struct({
-  type: Schema.Literal("data"),
-  data: Schema.Struct({
-    source: Schema.String,
-    value: Schema.optionalKey(Schema.NullOr(Schema.Json)),
-  }),
-});
-
-const PortableInfoboxContainerNode = Schema.Struct({
-  data: Schema.Struct({
-    value: Schema.Array(Schema.Json),
-  }),
-});
-
-const PortableInfoboxArrayDataNode = Schema.Struct({
-  data: Schema.Array(Schema.Json),
-});
 
 const PLACEHOLDER_RE = /^(?:tbd|tba|n\/a|unknown|\?)$/i;
 
@@ -46,43 +20,10 @@ const normalizeWhitespace = (value: string): string =>
 const stripTrailingAge = (value: string): string =>
   value.replace(/\s*\(aged?\s+\d+\)\s*$/i, "").trim();
 
-const parseInfoboxFragment = Effect.fn("Extract.parseInfoboxFragment")(function* (
-  rawHtml: string,
-  source: PageSource,
-  cell: string,
-  brReplacement: string,
-): Effect.fn.Return<HtmlElement, ExtractError, HtmlParser> {
-  const parser = yield* HtmlParser;
-
-  const doc = yield* parser
-    .parseDocument(`<div data-outwit-infobox-root="1">${rawHtml}</div>`)
-    .pipe(
-      Effect.mapError(
-        (cause) =>
-          new ExtractError({
-            kind: "html_parse",
-            table: "infobox",
-            page: source.page,
-            revId: source.revId,
-            cell,
-            detail: cause.detail,
-            cause,
-          }),
-      ),
-    );
-
-  const root = doc.querySelector('[data-outwit-infobox-root="1"]');
-
-  if (root === null) {
-    return yield* new ExtractError({
-      kind: "html_parse",
-      table: "infobox",
-      page: source.page,
-      revId: source.revId,
-      cell,
-      detail: `Failed to locate parsed fragment root for ${cell}`,
-    });
-  }
+// A copy of one infobox value with footnotes dropped and line breaks replaced, so its text reads as
+// the value alone.
+const cleanInfoboxValue = (value: HtmlElement, brReplacement: string): HtmlElement => {
+  const root = value.clone();
 
   for (const sup of root.querySelectorAll("sup")) {
     sup.remove();
@@ -97,7 +38,7 @@ const parseInfoboxFragment = Effect.fn("Extract.parseInfoboxFragment")(function*
   }
 
   return root;
-});
+};
 
 const parseStrictIsoDate = Effect.fn("Extract.parseStrictIsoDate")(function* (
   text: string,
@@ -139,11 +80,11 @@ const parseWrittenOrIsoDate = Effect.fn("Extract.parseWrittenOrIsoDate")(functio
   return parsed.success;
 });
 
-const decodeBirthDateHtml = Effect.fn("Extract.decodeBirthDateHtml")(function* (
-  rawHtml: string,
+const decodeBirthDate = Effect.fn("Extract.decodeBirthDate")(function* (
+  value: HtmlElement,
   source: PageSource,
-): Effect.fn.Return<CalendarDate | null, ExtractError, HtmlParser> {
-  const root = yield* parseInfoboxFragment(rawHtml, source, "infobox birthdate", " ");
+): Effect.fn.Return<CalendarDate | null, ExtractError> {
+  const root = cleanInfoboxValue(value, " ");
   const bdayNodes = root.querySelectorAll(".bday");
 
   if (bdayNodes.length > 1) {
@@ -221,104 +162,73 @@ const decodeBirthDateHtml = Effect.fn("Extract.decodeBirthDateHtml")(function* (
   return yield* parseWrittenOrIsoDate(text, source);
 });
 
-const collectInfoboxValues = Effect.fn("Extract.collectInfoboxValues")(function* (
-  nodes: ReadonlyArray<Schema.Json>,
+// Every `.pi-data-value` of the page's portable infoboxes whose `data-source` key is wanted, in
+// document order. A page with no portable infobox fails: its facts would silently read as null.
+const readInfoboxValues = Effect.fn("Extract.readInfoboxValues")(function* (
+  html: string,
   allowedSources: ReadonlySet<string>,
   source: PageSource,
-  collected: Map<string, Array<string>>,
-): Effect.fn.Return<void, ExtractError> {
-  for (const node of nodes) {
-    const dataNode = Schema.decodeUnknownOption(PortableInfoboxDataNode)(node);
+): Effect.fn.Return<ReadonlyMap<string, ReadonlyArray<HtmlElement>>, ExtractError, HtmlParser> {
+  const parser = yield* HtmlParser;
 
-    if (Option.isSome(dataNode)) {
-      const key = dataNode.value.data.source.trim().toLowerCase();
-
-      if (allowedSources.has(key)) {
-        const rawValue = dataNode.value.data.value;
-
-        if (rawValue === undefined || rawValue === null) {
-          continue;
-        }
-
-        if (!Predicate.isString(rawValue)) {
-          return yield* new ExtractError({
-            kind: "invalid_cell",
-            table: "infobox",
-            page: source.page,
-            revId: source.revId,
-            cell: `infobox ${key}`,
-            detail: `Expected string value for infobox ${key}`,
-          });
-        }
-
-        const list = collected.get(key);
-
-        if (list === undefined) {
-          collected.set(key, [rawValue]);
-        } else {
-          list.push(rawValue);
-        }
-      }
-
-      continue;
-    }
-
-    // PortableInfobox nests data nodes inside group/panel/section containers via data.value arrays.
-    const containerNode = Schema.decodeUnknownOption(PortableInfoboxContainerNode)(node);
-
-    if (Option.isSome(containerNode)) {
-      yield* collectInfoboxValues(
-        containerNode.value.data.value,
-        allowedSources,
-        source,
-        collected,
-      );
-      continue;
-    }
-
-    const arrayDataNode = Schema.decodeUnknownOption(PortableInfoboxArrayDataNode)(node);
-
-    if (Option.isSome(arrayDataNode)) {
-      yield* collectInfoboxValues(arrayDataNode.value.data, allowedSources, source, collected);
-    }
-  }
-});
-
-const decodeInfoboxList = Effect.fn("Extract.decodeInfoboxList")(function* (
-  properties: PageProperties,
-  source: PageSource,
-): Effect.fn.Return<ReadonlyArray<Schema.Schema.Type<typeof PortableInfoboxEntry>>, ExtractError> {
-  const rawInfoboxes = properties["infoboxes"];
-
-  if (rawInfoboxes === undefined) {
-    return [];
-  }
-
-  if (!Predicate.isString(rawInfoboxes)) {
-    return yield* new ExtractError({
-      kind: "invalid_cell",
-      table: "infobox",
-      page: source.page,
-      revId: source.revId,
-      cell: "properties.infoboxes",
-      detail: "Expected properties.infoboxes to be a JSON string",
-    });
-  }
-
-  return yield* Schema.decodeEffect(PortableInfoboxListFromJson)(rawInfoboxes).pipe(
+  const doc = yield* parser.parseDocument(html).pipe(
     Effect.mapError(
       (cause) =>
         new ExtractError({
-          kind: "invalid_cell",
+          kind: "html_parse",
           table: "infobox",
           page: source.page,
           revId: source.revId,
-          cell: "properties.infoboxes",
-          detail: `Malformed PortableInfobox JSON in properties.infoboxes: ${cause.message}`,
+          cell: "document",
+          detail: cause.detail,
           cause,
         }),
     ),
   );
+
+  if (doc.querySelector(".portable-infobox") === null) {
+    return yield* new ExtractError({
+      kind: "table_not_found",
+      table: "infobox",
+      page: source.page,
+      revId: source.revId,
+      cell: "portable infobox",
+      detail: "Page has no portable infobox (.portable-infobox)",
+    });
+  }
+
+  const collected = new Map<string, Array<HtmlElement>>();
+
+  for (const item of doc.querySelectorAll(".portable-infobox [data-source]")) {
+    const key = item.getAttribute("data-source")?.trim().toLowerCase() ?? "";
+
+    if (!allowedSources.has(key)) {
+      continue;
+    }
+
+    const value = item.querySelector(".pi-data-value");
+
+    if (value === null) {
+      return yield* new ExtractError({
+        kind: "invalid_cell",
+        table: "infobox",
+        page: source.page,
+        revId: source.revId,
+        cell: `infobox ${key}`,
+        detail: `Infobox item "${key}" has no .pi-data-value`,
+      });
+    }
+
+    const list = collected.get(key);
+
+    if (list === undefined) {
+      collected.set(key, [value]);
+    } else {
+      list.push(value);
+    }
+  }
+
+  return collected;
 });
 
 const CASTAWAY_INFOBOX_SOURCES = new Set(["birthdate"]);
@@ -333,28 +243,15 @@ const SEASON_INFOBOX_SOURCES = new Set([
 ]);
 
 export const extractCastawayInfobox = Effect.fn("Extract.extractCastawayInfobox")(function* (
-  properties: PageProperties,
+  html: string,
   source: PageSource,
 ): Effect.fn.Return<CastawayInfobox, ExtractError, HtmlParser> {
-  const infoboxes = yield* decodeInfoboxList(properties, source);
-
-  if (infoboxes.length === 0) {
-    return CastawayInfobox.make({ birthDate: null });
-  }
-
-  const collected = new Map<string, Array<string>>();
-
-  for (const infobox of infoboxes) {
-    if (infobox.data !== undefined) {
-      yield* collectInfoboxValues(infobox.data, CASTAWAY_INFOBOX_SOURCES, source, collected);
-    }
-  }
-
-  const rawBirthDates = collected.get("birthdate") ?? [];
+  const collected = yield* readInfoboxValues(html, CASTAWAY_INFOBOX_SOURCES, source);
+  const birthDateValues = collected.get("birthdate") ?? [];
   let resolvedBirthDate: CalendarDate | null = null;
 
-  for (const rawValue of rawBirthDates) {
-    const parsed = yield* decodeBirthDateHtml(rawValue, source);
+  for (const value of birthDateValues) {
+    const parsed = yield* decodeBirthDate(value, source);
 
     if (parsed === null) {
       continue;
@@ -377,11 +274,8 @@ export const extractCastawayInfobox = Effect.fn("Extract.extractCastawayInfobox"
   return CastawayInfobox.make({ birthDate: resolvedBirthDate });
 });
 
-const decodeLocationHtml = Effect.fn("Extract.decodeLocationHtml")(function* (
-  rawHtml: string,
-  source: PageSource,
-): Effect.fn.Return<string | null, ExtractError, HtmlParser> {
-  const root = yield* parseInfoboxFragment(rawHtml, source, "infobox location", ", ");
+const decodeLocation = (value: HtmlElement): string | null => {
+  const root = cleanInfoboxValue(value, ", ");
 
   const text = normalizeWhitespace(root.textContent)
     .replace(/\s*,\s*/g, ", ")
@@ -394,17 +288,17 @@ const decodeLocationHtml = Effect.fn("Extract.decodeLocationHtml")(function* (
   }
 
   return text;
-});
+};
 
-const decodePositiveCountHtml = Effect.fn("Extract.decodePositiveCountHtml")(function* (
-  rawHtml: string,
+const decodePositiveCount = Effect.fn("Extract.decodePositiveCount")(function* (
+  value: HtmlElement,
   source: PageSource,
   field: "days" | "survivors" | "episodes",
   unitPattern: RegExp,
   label: string,
-): Effect.fn.Return<number | null, ExtractError, HtmlParser> {
+): Effect.fn.Return<number | null, ExtractError> {
   const cell = `infobox ${field}`;
-  const root = yield* parseInfoboxFragment(rawHtml, source, cell, " ");
+  const root = cleanInfoboxValue(value, " ");
   const text = normalizeWhitespace(root.textContent);
 
   if (text === "" || PLACEHOLDER_RE.test(text)) {
@@ -444,17 +338,16 @@ const DAYS_COUNT_RE = /^([1-9]\d*)(?:\s+days?)?$/i;
 const SURVIVORS_COUNT_RE = /^([1-9]\d*)(?:\s+(?:survivors?|castaways?))?$/i;
 const EPISODES_COUNT_RE = /^([1-9]\d*)(?:\s+episodes?)?$/i;
 
-const decodeDateRangeHtml = Effect.fn("Extract.decodeDateRangeHtml")(function* (
-  rawHtml: string,
+const decodeDateRange = Effect.fn("Extract.decodeDateRange")(function* (
+  value: HtmlElement,
   source: PageSource,
   field: "filmingdates" | "seasonrun",
 ): Effect.fn.Return<
   { readonly start: CalendarDate | null; readonly end: CalendarDate | null },
-  ExtractError,
-  HtmlParser
+  ExtractError
 > {
   const cell = `infobox ${field}`;
-  const root = yield* parseInfoboxFragment(rawHtml, source, cell, " ");
+  const root = cleanInfoboxValue(value, " ");
   const text = normalizeWhitespace(root.textContent);
   const parsed = parseDateRangeResult(text);
 
@@ -473,36 +366,15 @@ const decodeDateRangeHtml = Effect.fn("Extract.decodeDateRangeHtml")(function* (
 });
 
 export const extractSeasonInfobox = Effect.fn("Extract.extractSeasonInfobox")(function* (
-  properties: PageProperties,
+  html: string,
   source: PageSource,
 ): Effect.fn.Return<SeasonInfobox, ExtractError, HtmlParser> {
-  const infoboxes = yield* decodeInfoboxList(properties, source);
-
-  if (infoboxes.length === 0) {
-    return SeasonInfobox.make({
-      location: null,
-      filmingStart: null,
-      filmingEnd: null,
-      premiereDate: null,
-      finaleDate: null,
-      dayCount: null,
-      survivors: null,
-      episodes: null,
-    });
-  }
-
-  const collected = new Map<string, Array<string>>();
-
-  for (const infobox of infoboxes) {
-    if (infobox.data !== undefined) {
-      yield* collectInfoboxValues(infobox.data, SEASON_INFOBOX_SOURCES, source, collected);
-    }
-  }
+  const collected = yield* readInfoboxValues(html, SEASON_INFOBOX_SOURCES, source);
 
   let location: string | null = null;
 
-  for (const rawValue of collected.get("location") ?? []) {
-    const parsed = yield* decodeLocationHtml(rawValue, source);
+  for (const value of collected.get("location") ?? []) {
+    const parsed = decodeLocation(value);
 
     if (parsed === null) {
       continue;
@@ -524,14 +396,8 @@ export const extractSeasonInfobox = Effect.fn("Extract.extractSeasonInfobox")(fu
 
   let dayCount: number | null = null;
 
-  for (const rawValue of collected.get("days") ?? []) {
-    const parsed = yield* decodePositiveCountHtml(
-      rawValue,
-      source,
-      "days",
-      DAYS_COUNT_RE,
-      "day count",
-    );
+  for (const value of collected.get("days") ?? []) {
+    const parsed = yield* decodePositiveCount(value, source, "days", DAYS_COUNT_RE, "day count");
 
     if (parsed === null) {
       continue;
@@ -553,9 +419,9 @@ export const extractSeasonInfobox = Effect.fn("Extract.extractSeasonInfobox")(fu
 
   let survivors: number | null = null;
 
-  for (const rawValue of collected.get("survivors") ?? []) {
-    const parsed = yield* decodePositiveCountHtml(
-      rawValue,
+  for (const value of collected.get("survivors") ?? []) {
+    const parsed = yield* decodePositiveCount(
+      value,
       source,
       "survivors",
       SURVIVORS_COUNT_RE,
@@ -582,9 +448,9 @@ export const extractSeasonInfobox = Effect.fn("Extract.extractSeasonInfobox")(fu
 
   let episodes: number | null = null;
 
-  for (const rawValue of collected.get("episodes") ?? []) {
-    const parsed = yield* decodePositiveCountHtml(
-      rawValue,
+  for (const value of collected.get("episodes") ?? []) {
+    const parsed = yield* decodePositiveCount(
+      value,
       source,
       "episodes",
       EPISODES_COUNT_RE,
@@ -612,8 +478,8 @@ export const extractSeasonInfobox = Effect.fn("Extract.extractSeasonInfobox")(fu
   let filmingStart: CalendarDate | null = null;
   let filmingEnd: CalendarDate | null = null;
 
-  for (const rawValue of collected.get("filmingdates") ?? []) {
-    const parsed = yield* decodeDateRangeHtml(rawValue, source, "filmingdates");
+  for (const value of collected.get("filmingdates") ?? []) {
+    const parsed = yield* decodeDateRange(value, source, "filmingdates");
 
     if (parsed.start === null && parsed.end === null) {
       continue;
@@ -640,8 +506,8 @@ export const extractSeasonInfobox = Effect.fn("Extract.extractSeasonInfobox")(fu
   let premiereDate: CalendarDate | null = null;
   let finaleDate: CalendarDate | null = null;
 
-  for (const rawValue of collected.get("seasonrun") ?? []) {
-    const parsed = yield* decodeDateRangeHtml(rawValue, source, "seasonrun");
+  for (const value of collected.get("seasonrun") ?? []) {
+    const parsed = yield* decodeDateRange(value, source, "seasonrun");
 
     if (parsed.start === null && parsed.end === null) {
       continue;

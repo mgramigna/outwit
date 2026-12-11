@@ -48,8 +48,6 @@ const makePlainSeasonWikiPages = Effect.gen(function* () {
     }),
   );
 
-  const infobox = (source: string, value: string) => ({ type: "data", data: { source, value } });
-
   const seasonPages: ReadonlyArray<FakePageSpec> = [
     {
       title: "Survivor: Crestfall",
@@ -59,18 +57,11 @@ const makePlainSeasonWikiPages = Effect.gen(function* () {
       revTimestamp: "2026-11-15T12:00:00Z",
       wikitext: "== Castaways ==\nCrestfall cast",
       parsoidHtml: castHtml,
-      properties: {
-        infoboxes: JSON.stringify([
-          {
-            type: "infobox",
-            data: [
-              infobox("location", "Coral Atoll, Veridia"),
-              infobox("filmingdates", "March 1 – March 16, 2025"),
-              infobox("seasonrun", "May 1 – May 22, 2025"),
-              infobox("days", "16"),
-            ],
-          },
-        ]),
+      infobox: {
+        location: "Coral Atoll, Veridia",
+        filmingdates: "March 1 – March 16, 2025",
+        seasonrun: "May 1 – May 22, 2025",
+        days: "16",
       },
     },
     {

@@ -1,6 +1,6 @@
 import { PositiveInt } from "@outwit/domain";
 import { Schema } from "effect";
-import { PageProperties, Sha1Hex } from "../schema.ts";
+import { Sha1Hex } from "../schema.ts";
 
 export const WikiApiErrorEnvelope = Schema.Struct({
   error: Schema.Struct({
@@ -88,7 +88,6 @@ export const WikiParseResponse = Schema.Struct({
     pageid: PositiveInt,
     revid: PositiveInt,
     text: Schema.String,
-    properties: Schema.optionalKey(PageProperties),
   }),
 });
 
@@ -123,7 +122,6 @@ export const ParsedRevision = Schema.Struct({
   pageId: PositiveInt,
   title: Schema.NonEmptyString,
   parsoidHtml: Schema.String,
-  properties: Schema.optionalKey(PageProperties),
 });
 
 export interface ParsedRevision extends Schema.Schema.Type<typeof ParsedRevision> {}

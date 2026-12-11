@@ -47,10 +47,6 @@ import {
 // MediaWiki caps anonymous clients at 50 titles / pageids / revids per query (ADR 0005 / #37).
 export const WIKI_BATCH_LIMIT = 50;
 
-export interface FetchParsoidHtmlOptions {
-  readonly includeProperties?: boolean | undefined;
-}
-
 export interface ResolvePagesOptions {
   readonly checkTemplates?: ReadonlyArray<string> | undefined;
 }
@@ -67,10 +63,7 @@ export interface WikiClientInterface {
   readonly fetchWikitexts: (
     revIds: ReadonlyArray<number>,
   ) => Effect.Effect<ReadonlyMap<number, RevisionWikitext>, WikiClientError>;
-  readonly fetchParsoidHtml: (
-    revId: number,
-    options?: FetchParsoidHtmlOptions,
-  ) => Effect.Effect<ParsedRevision, WikiClientError>;
+  readonly fetchParsoidHtml: (revId: number) => Effect.Effect<ParsedRevision, WikiClientError>;
 }
 
 export class WikiClient extends Context.Service<WikiClient, WikiClientInterface>()(
@@ -900,18 +893,14 @@ export const WikiClientLive = Layer.effect(
 
     const fetchParsoidHtml = Effect.fn("WikiClient.fetchParsoidHtml")(function* (
       revId: number,
-      options?: FetchParsoidHtmlOptions,
     ): Effect.fn.Return<ParsedRevision, WikiClientError> {
-      const includeProperties = options?.includeProperties === true;
-      const prop = includeProperties ? "text|revid|properties" : "text|revid";
-
       const response = yield* requestJson(
         "api.php",
         {
           action: "parse",
           oldid: String(revId),
           parsoid: "1",
-          prop,
+          prop: "text|revid",
         },
         WikiParseResponse,
       );
@@ -920,23 +909,6 @@ export const WikiClientLive = Layer.effect(
         return yield* new WikiDecodeError({
           url: `${config.wikiBaseUrl}/api.php`,
           detail: `Requested oldid ${revId} but MediaWiki parsed revision ${response.parse.revid}`,
-        });
-      }
-
-      if (includeProperties && response.parse.properties === undefined) {
-        return yield* new WikiDecodeError({
-          url: `${config.wikiBaseUrl}/api.php`,
-          detail: `Requested properties for revision ${revId} but MediaWiki omitted parse.properties`,
-        });
-      }
-
-      if (includeProperties && response.parse.properties !== undefined) {
-        return ParsedRevision.make({
-          revId: response.parse.revid,
-          pageId: response.parse.pageid,
-          title: response.parse.title,
-          parsoidHtml: response.parse.text,
-          properties: response.parse.properties,
         });
       }
 

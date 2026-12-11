@@ -1,8 +1,8 @@
-import { Context, Effect, FileSystem, Layer, Path, Schema } from "effect";
+import { Context, Effect, FileSystem, Layer, Path } from "effect";
 import { ScraperConfig } from "./config.ts";
 import { CacheError, Sha1MismatchError } from "./errors.ts";
 import { sha1Hex, writeFileAtomic } from "./fs-utils.ts";
-import { CacheRevisionStatus, PageProperties } from "./schema.ts";
+import { CacheRevisionStatus } from "./schema.ts";
 
 export interface RevisionCacheInterface {
   readonly revisionDir: (revId: number) => string;
@@ -13,26 +13,17 @@ export interface RevisionCacheInterface {
   ) => Effect.Effect<void, CacheError | Sha1MismatchError>;
   readonly readWikitext: (revId: number) => Effect.Effect<string, CacheError>;
   readonly readParsoidHtml: (revId: number) => Effect.Effect<string, CacheError>;
-  readonly readProperties: (revId: number) => Effect.Effect<PageProperties, CacheError>;
   readonly writeWikitext: (
     revId: number,
     wikitext: string,
     expectedSha1: string,
   ) => Effect.Effect<void, CacheError | Sha1MismatchError>;
   readonly writeParsoidHtml: (revId: number, html: string) => Effect.Effect<void, CacheError>;
-  readonly writeProperties: (
-    revId: number,
-    properties: PageProperties,
-  ) => Effect.Effect<void, CacheError>;
 }
 
 export class RevisionCache extends Context.Service<RevisionCache, RevisionCacheInterface>()(
   "@outwit/scraper/RevisionCache",
 ) {}
-
-const PagePropertiesFromJson = Schema.fromJsonString(PageProperties);
-
-const PagePropertiesToPrettyJson = Schema.fromJsonString(PageProperties, { space: 2 });
 
 export const RevisionCacheLive = Layer.effect(
   RevisionCache,
@@ -46,9 +37,6 @@ export const RevisionCacheLive = Layer.effect(
     const wikitextPath = (revId: number): string => path.join(revisionDir(revId), "wikitext");
 
     const parsoidPath = (revId: number): string => path.join(revisionDir(revId), "parsoid.html");
-
-    const propertiesPath = (revId: number): string =>
-      path.join(revisionDir(revId), "properties.json");
 
     const exists = (revId: number, filePath: string): Effect.Effect<boolean, CacheError> =>
       fs.exists(filePath).pipe(
@@ -68,12 +56,10 @@ export const RevisionCacheLive = Layer.effect(
     ): Effect.fn.Return<CacheRevisionStatus, CacheError> {
       const hasWikitext = yield* exists(revId, wikitextPath(revId));
       const hasParsoidHtml = yield* exists(revId, parsoidPath(revId));
-      const hasProperties = yield* exists(revId, propertiesPath(revId));
 
       return CacheRevisionStatus.make({
         hasWikitext,
         hasParsoidHtml,
-        hasProperties,
       });
     });
 
@@ -120,34 +106,6 @@ export const RevisionCacheLive = Layer.effect(
             new CacheError({
               revId,
               operation: "read-parsoid",
-              detail: cause.message,
-              cause,
-            }),
-        ),
-      );
-    });
-
-    const readProperties = Effect.fn("RevisionCache.readProperties")(function* (
-      revId: number,
-    ): Effect.fn.Return<PageProperties, CacheError> {
-      const content = yield* fs.readFileString(propertiesPath(revId)).pipe(
-        Effect.mapError(
-          (cause) =>
-            new CacheError({
-              revId,
-              operation: "read-properties",
-              detail: cause.message,
-              cause,
-            }),
-        ),
-      );
-
-      return yield* Schema.decodeEffect(PagePropertiesFromJson)(content).pipe(
-        Effect.mapError(
-          (cause) =>
-            new CacheError({
-              revId,
-              operation: "decode-properties",
               detail: cause.message,
               cause,
             }),
@@ -202,45 +160,14 @@ export const RevisionCacheLive = Layer.effect(
       );
     });
 
-    const writeProperties = Effect.fn("RevisionCache.writeProperties")(function* (
-      revId: number,
-      properties: PageProperties,
-    ): Effect.fn.Return<void, CacheError> {
-      const json = yield* Schema.encodeEffect(PagePropertiesToPrettyJson)(properties).pipe(
-        Effect.mapError(
-          (cause) =>
-            new CacheError({
-              revId,
-              operation: "encode-properties",
-              detail: cause.message,
-              cause,
-            }),
-        ),
-      );
-
-      yield* writeFileAtomic(fs, path, propertiesPath(revId), `${json}\n`).pipe(
-        Effect.mapError(
-          (cause) =>
-            new CacheError({
-              revId,
-              operation: "write-properties",
-              detail: cause.message,
-              cause,
-            }),
-        ),
-      );
-    });
-
     return RevisionCache.of({
       revisionDir,
       status,
       verifyCachedWikitext,
       readWikitext,
       readParsoidHtml,
-      readProperties,
       writeWikitext,
       writeParsoidHtml,
-      writeProperties,
     });
   }),
 );

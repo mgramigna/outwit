@@ -2736,33 +2736,13 @@ describe("check stage findings and Acknowledgements in scraper build (Seam 3, #6
           path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
         );
 
-        const makeSeasonInfoboxProps = (survivors: string) => ({
-          infoboxes: JSON.stringify([
-            {
-              type: "infobox",
-              data: [
-                {
-                  type: "group",
-                  data: {
-                    value: [
-                      { type: "data", data: { source: "location", value: "Coral Atoll, Veridia" } },
-                      {
-                        type: "data",
-                        data: { source: "filmingdates", value: "March 1 – March 16, 2025" },
-                      },
-                      {
-                        type: "data",
-                        data: { source: "seasonrun", value: "May 1 – May 22, 2025" },
-                      },
-                      { type: "data", data: { source: "days", value: "16" } },
-                      { type: "data", data: { source: "survivors", value: survivors } },
-                      { type: "data", data: { source: "episodes", value: "4" } },
-                    ],
-                  },
-                },
-              ],
-            },
-          ]),
+        const makeSeasonInfobox = (survivors: string) => ({
+          location: "Coral Atoll, Veridia",
+          filmingdates: "March 1 – March 16, 2025",
+          seasonrun: "May 1 – May 22, 2025",
+          days: "16",
+          survivors,
+          episodes: "4",
         });
 
         const castawaySpecs = [
@@ -2785,7 +2765,7 @@ describe("check stage findings and Acknowledgements in scraper build (Seam 3, #6
                 revTimestamp: "2026-11-15T12:00:00Z",
                 wikitext: "== Castaways ==\nSeason 1",
                 parsoidHtml: cleanCastHtml,
-                properties: makeSeasonInfoboxProps("6"),
+                infobox: makeSeasonInfobox("6"),
               },
               {
                 title: "Template:S1epguide",
@@ -2813,7 +2793,7 @@ describe("check stage findings and Acknowledgements in scraper build (Seam 3, #6
                 revTimestamp: "2026-11-16T12:00:00Z",
                 wikitext: "== Castaways ==\nSeason 2",
                 parsoidHtml: s2CastHtml,
-                properties: makeSeasonInfoboxProps(s2Survivors),
+                infobox: makeSeasonInfobox(s2Survivors),
               },
               {
                 title: "Template:S2epguide",

@@ -17,7 +17,6 @@ import { WIKI_BATCH_LIMIT, WikiClient } from "../wiki/client.ts";
 export interface PinnedRevisionTarget {
   readonly revId: number;
   readonly sha1: string;
-  readonly needsProperties: boolean;
 }
 
 export interface FetchSummary {
@@ -50,14 +49,6 @@ const registerTarget = Effect.fn("Scraper.registerFetchTarget")(function* (
         expectedSha1: existing.sha1,
         actualSha1: target.sha1,
         source: "manifest",
-      });
-    }
-
-    if (target.needsProperties && !existing.needsProperties) {
-      targetsByRevId.set(target.revId, {
-        revId: existing.revId,
-        sha1: existing.sha1,
-        needsProperties: true,
       });
     }
 
@@ -102,7 +93,7 @@ export const fetchRevisionTargets = Effect.fn("Scraper.fetchRevisionTargets")(fu
       missingWikitext.push(target);
     }
 
-    const needsParse = !status.hasParsoidHtml || (target.needsProperties && !status.hasProperties);
+    const needsParse = !status.hasParsoidHtml;
 
     if (needsParse) {
       missingParse.push(target);
@@ -129,15 +120,9 @@ export const fetchRevisionTargets = Effect.fn("Scraper.fetchRevisionTargets")(fu
   }
 
   for (const target of missingParse) {
-    const parsed = yield* wikiClient.fetchParsoidHtml(target.revId, {
-      includeProperties: target.needsProperties,
-    });
+    const parsed = yield* wikiClient.fetchParsoidHtml(target.revId);
 
     yield* cache.writeParsoidHtml(target.revId, parsed.parsoidHtml);
-
-    if (target.needsProperties && parsed.properties !== undefined) {
-      yield* cache.writeProperties(target.revId, parsed.properties);
-    }
   }
 
   const summary: FetchSummary = {
@@ -186,7 +171,6 @@ export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (
       targets.push({
         revId: page.revId,
         sha1: page.sha1,
-        needsProperties: page.role === "season",
       });
     }
   }
@@ -196,7 +180,6 @@ export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (
       targets.push({
         revId: castaway.revId,
         sha1: castaway.sha1,
-        needsProperties: true,
       });
     }
 
@@ -204,7 +187,6 @@ export const fetchRevisions = Effect.fn("Scraper.fetchRevisions")(function* (
       targets.push({
         revId: template.revId,
         sha1: template.sha1,
-        needsProperties: false,
       });
     }
   }

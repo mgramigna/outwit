@@ -610,9 +610,9 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
       yield* cache.verifyCachedWikitext(pin.revId, pin.sha1);
     }
 
-    const properties = yield* cache.readProperties(pin.revId);
+    const html = yield* cache.readParsoidHtml(pin.revId);
     const source = PageSource.make({ page: pin.title, revId: pin.revId });
-    const parsed = yield* extractCastawayInfobox(properties, source).pipe(Effect.result);
+    const parsed = yield* extractCastawayInfobox(html, source).pipe(Effect.result);
 
     const outcome: Result.Result<CastawayFact, SourceIssue> = Result.isFailure(parsed)
       ? Result.fail(extractErrorToIssue(parsed.failure))
@@ -720,7 +720,6 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
     const seasonHtml = yield* readCachedHtml(seasonPage);
     const epguideHtml = yield* readCachedHtml(epguidePage);
     const votetableHtml = yield* readCachedHtml(votetablePage);
-    const seasonProperties = yield* cache.readProperties(seasonPage.revId);
 
     const seasonIssues: Array<SeasonIssue> = [];
 
@@ -747,7 +746,7 @@ export const runBuildPipeline = Effect.fn("Scraper.runBuildPipeline")(function* 
       Effect.result,
     );
 
-    const seasonInfoboxResult = yield* extractSeasonInfobox(seasonProperties, seasonSource).pipe(
+    const seasonInfoboxResult = yield* extractSeasonInfobox(seasonHtml, seasonSource).pipe(
       Effect.result,
     );
 

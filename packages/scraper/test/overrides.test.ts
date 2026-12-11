@@ -2923,17 +2923,7 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
             path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
           );
 
-          const seasonInfoboxProps = {
-            infoboxes: JSON.stringify([
-              {
-                type: "infobox",
-                data: [
-                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
-                  { type: "data", data: { source: "days", value: "16" } },
-                ],
-              },
-            ]),
-          };
+          const seasonInfobox = { location: "Coral Atoll", days: "16" };
 
           const castaways = [
             makeCastawayPage({
@@ -2959,7 +2949,7 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "== Castaways ==\nS1",
               parsoidHtml: castHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S1epguide",
@@ -2990,7 +2980,7 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
               revTimestamp: "2026-11-15T13:00:00Z",
               wikitext: "== Castaways ==\nS2",
               parsoidHtml: castHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S2epguide",
@@ -3174,17 +3164,7 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
             path.join(FIXTURES_DIR, "votetable", "plain-season.html"),
           );
 
-          const seasonInfoboxProps = {
-            infoboxes: JSON.stringify([
-              {
-                type: "infobox",
-                data: [
-                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
-                  { type: "data", data: { source: "days", value: "16" } },
-                ],
-              },
-            ]),
-          };
+          const seasonInfobox = { location: "Coral Atoll", days: "16" };
 
           const castaways = [
             makeCastawayPage({
@@ -3210,7 +3190,7 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "== Castaways ==\nS1",
               parsoidHtml: castHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S1epguide",
@@ -3241,7 +3221,7 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
               revTimestamp: "2026-11-15T13:00:00Z",
               wikitext: "== Castaways ==\nS2",
               parsoidHtml: castHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S2epguide",
@@ -3493,17 +3473,7 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
             '<a href="./Broken_Caleb_Link" title="Broken Caleb Link">',
           );
 
-          const seasonInfoboxProps = {
-            infoboxes: JSON.stringify([
-              {
-                type: "infobox",
-                data: [
-                  { type: "data", data: { source: "location", value: "Coral Atoll" } },
-                  { type: "data", data: { source: "days", value: "16" } },
-                ],
-              },
-            ]),
-          };
+          const seasonInfobox = { location: "Coral Atoll", days: "16" };
 
           const castaways = [
             makeCastawayPage({ title: "Caleb Stone", pageId: 80101, revId: 801001 }),
@@ -3523,7 +3493,7 @@ describe("Overrides blast radius and reporting in scraper build (Seam 3)", () =>
               revTimestamp: "2026-11-15T12:00:00Z",
               wikitext: "== Castaways ==\nS1",
               parsoidHtml: castHtml,
-              properties: seasonInfoboxProps,
+              infobox: seasonInfobox,
             },
             {
               title: "Template:S1epguide",
