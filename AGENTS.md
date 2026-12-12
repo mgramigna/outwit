@@ -3,8 +3,9 @@
 Outwit is a Survivor (the TV show) HTTP API, written in TypeScript + Effect. This repo is a **greenfield** rewrite of
 [mgramigna/outwit-legacy](https://github.com/mgramigna/outwit-legacy) (see `references.toml` → `examples.outwit`).
 
-**Greenfield, not a port.** There are no users and nothing is public, so there is no compatibility to keep: routes,
-response shapes, IDs, domain models, and naming are all open, and breaking changes are free. Design from the decisions
+**Greenfield, not a port.** The repo and the API are public, but there are no known users yet, so there is no
+compatibility to keep: routes, response shapes, IDs, domain models, and naming are all open, and breaking changes are
+free. Everything committed or written in issues and PRs is public too. Design from the decisions
 recorded in this repo (`GLOSSARY.md`, `docs/adr/`, the wayfinder map), never by porting the original. Read the original
 only to answer a specific question (e.g. "what Survivor edge cases did it hit?"); never copy its code, schemas, or route
 layout as a default, and never justify a design with "the original did it this way".
