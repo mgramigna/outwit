@@ -11,50 +11,6 @@
   ],
   "acknowledgements": [
     {
-      "check": "votes_against_vs_votes",
-      "subject": {
-        "kind": "castaway",
-        "wikiPageId": 219445
-      },
-      "ours": 5,
-      "other": 6,
-      "revision": 865811,
-      "reason": "Survivor 51 @ rev 865811, cast row 15 (Carter Krull) Votes Against reads 6, which counts every ballot cast against Carter, nullified ones included. Template:S51votetable @ rev 865706 has 5 counted ballot(s) plus 1 struck through as nullified at the Episode 8 Double Duo council, where an idol negated every pair ballot (tally 1-0-0): row 6 (Jelly) col 13 (ep 8), \"Cristian & Carter\". A pair ballot counts once against each member of the pair, on the wiki and in our Votes Against. Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
-    },
-    {
-      "check": "votes_against_vs_votes",
-      "subject": {
-        "kind": "castaway",
-        "wikiPageId": 219446
-      },
-      "ours": 4,
-      "other": 5,
-      "revision": 865811,
-      "reason": "Survivor 51 @ rev 865811, cast row 16 (Cristian Chavez) Votes Against reads 5, which counts every ballot cast against Cristian, nullified ones included. Template:S51votetable @ rev 865706 has 4 counted ballot(s) plus 1 struck through as nullified at the Episode 8 Double Duo council, where an idol negated every pair ballot (tally 1-0-0): row 6 (Jelly) col 13 (ep 8), \"Cristian & Carter\". A pair ballot counts once against each member of the pair, on the wiki and in our Votes Against. Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
-    },
-    {
-      "check": "votes_against_vs_votes",
-      "subject": {
-        "kind": "castaway",
-        "wikiPageId": 219447
-      },
-      "ours": 2,
-      "other": 10,
-      "revision": 865811,
-      "reason": "Survivor 51 @ rev 865811, cast row 18 (Devin Way) Votes Against reads 10, which counts every ballot cast against Devin, nullified ones included. Template:S51votetable @ rev 865706 has 2 counted ballot(s) plus 8 struck through as nullified at the Episode 8 Double Duo council, where an idol negated every pair ballot (tally 1-0-0): row 5 (Eric), row 8 (Mike), row 9 (Sharonda), row 10 (Thien An), row 12 (Carter), row 13 (Maggie), row 14 (Lewis), row 16 (Kilby) col 13 (ep 8), each \"Devin & Jelly\". A pair ballot counts once against each member of the pair, on the wiki and in our Votes Against. Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
-    },
-    {
-      "check": "votes_against_vs_votes",
-      "subject": {
-        "kind": "castaway",
-        "wikiPageId": 219450
-      },
-      "ours": 1,
-      "other": 9,
-      "revision": 865811,
-      "reason": "Survivor 51 @ rev 865811, cast row 20 (Jelly Loblack) Votes Against reads 9, which counts every ballot cast against Jelly, nullified ones included. Template:S51votetable @ rev 865706 has 1 counted ballot(s) plus 8 struck through as nullified at the Episode 8 Double Duo council, where an idol negated every pair ballot (tally 1-0-0): row 5 (Eric), row 8 (Mike), row 9 (Sharonda), row 10 (Thien An), row 12 (Carter), row 13 (Maggie), row 14 (Lewis), row 16 (Kilby) col 13 (ep 8), each \"Devin & Jelly\". A pair ballot counts once against each member of the pair, on the wiki and in our Votes Against. Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
-    },
-    {
       "check": "survivor_phases",
       "subject": {
         "kind": "season"

@@ -157,7 +157,7 @@ describe("extract: cast table", () => {
 
         // Footnote <sup> on Votes Against was removed from the DOM before reading text.
         expect(rows[5]?.page).toBe("Maya Lin");
-        expect(rows[5]?.votesAgainst).toBe(0);
+        expect(rows[5]?.votesAgainst).toBe(1);
         expect(rows[5]?.finish).toEqual([
           {
             events: [{ kind: "sole_survivor" }],

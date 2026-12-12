@@ -38,17 +38,6 @@
       "reason": "Survivor: Blood vs. Water @ rev 865671, cast row 10 (Laura Boneham) Redemption Island Status reads \"Switched / Day 1\" then \"8th Eliminated / Day 19\". We model her Day 1 return as a switched Return (from Rupert's \"Switched with Laura B.\" Finish, Template:S27epguide @ rev 862913, episode 1), which this check reads as \"returnee\" with no ordinal. On Day 19 (Template:S27epguide @ rev 862913, episode 8, Redemption Island columns) John Cody and Laura Boneham lost the same three-way duel, so that shared Eliminated cell carries ordinals 7 and 8. The cast table gives her only 8th. Same events, recorded differently."
     },
     {
-      "check": "votes_against_vs_votes",
-      "subject": {
-        "kind": "castaway",
-        "wikiPageId": 1942
-      },
-      "ours": 4,
-      "other": 6,
-      "revision": 865671,
-      "reason": "Survivor: Blood vs. Water @ rev 865671, cast row 19 (Gervase Peterson) Votes Against reads 6, which counts every ballot cast against Gervase, nullified ones included. Template:S27votetable @ rev 861009 has 4 counted ballots plus 2 struck through as nullified (the tally shows them as 0): row 7 (Tina) col 23 (ep 14); row 8 (Ciera) col 23 (ep 14). Our Votes Against count only non-nullified ballots, so the difference is the struck ballots, not a missing vote."
-    },
-    {
       "check": "survivor_tribe_memberships",
       "subject": {
         "kind": "castaway",

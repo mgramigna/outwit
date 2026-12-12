@@ -38,17 +38,13 @@ import { CheckFinding, type InternalCheckName, WikiFindingSource } from "./schem
 import { checkAgainstSurvivoR } from "./survivor.ts";
 import { expandVotesPerTarget } from "./votes.ts";
 
-export const countNonNullifiedVotesAgainst = (
+export const countVotesAgainst = (
   councils: ReadonlyArray<TribalCouncil>,
 ): ReadonlyMap<AppearanceId, number> => {
   const counts = new Map<AppearanceId, number>();
 
   for (const council of councils) {
     for (const entry of expandVotesPerTarget(council.votes)) {
-      if (entry.nullified) {
-        continue;
-      }
-
       counts.set(entry.targetId, (counts.get(entry.targetId) ?? 0) + 1);
     }
   }
@@ -649,7 +645,7 @@ const formatVoteTableExitCell = (
   return cellsByPageId;
 };
 
-const collectNonNullifiedBallotCellsByPageId = (
+const collectBallotCellsByPageId = (
   voteTable: SeasonExtractedTables["voteTable"],
   nameIndex: SeasonNameIndex<number>,
   normalizedPageIdByTitle: ReadonlyMap<string, number>,
@@ -670,7 +666,7 @@ const collectNonNullifiedBallotCellsByPageId = (
       for (let slotIndex = 0; slotIndex < slot.length; slotIndex++) {
         const cell = slot[slotIndex]!;
 
-        if (cell.kind !== "vote" || cell.nullified) {
+        if (cell.kind !== "vote") {
           continue;
         }
 
@@ -838,7 +834,7 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
     castawayByPageId,
   );
 
-  const nonNullifiedBallotCellsByPageId = collectNonNullifiedBallotCellsByPageId(
+  const ballotCellsByPageId = collectBallotCellsByPageId(
     tables.voteTable,
     nameIndex,
     normalizedPageIdByTitle,
@@ -1281,11 +1277,9 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
     }
   }
 
-  // 3. Votes Against against non-nullified Votes per target (uses the Double Duo pair-ballot
-  // convention in `countNonNullifiedVotesAgainst`: +1 per non-nullified target, 0 when nullified).
-  const nonNullifiedVotesByAppearanceId = countNonNullifiedVotesAgainst(
-    derivedSeason.tribalCouncils,
-  );
+  // 3. The wiki's Votes Against counts every ballot naming the target, even when an idol
+  // nullified it for the Tribal Council tally.
+  const votesByAppearanceId = countVotesAgainst(derivedSeason.tribalCouncils);
 
   for (const appearance of derivedSeason.appearances) {
     const castaway = castawayByAppearanceId.get(appearance.id);
@@ -1301,15 +1295,15 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
       continue;
     }
 
-    const oursVotes = nonNullifiedVotesByAppearanceId.get(appearance.id) ?? 0;
+    const oursVotes = votesByAppearanceId.get(appearance.id) ?? 0;
 
     if (oursVotes !== castRow.votesAgainst) {
-      const ballotCells = nonNullifiedBallotCellsByPageId.get(castaway.wikiPageId);
+      const ballotCells = ballotCellsByPageId.get(castaway.wikiPageId);
 
       const oursCell =
         ballotCells !== undefined && ballotCells.length > 0
           ? ballotCells.join("; ")
-          : "no non-nullified ballots in vote table";
+          : "no ballots in vote table";
 
       findings.push(
         makeFinding({

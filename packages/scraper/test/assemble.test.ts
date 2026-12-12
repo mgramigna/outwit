@@ -257,7 +257,7 @@ const makePlainSeasonInput = (overrides?: {
         }),
       ],
       returnStatus: null,
-      votesAgainst: 0,
+      votesAgainst: 1,
     }),
   ];
 
@@ -2100,7 +2100,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             votesAgainst: 2,
           }),
           base.tables.cast[4]!,
-          base.tables.cast[5]!,
+          CastRow.make({ ...base.tables.cast[5]!, votesAgainst: 0 }),
         ];
 
         const episodes: ReadonlyArray<EpisodeRow> = [
@@ -2361,7 +2361,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "2nd Voted Out / Day 6",
               }),
             ],
-            votesAgainst: 2,
+            votesAgainst: 4,
           }),
           CastRow.make({
             ...base.tables.cast[2]!,
@@ -2396,7 +2396,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
           base.tables.cast[4]!,
           CastRow.make({
             ...base.tables.cast[5]!,
-            votesAgainst: 3,
+            votesAgainst: 6,
           }),
         ];
 
@@ -3514,7 +3514,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
               }),
             ],
             returnStatus: null,
-            votesAgainst: 0,
+            votesAgainst: 1,
           }),
           CastRow.make({
             row: 8,
@@ -3537,7 +3537,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
               }),
             ],
             returnStatus: null,
-            votesAgainst: 3,
+            votesAgainst: 4,
           }),
         ];
 
@@ -5060,7 +5060,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
                 raw: "Eliminated / 2nd Jury Member / Day 15",
               }),
             ],
-            votesAgainst: 0,
+            votesAgainst: 1,
           }),
           CastRow.make({
             ...base.tables.cast[4]!,
@@ -5068,11 +5068,11 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
               tribeCell("Original", "kestrel", "Kestrel"),
               tribeCell("Merged", "vespera", "Vespera"),
             ],
-            votesAgainst: 0,
+            votesAgainst: 5,
           }),
           CastRow.make({
             ...base.tables.cast[5]!,
-            votesAgainst: 0,
+            votesAgainst: 2,
           }),
         ];
 
