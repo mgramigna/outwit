@@ -37,6 +37,105 @@
       ],
       "revision": 861125,
       "reason": "The sources differ only on Rick Devens's revote ballot: Cirie Fields on the wiki, Emily Flippen in survivoR vote_history @ 4e571ca. Template:S50votetable @ rev 861125 and Template:S50epguide @ rev 860316 both print the revote as 4-2, which needs Rick's vote on Cirie; survivoR's ballots would make it 5-1. True Dork Times' Episode 11 boxscore (truedorktimes.com/s50/boxscores/e11.htm) also lists Cirie's two revote votes as Emily's and Rick's."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 211235
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Kalo"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Cila"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Manulevu"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Kalo"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Cila"]
+        }
+      ],
+      "revision": 864617,
+      "reason": "survivoR tribe_mapping @ 4e571ca prints \"Mergatory\" instead of a Tribe for all 17 castaways in Episode 6, so it has no merged Tribe for Kamilla Karthigesu, who left in it. Survivor 50 @ rev 864617 says the Tribes merged into Manulevu on Day 12, the day before the Blood Moon councils, and its cast table and Kamilla Karthigesu's own page (rev 865547) put them on Manulevu. True Dork Times' Episode 6 recap (truedorktimes.com/s50/recaps/e6.htm) also calls Day 12 \"the one actually merged day\"."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 210154
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Vatu"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Kalo"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Manulevu"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Vatu"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Kalo"]
+        }
+      ],
+      "revision": 864617,
+      "reason": "survivoR tribe_mapping @ 4e571ca prints \"Mergatory\" instead of a Tribe for all 17 castaways in Episode 6, so it has no merged Tribe for Genevieve Mushaluk, who left in it. Survivor 50 @ rev 864617 says the Tribes merged into Manulevu on Day 12, the day before the Blood Moon councils, and its cast table and Genevieve Mushaluk's own page (rev 865522) put them on Manulevu. True Dork Times' Episode 6 recap (truedorktimes.com/s50/recaps/e6.htm) also calls Day 12 \"the one actually merged day\"."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 1704
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Vatu"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Kalo"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Manulevu"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Vatu"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Kalo"]
+        }
+      ],
+      "revision": 864617,
+      "reason": "survivoR tribe_mapping @ 4e571ca prints \"Mergatory\" instead of a Tribe for all 17 castaways in Episode 6, so it has no merged Tribe for Colby Donaldson, who left in it. Survivor 50 @ rev 864617 says the Tribes merged into Manulevu on Day 12, the day before the Blood Moon councils, and its cast table and Colby Donaldson's own page (rev 865394) put them on Manulevu. True Dork Times' Episode 6 recap (truedorktimes.com/s50/recaps/e6.htm) also calls Day 12 \"the one actually merged day\"."
     }
   ]
 }
