@@ -12,6 +12,19 @@ import { TribesApi } from "./tribes/api.ts";
 const API_DESCRIPTION = [
   "Read-only HTTP API for US _Survivor_ data: seasons, castaways, appearances, episodes, tribes, phases, tribal councils, and final tribal councils.",
   "",
+  "## Season numbers",
+  "",
+  "Wherever a path takes a Season's ID, it also takes the Season's number: `/api/v1/seasons/45/episodes`.",
+  "",
+  "## Lists",
+  "",
+  "List endpoints return `{ data, nextCursor }` and share these rules:",
+  "",
+  "- **Filters:** comma-separated values match any of them (`exitKind=quit,medevac`); separate parameters must all match.",
+  "- **Order:** each list has one fixed order. `order=desc` reverses it, so `/api/v1/seasons?order=desc&limit=1` is the latest Season.",
+  "- **Pages:** pass `nextCursor` back as `cursor` with the same filters and `order` to get the next page; only `limit` may change.",
+  "- **Unknown parameters** are an error on every endpoint, so a mistyped filter never returns an unfiltered list.",
+  "",
   "## Errors",
   "",
   "All error responses use RFC 9457 Problem Details (`application/problem+json`) with `type`, `title`, `status`, and `detail` fields. Clients should branch on `type`; `detail` is for humans and may change.",
@@ -22,7 +35,7 @@ const API_DESCRIPTION = [
   "",
   "### Problem: Invalid Request",
   "",
-  "Returned with HTTP `400` when request query parameters are invalid (such as an out-of-range `limit`, an undecodable or mismatched `cursor`, or a malformed filter). Includes an `invalidParams` array of `{ name, reason }` entries.",
+  "Returned with HTTP `400` when request query parameters are invalid (such as an unknown parameter, an out-of-range `limit`, a malformed filter, or a `cursor` from a list with other filters or another order). Includes an `invalidParams` array of `{ name, reason }` entries.",
   "",
   "### Problem: Too Many Requests",
   "",
@@ -55,7 +68,7 @@ export const OutwitApi = HttpApi.make("outwit")
   .add(FinalTribalCouncilsApi)
   .middleware(RateLimit)
   .prefix("/api")
-  .annotate(HttpApi.QueryParseOptions, { errors: "all" })
+  .annotate(HttpApi.QueryParseOptions, { errors: "all", onExcessProperty: "error" })
   .annotateMerge(
     OpenApi.annotations({
       title: "Outwit API",

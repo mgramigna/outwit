@@ -1,7 +1,8 @@
 import { PhaseId, PhaseKind, PositiveInt, TribeMembershipId } from "@outwit/domain";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
+import { queryParams, SeasonPathParam } from "../http/params.ts";
+import { type CursorKey, listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
 import {
   InternalProblemSchema,
   InvalidRequestProblemSchema,
@@ -34,13 +35,13 @@ export interface PhaseList extends Schema.Schema.Type<typeof PhaseList> {}
 
 export const PhasesCursor = listCursor("phases", [PositiveInt]);
 
-export type PhasesCursorKey = Schema.Schema.Type<typeof PhasesCursor.schema>;
+export type PhasesCursorKey = CursorKey<typeof PhasesCursor>;
 
 export const PhasesApi = HttpApiGroup.make("phases")
   .add(
     HttpApiEndpoint.get("listBySeason", "/seasons/:id/phases", {
-      params: { id: Schema.String },
-      query: { ...listQueryParams(PhasesCursor) },
+      params: { id: SeasonPathParam },
+      query: queryParams(listQueryParams(PhasesCursor)),
       success: PhaseList,
       error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),

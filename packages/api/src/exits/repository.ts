@@ -10,7 +10,7 @@ import {
 } from "@outwit/domain";
 import { Context, Effect, Layer, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { persistenceError, type PersistenceError } from "../persistence.ts";
+import { inValues, persistenceError, type PersistenceError } from "../persistence.ts";
 import {
   AppearanceSummary,
   EpisodeSummary,
@@ -25,11 +25,8 @@ export interface ExitRepositoryInterface {
   readonly listByEpisode: (
     episodeId: EpisodeId,
   ) => Effect.Effect<ReadonlyArray<ExitSummary>, PersistenceError>;
-  readonly listBySeasonWithTribalCouncil: (
-    seasonId: SeasonId,
-  ) => Effect.Effect<ReadonlyArray<ExitSummary>, PersistenceError>;
-  readonly listByTribalCouncil: (
-    tribalCouncilId: TribalCouncilId,
+  readonly listByTribalCouncils: (
+    tribalCouncilIds: ReadonlyArray<TribalCouncilId>,
   ) => Effect.Effect<ReadonlyArray<ExitSummary>, PersistenceError>;
 }
 
@@ -125,22 +122,12 @@ export const ExitRepositoryLive = Layer.effect(
       `,
     });
 
-    const selectBySeasonWithTribalCouncil = SqlSchema.findAll({
-      Request: SeasonId,
+    const selectByTribalCouncils = SqlSchema.findAll({
+      Request: Schema.Array(TribalCouncilId),
       Result: ExitSummaryRow,
-      execute: (seasonId) => sql`
+      execute: (tribalCouncilIds) => sql`
         ${sql.literal(EXIT_SUMMARY_SELECT)}
-        WHERE x.season_id = ${seasonId} AND x.tribal_council_id IS NOT NULL
-        ORDER BY x.exit_order
-      `,
-    });
-
-    const selectByTribalCouncil = SqlSchema.findAll({
-      Request: TribalCouncilId,
-      Result: ExitSummaryRow,
-      execute: (tribalCouncilId) => sql`
-        ${sql.literal(EXIT_SUMMARY_SELECT)}
-        WHERE x.tribal_council_id = ${tribalCouncilId}
+        WHERE ${inValues(sql, "x.tribal_council_id", tribalCouncilIds)}
         ORDER BY x.exit_order
       `,
     });
@@ -163,21 +150,11 @@ export const ExitRepositoryLive = Layer.effect(
       return rows.map(toExitSummary);
     });
 
-    const listBySeasonWithTribalCouncil = Effect.fn("ExitRepository.listBySeasonWithTribalCouncil")(
-      function* (seasonId: SeasonId) {
-        const rows = yield* selectBySeasonWithTribalCouncil(seasonId).pipe(
-          persistenceError("ExitRepository.listBySeasonWithTribalCouncil"),
-        );
-
-        return rows.map(toExitSummary);
-      },
-    );
-
-    const listByTribalCouncil = Effect.fn("ExitRepository.listByTribalCouncil")(function* (
-      tribalCouncilId: TribalCouncilId,
+    const listByTribalCouncils = Effect.fn("ExitRepository.listByTribalCouncils")(function* (
+      tribalCouncilIds: ReadonlyArray<TribalCouncilId>,
     ) {
-      const rows = yield* selectByTribalCouncil(tribalCouncilId).pipe(
-        persistenceError("ExitRepository.listByTribalCouncil"),
+      const rows = yield* selectByTribalCouncils(tribalCouncilIds).pipe(
+        persistenceError("ExitRepository.listByTribalCouncils"),
       );
 
       return rows.map(toExitSummary);
@@ -186,8 +163,7 @@ export const ExitRepositoryLive = Layer.effect(
     return ExitRepository.of({
       listBySeason,
       listByEpisode,
-      listBySeasonWithTribalCouncil,
-      listByTribalCouncil,
+      listByTribalCouncils,
     });
   }),
 );

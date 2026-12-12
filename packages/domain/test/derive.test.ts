@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Result } from "effect";
-import { deriveDataset, validateDataset, type Dataset } from "../src/index.ts";
+import { deriveDataset, foldForSearch, validateDataset, type Dataset } from "../src/index.ts";
 import { at, createBaseDatasetFixture, makeId } from "./fixtures.ts";
 
 function validatedDatasetFrom(
@@ -35,6 +35,33 @@ describe("deriveDataset", () => {
       "Priya Nair",
       "Zara Lin",
     ]);
+  });
+
+  it("derives folded search text for Castaway names and Season titles", () => {
+    const dataset = validatedDatasetFrom(createBaseDatasetFixture().toFiles());
+    const [season, ...otherSeasons] = dataset.seasons;
+
+    if (season === undefined) {
+      throw new Error("Expected the fixture to have a Season");
+    }
+
+    const derived = deriveDataset({
+      castaways: dataset.castaways.map((castaway) => ({ ...castaway, name: "Ricard Foyé" })),
+      seasons: [
+        { ...season, title: "Kaôh Rōng" },
+        ...otherSeasons.map((other) => ({ ...other, title: null })),
+      ],
+    });
+
+    expect(derived.castaways[0]).toMatchObject({ name: "Ricard Foyé", searchName: "ricard foye" });
+    expect(derived.seasons.map((entry) => entry.searchTitle)).toEqual(["kaoh rong", null]);
+  });
+
+  it.each([
+    ["precomposed", "\u00c9MILIE"],
+    ["decomposed", "E\u0301milie"],
+  ])("folds %s accents to the same search text", (_, name) => {
+    expect(foldForSearch(name)).toBe("emilie");
   });
 
   it("derives exit placements, shared tied-Finalist placements, Winner bootOrder last, and flags", () => {

@@ -1,7 +1,12 @@
 import { FinalTribalCouncilId, JuryVoteId, PositiveInt } from "@outwit/domain";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { InternalProblemSchema, NotFoundProblemSchema } from "../http/problems.ts";
+import { noQueryParams, SeasonPathParam } from "../http/params.ts";
+import {
+  InternalProblemSchema,
+  InvalidRequestProblemSchema,
+  NotFoundProblemSchema,
+} from "../http/problems.ts";
 import { AppearanceSummary, EpisodeSummary, SeasonSummary } from "../summaries.ts";
 
 export const JuryVoteDetail = Schema.Struct({
@@ -28,9 +33,10 @@ export interface FinalTribalCouncilDetail extends Schema.Schema.Type<
 export const FinalTribalCouncilsApi = HttpApiGroup.make("final-tribal-councils")
   .add(
     HttpApiEndpoint.get("getBySeason", "/seasons/:id/final-tribal-council", {
-      params: { id: Schema.String },
+      params: { id: SeasonPathParam },
+      query: noQueryParams,
       success: FinalTribalCouncilDetail,
-      error: [NotFoundProblemSchema, InternalProblemSchema],
+      error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
   )
   .prefix("/v1");

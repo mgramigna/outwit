@@ -10,9 +10,10 @@ import {
   TribalCouncilId,
 } from "@outwit/domain";
 import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
+import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 import { ExitRepository, ExitRepositoryLive } from "../exits/repository.ts";
-import { persistenceError, type PersistenceError } from "../persistence.ts";
+import type { ListWindow } from "../http/pagination.ts";
+import { keyset, SortOrder, persistenceError, type PersistenceError } from "../persistence.ts";
 import {
   AppearanceSummary,
   EpisodeSummary,
@@ -23,10 +24,8 @@ import {
 } from "../summaries.ts";
 import { EpisodeDetail, type EpisodesCursorKey } from "./api.ts";
 
-export interface EpisodeListQuery {
+export interface EpisodeListQuery extends ListWindow<EpisodesCursorKey> {
   readonly seasonId: SeasonId;
-  readonly limit: number;
-  readonly after?: EpisodesCursorKey | undefined;
 }
 
 export interface EpisodeRepositoryInterface {
@@ -46,6 +45,7 @@ export class EpisodeRepository extends Context.Service<
 const EpisodeListRequest = Schema.Struct({
   seasonId: SeasonId,
   limit: PositiveInt,
+  order: SortOrder,
   after: Schema.optional(Schema.Tuple([PositiveInt, Schema.NonEmptyString])),
 });
 
@@ -136,13 +136,12 @@ const EpisodeRepositoryLayer = Layer.effect(
     const listEpisodeRows = SqlSchema.findAll({
       Request: EpisodeListRequest,
       Result: Episode,
-      execute: ({ after, limit, seasonId }) => {
-        const filters = [sql`season_id = ${seasonId}`];
+      execute: ({ after, limit, order, seasonId }) => {
+        const page = keyset(sql, ["number", "id"], order);
+        const filters: Array<Statement.Fragment> = [sql`season_id = ${seasonId}`];
 
         if (after !== undefined) {
-          const [afterNumber, afterId] = after;
-
-          filters.push(sql`(number, id) > (${afterNumber}, ${afterId})`);
+          filters.push(page.after(after));
         }
 
         return sql`
@@ -154,7 +153,7 @@ const EpisodeRepositoryLayer = Layer.effect(
             air_date AS airDate
           FROM episode
           WHERE ${sql.and(filters)}
-          ORDER BY number, id
+          ORDER BY ${page.orderBy}
           LIMIT ${limit}
         `;
       },

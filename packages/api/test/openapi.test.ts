@@ -21,7 +21,7 @@ interface ExpectedRoute {
 
 const topLevelList = [400, 429, 500] as const;
 const nestedList = [400, 404, 429, 500] as const;
-const item = [404, 429, 500] as const;
+const item = [400, 404, 429, 500] as const;
 
 // Every v1 route (#16) and exactly the problems each can return.
 const EXPECTED_ROUTES: ReadonlyArray<ExpectedRoute> = [
@@ -29,6 +29,7 @@ const EXPECTED_ROUTES: ReadonlyArray<ExpectedRoute> = [
   { path: "/api/v1/seasons/{id}", method: "get", problems: item },
   { path: "/api/v1/castaways", method: "get", problems: topLevelList },
   { path: "/api/v1/castaways/{id}", method: "get", problems: item },
+  { path: "/api/v1/appearances", method: "get", problems: topLevelList },
   { path: "/api/v1/castaways/{id}/appearances", method: "get", problems: nestedList },
   { path: "/api/v1/seasons/{id}/appearances", method: "get", problems: nestedList },
   { path: "/api/v1/appearances/{id}", method: "get", problems: item },
@@ -37,6 +38,7 @@ const EXPECTED_ROUTES: ReadonlyArray<ExpectedRoute> = [
   { path: "/api/v1/seasons/{id}/tribes", method: "get", problems: nestedList },
   { path: "/api/v1/tribes/{id}", method: "get", problems: item },
   { path: "/api/v1/seasons/{id}/phases", method: "get", problems: nestedList },
+  { path: "/api/v1/tribal-councils", method: "get", problems: topLevelList },
   { path: "/api/v1/seasons/{id}/tribal-councils", method: "get", problems: nestedList },
   { path: "/api/v1/tribal-councils/{id}", method: "get", problems: item },
   { path: "/api/v1/seasons/{id}/final-tribal-council", method: "get", problems: item },
@@ -316,22 +318,45 @@ describe("query parameters", () => {
     Effect.gen(function* () {
       const spec = yield* fetchOpenApiSpec;
 
-      for (const [path, names] of [
-        ["/api/v1/seasons", ["limit", "cursor", "number"]],
-        ["/api/v1/castaways", ["limit", "cursor", "name"]],
-        ["/api/v1/seasons/{id}/tribal-councils", ["limit", "cursor", "episode"]],
-      ] as const) {
-        const parameters = spec.paths[path]?.get?.parameters ?? [];
+      const list = ["limit", "cursor", "order"];
 
-        for (const name of names) {
-          const parameter = parameters.find(
-            (candidate) => "name" in candidate && candidate.name === name,
-          );
+      const appearanceFilters = [
+        "isWinner",
+        "isFinalist",
+        "isJuror",
+        "isReturnee",
+        "placement",
+        "exitKind",
+      ];
 
-          expect(parameter && "in" in parameter ? parameter.in : undefined).toBe("query");
-          expect(parameter && "schema" in parameter ? parameter.schema : undefined).toMatchObject({
-            description: expect.any(String),
-          });
+      const councilFilters = ["episode", "voter", "target", "hasNullifiedVote", "hasRevote"];
+
+      const expected = {
+        "/api/v1/seasons": [...list, "number", "title"],
+        "/api/v1/castaways": [...list, "name", "isReturnee"],
+        "/api/v1/appearances": [...list, "season", ...appearanceFilters],
+        "/api/v1/seasons/{id}/appearances": [...list, ...appearanceFilters],
+        "/api/v1/castaways/{id}/appearances": list,
+        "/api/v1/seasons/{id}/episodes": list,
+        "/api/v1/seasons/{id}/tribes": list,
+        "/api/v1/seasons/{id}/phases": list,
+        "/api/v1/tribal-councils": [...list, "season", ...councilFilters],
+        "/api/v1/seasons/{id}/tribal-councils": [...list, ...councilFilters],
+      };
+
+      for (const { path } of EXPECTED_ROUTES) {
+        const parameters = (spec.paths[path]?.get?.parameters ?? []).filter(
+          (parameter) => parameter.in === "query",
+        );
+
+        expect([path, parameters.map((parameter) => parameter.name)]).toEqual([
+          path,
+          Object.entries(expected).find(([documented]) => documented === path)?.[1] ?? [],
+        ]);
+
+        for (const parameter of parameters) {
+          expect(parameter.required).toBe(false);
+          expect(parameter.schema).toMatchObject({ description: expect.any(String) });
         }
       }
     }),

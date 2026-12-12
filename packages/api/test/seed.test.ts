@@ -65,12 +65,14 @@ describe("seedSql", () => {
         {
           id: CastawayId.make("cst_01M9C1VKNT9D83EJCNKX4HT18B"),
           name: "Zara Lin",
+          searchName: "zara lin",
           birthDate: CalendarDate.make("1992-08-14"),
           wikiPageId: 20002,
         },
         {
           id: CastawayId.make("cst_01M9C1VKG2TASB2QZNF3KQJ834"),
           name: "Aiden O'Neil",
+          searchName: "aiden o'neil",
           birthDate: null,
           wikiPageId: 20001,
         },
@@ -80,6 +82,7 @@ describe("seedSql", () => {
           id: SeasonId.make("szn_01M9BT4N6HYTPMQXV0PV6DN1W2"),
           number: 2,
           title: "Tempest",
+          searchTitle: "tempest",
           location: "Viti Levu, Fiji",
           filmingStart: CalendarDate.make("2025-03-10"),
           filmingEnd: CalendarDate.make("2025-04-15"),
@@ -92,6 +95,7 @@ describe("seedSql", () => {
           id: SeasonId.make("szn_01M9BT4N54Y11B9EKFDRC461MT"),
           number: 1,
           title: "Coral Shoals",
+          searchTitle: "coral shoals",
           location: "Isla Corales, Panama",
           filmingStart: CalendarDate.make("2024-03-04"),
           filmingEnd: CalendarDate.make("2024-04-11"),
@@ -109,10 +113,10 @@ describe("seedSql", () => {
 
     expect(lines.slice(1, 1 + EXPECTED_DELETES.length)).toEqual(EXPECTED_DELETES);
     expect(inserts).toEqual([
-      "INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count) VALUES ('szn_01M9BT4N54Y11B9EKFDRC461MT', 1, 'Coral Shoals', 'Isla Corales, Panama', '2024-03-04', '2024-04-11', '2024-09-18', '2024-12-11', 39);",
-      "INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count) VALUES ('szn_01M9BT4N6HYTPMQXV0PV6DN1W2', 2, 'Tempest', 'Viti Levu, Fiji', '2025-03-10', '2025-04-15', '2025-09-17', '2025-12-10', 37);",
-      "INSERT INTO castaway (id, name, birth_date) VALUES ('cst_01M9C1VKG2TASB2QZNF3KQJ834', 'Aiden O''Neil', NULL);",
-      "INSERT INTO castaway (id, name, birth_date) VALUES ('cst_01M9C1VKNT9D83EJCNKX4HT18B', 'Zara Lin', '1992-08-14');",
+      "INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count, search_title) VALUES ('szn_01M9BT4N54Y11B9EKFDRC461MT', 1, 'Coral Shoals', 'Isla Corales, Panama', '2024-03-04', '2024-04-11', '2024-09-18', '2024-12-11', 39, 'coral shoals');",
+      "INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count, search_title) VALUES ('szn_01M9BT4N6HYTPMQXV0PV6DN1W2', 2, 'Tempest', 'Viti Levu, Fiji', '2025-03-10', '2025-04-15', '2025-09-17', '2025-12-10', 37, 'tempest');",
+      "INSERT INTO castaway (id, name, birth_date, search_name) VALUES ('cst_01M9C1VKG2TASB2QZNF3KQJ834', 'Aiden O''Neil', NULL, 'aiden o''neil');",
+      "INSERT INTO castaway (id, name, birth_date, search_name) VALUES ('cst_01M9C1VKNT9D83EJCNKX4HT18B', 'Zara Lin', '1992-08-14', 'zara lin');",
     ]);
   });
 
@@ -124,6 +128,7 @@ describe("seedSql", () => {
           id: SeasonId.make("szn_01M9BT4N80K58AGX1BBTRWXCB8"),
           number: 3,
           title: "King's Reef",
+          searchTitle: "king's reef",
           location: "O'ahu, Hawai'i",
           filmingStart: null,
           filmingEnd: null,
@@ -138,7 +143,7 @@ describe("seedSql", () => {
     const sql = seedSql(dataset);
 
     expect(sql).toContain(
-      "INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count) VALUES ('szn_01M9BT4N80K58AGX1BBTRWXCB8', 3, 'King''s Reef', 'O''ahu, Hawai''i', NULL, NULL, NULL, NULL, NULL);",
+      "INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count, search_title) VALUES ('szn_01M9BT4N80K58AGX1BBTRWXCB8', 3, 'King''s Reef', 'O''ahu, Hawai''i', NULL, NULL, NULL, NULL, NULL, 'king''s reef');",
     );
   });
 
@@ -171,16 +176,24 @@ describe("seedSql", () => {
         {
           id: cst2,
           name: "Maya Sato",
+          searchName: "maya sato",
           birthDate: CalendarDate.make("1995-02-11"),
           wikiPageId: 20004,
         },
-        { id: cst1, name: "Benji O'Hara", birthDate: null, wikiPageId: 20003 },
+        {
+          id: cst1,
+          name: "Benji O'Hara",
+          searchName: "benji o'hara",
+          birthDate: null,
+          wikiPageId: 20003,
+        },
       ],
       seasons: [
         {
           id: seasonId,
           number: 1,
           title: "Coral Shoals",
+          searchTitle: "coral shoals",
           location: "Isla Corales, Panama",
           filmingStart: CalendarDate.make("2024-03-04"),
           filmingEnd: CalendarDate.make("2024-04-11"),
@@ -333,9 +346,9 @@ describe("seedSql", () => {
     const inserts = lines.slice(1 + EXPECTED_DELETES.length);
 
     expect(inserts).toEqual([
-      `INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count) VALUES ('${seasonId}', 1, 'Coral Shoals', 'Isla Corales, Panama', '2024-03-04', '2024-04-11', '2024-09-18', '2024-12-11', 39);`,
-      `INSERT INTO castaway (id, name, birth_date) VALUES ('${cst1}', 'Benji O''Hara', NULL);`,
-      `INSERT INTO castaway (id, name, birth_date) VALUES ('${cst2}', 'Maya Sato', '1995-02-11');`,
+      `INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count, search_title) VALUES ('${seasonId}', 1, 'Coral Shoals', 'Isla Corales, Panama', '2024-03-04', '2024-04-11', '2024-09-18', '2024-12-11', 39, 'coral shoals');`,
+      `INSERT INTO castaway (id, name, birth_date, search_name) VALUES ('${cst1}', 'Benji O''Hara', NULL, 'benji o''hara');`,
+      `INSERT INTO castaway (id, name, birth_date, search_name) VALUES ('${cst2}', 'Maya Sato', '1995-02-11', 'maya sato');`,
       `INSERT INTO episode (id, season_id, number, kind, title, air_date) VALUES ('${epi1}', '${seasonId}', 1, 'regular', 'First Light', '2024-09-18');`,
       `INSERT INTO episode (id, season_id, number, kind, title, air_date) VALUES ('${epiRecap}', '${seasonId}', 2, 'recap', 'Closer Look', '2024-09-25');`,
       `INSERT INTO episode (id, season_id, number, kind, title, air_date) VALUES ('${epi2}', '${seasonId}', 3, 'regular', NULL, NULL);`,

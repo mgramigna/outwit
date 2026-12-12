@@ -301,6 +301,82 @@ const walkSeasonTribalCouncils = (seasonId: string, limit: number) =>
     return pages;
   });
 
+const CAMILA_S1_ID = "apr_01M9C1Z5BMQKG58253Y59JV505";
+const TESSA_S1_ID = "apr_01M9C1Z59EBZDD4VAJFMYT7JR4";
+const PRIYA_S2_ID = "apr_01M9C1Z5MEYFS90PEPD5XRQD8X";
+const TALIA_S3_ID = "apr_01M9C1Z6A6CHJ6KK5ZJBH86F70";
+
+const listCouncils = (path: string) =>
+  Effect.gen(function* () {
+    const response = yield* get(web, path);
+
+    expect(response.status).toBe(200);
+
+    const body = yield* decodeTribalCouncilList(yield* json(response));
+
+    return body.data.map((council) => `S${council.season.number} #${council.number}`);
+  });
+
+describe("GET /api/v1/tribal-councils", () => {
+  it.effect("lists every Season's Tribal Councils by Season number then council number", () =>
+    Effect.gen(function* () {
+      const seasons = yield* Effect.forEach([SEASON_1_ID, SEASON_2_ID, SEASON_3_ID], (id) =>
+        walkSeasonTribalCouncils(id, 50),
+      );
+
+      const body = yield* decodeTribalCouncilList(
+        yield* json(yield* get(web, "/api/v1/tribal-councils")),
+      );
+
+      expect(body.data).toEqual(seasons.flat().flatMap((page) => page.data));
+    }),
+  );
+
+  it.effect.each([
+    ["season=1&episode=1,4", ["S1 #1", "S1 #3"]],
+    ["episode=1", ["S1 #1", "S2 #1", "S3 #1"]],
+    ["hasRevote=true", ["S1 #1", "S2 #7"]],
+    ["hasRevote=false&season=1", ["S1 #2", "S1 #3", "S1 #4", "S1 #5", "S1 #6"]],
+    ["hasNullifiedVote=true", ["S2 #3"]],
+    ["hasNullifiedVote=false&season=2&episode=3,4", ["S2 #4", "S2 #5"]],
+    [`target=${TESSA_S1_ID}`, ["S1 #1", "S1 #3"]],
+    // The second name on a Double Duo ballot.
+    [`target=${TALIA_S3_ID}`, ["S3 #2"]],
+    // A nullified Vote against Priya (#3) still targeted her.
+    [`target=${PRIYA_S2_ID}`, ["S2 #3", "S2 #6", "S2 #7"]],
+    // Camila also voted at #1, where others voted for Tessa: one Vote has to match both.
+    [`voter=${CAMILA_S1_ID}&target=${TESSA_S1_ID}`, ["S1 #3"]],
+    [`voter=${TALIA_S3_ID},${TESSA_S1_ID}&order=desc`, ["S3 #2", "S1 #3", "S1 #1"]],
+    ["voter=apr_01M9C1Z5BMQKG58253Y59JV5ZZ", []],
+  ] as const)("filters by ?%s", ([query, expected]) =>
+    Effect.gen(function* () {
+      expect(yield* listCouncils(`/api/v1/tribal-councils?${query}`)).toEqual(expected);
+    }),
+  );
+
+  it.effect("takes the same filters on a Season's Tribal Councils", () =>
+    Effect.gen(function* () {
+      expect(yield* listCouncils("/api/v1/seasons/2/tribal-councils?hasRevote=true")).toEqual([
+        "S2 #7",
+      ]);
+    }),
+  );
+
+  it.effect.each([
+    ["voter", "cst_01M9C1Z442TEFBMHVYA62Z1KFH"],
+    ["target", "Tessa"],
+    ["hasRevote", "maybe"],
+    ["hasNullifiedVote", ""],
+    ["season", "x"],
+  ] as const)("returns a 400 invalid-request problem for %s=%s", ([name, value]) =>
+    Effect.gen(function* () {
+      yield* expectInvalidRequest(yield* get(web, `/api/v1/tribal-councils?${name}=${value}`), [
+        name,
+      ]);
+    }),
+  );
+});
+
 describe("GET /api/v1/seasons/{id}/tribal-councils", () => {
   it.effect(
     "lists a Season's Tribal Councils in number order with the same representation as GET /tribal-councils/{id}",
@@ -421,7 +497,10 @@ describe("GET /api/v1/seasons/{id}/tribal-councils", () => {
     ["an empty cursor", ""],
     [
       "a cursor with another list's tag",
-      listCursor("episodes", [Schema.Int]).encode([1, "epi_01M9C1Z6FRXR1KCKDAQDS0JFWB"]),
+      listCursor("episodes", [Schema.Int]).encode({
+        fingerprint: 0,
+        key: [1, "epi_01M9C1Z6FRXR1KCKDAQDS0JFWB"],
+      }),
     ],
   ] as const)("returns a 400 invalid-request problem for %s", ([, cursor]) =>
     Effect.gen(function* () {

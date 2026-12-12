@@ -2,7 +2,6 @@ import { afterAll, describe, expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { ProblemDetails } from "effect/http";
 import { AppearanceDetail, AppearanceList } from "../src/appearances/api.ts";
-import { listCursor } from "../src/http/pagination.ts";
 import { Problem } from "../src/http/problems.ts";
 import { get, json, serveD1, startDatabases } from "./support/app.ts";
 
@@ -372,6 +371,121 @@ const walkAppearancePages = (path: string, limit: number) =>
     return pages;
   });
 
+const firstPageCursor = (path: string) =>
+  Effect.gen(function* () {
+    const page = yield* decodeAppearanceList(yield* json(yield* get(web, `${path}?limit=1`)));
+
+    return page.nextCursor ?? "";
+  });
+
+const listNames = (path: string) =>
+  Effect.gen(function* () {
+    const response = yield* get(web, path);
+
+    expect(response.status).toBe(200);
+
+    const body = yield* decodeAppearanceList(yield* json(response));
+
+    return body.data.map((item) => `S${item.season.number} ${item.billedName}`);
+  });
+
+describe("GET /api/v1/appearances", () => {
+  it.effect("lists every Season's Appearances by Season number then boot order", () =>
+    Effect.gen(function* () {
+      const bySeason = yield* Effect.forEach([SEASON_1_ID, SEASON_2_ID, SEASON_3_ID], (id) =>
+        walkAppearancePages(`/api/v1/seasons/${id}/appearances`, 50),
+      );
+
+      const pages = yield* walkAppearancePages("/api/v1/appearances", 4);
+
+      expect(pages.flatMap((page) => page.data)).toEqual(
+        bySeason.flat().flatMap((page) => page.data),
+      );
+    }),
+  );
+
+  it.effect.each([
+    ["season=2&isFinalist=true", ["S2 Elena Vance", "S2 Tessa Caldwell", "S2 Priya Nair"]],
+    ["isReturnee=true&isFinalist=true", ["S2 Tessa Caldwell", "S2 Priya Nair"]],
+    ["isWinner=true", ["S1 Camila Reyes", "S2 Priya Nair"]],
+    ["isWinner=true&isReturnee=false", ["S1 Camila Reyes"]],
+    [
+      "season=1,2&placement=1,10",
+      ["S1 Gavin Mercer", "S1 Camila Reyes", "S2 Kieran O'Malley", "S2 Priya Nair"],
+    ],
+    ["exitKind=medevac", ["S1 Brielle Foster"]],
+    // Zoe's duel loss came after she was voted out: any of her Exits can match.
+    ["exitKind=quit,duel", ["S1 Sora Takahashi", "S3 Zoe Beaumont"]],
+    [
+      "season=3&exitKind=voted_out&order=desc",
+      ["S3 Cole Whitaker", "S3 Victor Kowalski", "S3 Zoe Beaumont"],
+    ],
+    ["season=99", []],
+  ] as const)("filters by ?%s", ([query, expected]) =>
+    Effect.gen(function* () {
+      expect(yield* listNames(`/api/v1/appearances?${query}`)).toEqual(expected);
+    }),
+  );
+
+  it.effect("splits every Appearance between ?isJuror=true and ?isJuror=false", () =>
+    Effect.gen(function* () {
+      const all = yield* listNames("/api/v1/appearances");
+      const jurors = yield* listNames("/api/v1/appearances?isJuror=true");
+      const others = yield* listNames("/api/v1/appearances?isJuror=false");
+
+      expect(jurors.length).toBeGreaterThan(0);
+      expect([...jurors, ...others].toSorted()).toEqual(all.toSorted());
+    }),
+  );
+
+  it.effect(
+    "keeps a cursor valid when only limit changes, or the default order is spelled out",
+    () =>
+      Effect.gen(function* () {
+        const path = "/api/v1/appearances?season=1&isJuror=true";
+        const first = yield* decodeAppearanceList(yield* json(yield* get(web, `${path}&limit=1`)));
+        const all = yield* listNames(path);
+
+        expect(yield* listNames(`${path}&order=asc&limit=50&cursor=${first.nextCursor}`)).toEqual(
+          all.slice(1),
+        );
+      }),
+  );
+
+  it.effect.each(["season=1", "season=2&isJuror=true", "season=1&isJuror=true&order=desc"])(
+    "returns 400 when a ?season=1&isJuror=true cursor is reused with ?%s",
+    (query) =>
+      Effect.gen(function* () {
+        const first = yield* decodeAppearanceList(
+          yield* json(yield* get(web, "/api/v1/appearances?season=1&isJuror=true&limit=1")),
+        );
+
+        yield* expectInvalidRequest(
+          yield* get(web, `/api/v1/appearances?${query}&cursor=${first.nextCursor}`),
+          ["cursor"],
+        );
+      }),
+  );
+
+  it.effect.each([
+    ["season", "0"],
+    ["season", "1,,2"],
+    ["season", "99999999999999999999"],
+    ["placement", "first"],
+    ["exitKind", "voted_off"],
+    ["exitKind", "quit,"],
+    ["isWinner", "1"],
+    ["isFinalist", "TRUE"],
+    ["isJuror", ""],
+    ["isReturnee", "yes"],
+    ["order", "down"],
+  ] as const)("returns a 400 invalid-request problem for %s=%s", ([name, value]) =>
+    Effect.gen(function* () {
+      yield* expectInvalidRequest(yield* get(web, `/api/v1/appearances?${name}=${value}`), [name]);
+    }),
+  );
+});
+
 describe("GET /api/v1/castaways/{id}/appearances", () => {
   it.effect(
     "lists a Returnee's Appearances ordered by Season number with full Appearance representations",
@@ -404,16 +518,13 @@ describe("GET /api/v1/castaways/{id}/appearances", () => {
       }),
   );
 
-  it.effect("returns 400 when given a season-appearances cursor on castaway-appearances", () =>
+  it.effect("returns 400 when given a Season's appearances cursor on a Castaway's", () =>
     Effect.gen(function* () {
-      const wrongTagCursor = listCursor("season-appearances", [Schema.Int]).encode([
-        1,
-        PRIYA_S1_ID,
-      ]);
+      const cursor = yield* firstPageCursor(`/api/v1/seasons/${SEASON_1_ID}/appearances`);
 
       const response = yield* get(
         web,
-        `/api/v1/castaways/${PRIYA_CASTAWAY_ID}/appearances?cursor=${encodeURIComponent(wrongTagCursor)}`,
+        `/api/v1/castaways/${PRIYA_CASTAWAY_ID}/appearances?cursor=${cursor}`,
       );
 
       yield* expectInvalidRequest(response, ["cursor"]);
@@ -549,16 +660,24 @@ describe("GET /api/v1/seasons/{id}/appearances", () => {
       }),
   );
 
-  it.effect("returns 400 when given a castaway-appearances cursor on season-appearances", () =>
+  it.effect("takes the cross-Season list's filters, and a Season number in place of the ID", () =>
     Effect.gen(function* () {
-      const wrongTagCursor = listCursor("castaway-appearances", [Schema.Int]).encode([
-        1,
-        PRIYA_S1_ID,
+      expect(
+        yield* listNames("/api/v1/seasons/2/appearances?isReturnee=true&placement=1,2,3,4"),
+      ).toEqual(yield* listNames("/api/v1/appearances?season=2&isReturnee=true&placement=1,2,3,4"));
+      expect(yield* listNames("/api/v1/seasons/2/appearances?isWinner=true")).toEqual([
+        "S2 Priya Nair",
       ]);
+    }),
+  );
+
+  it.effect("returns 400 when given another Season's appearances cursor", () =>
+    Effect.gen(function* () {
+      const cursor = yield* firstPageCursor(`/api/v1/seasons/${SEASON_2_ID}/appearances`);
 
       const response = yield* get(
         web,
-        `/api/v1/seasons/${SEASON_1_ID}/appearances?cursor=${encodeURIComponent(wrongTagCursor)}`,
+        `/api/v1/seasons/${SEASON_1_ID}/appearances?cursor=${cursor}`,
       );
 
       yield* expectInvalidRequest(response, ["cursor"]);

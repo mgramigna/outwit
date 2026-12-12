@@ -9,17 +9,21 @@ import { PhaseRepository } from "./repository.ts";
 export const PhasesHandlers = HttpApiBuilder.group(OutwitApi, "phases", (handlers) =>
   Effect.gen(function* () {
     const phases = yield* PhaseRepository;
+    const seasonPathId = yield* SeasonPathId;
 
     return handlers.handle("listBySeason", ({ params, query }) =>
-      fetchPage(
-        PhasesCursor,
-        query.limit,
-        (limit) =>
-          SeasonPathId.find(params.id, (seasonId) =>
-            phases.listBySeason({ seasonId, limit, after: query.cursor }),
+      seasonPathId.decode(params.id).pipe(
+        Effect.flatMap((seasonId) =>
+          fetchPage(
+            PhasesCursor,
+            { ...query, seasonId },
+            (window) =>
+              seasonPathId.orNotFound(params.id, phases.listBySeason({ ...window, seasonId })),
+            (phase) => [phase.sequence, phase.id] as const,
           ),
-        (phase) => [phase.sequence, phase.id] as const,
-      ).pipe(Effect.map((page) => PhaseList.make(page))),
+        ),
+        Effect.map((page) => PhaseList.make(page)),
+      ),
     );
   }),
 );

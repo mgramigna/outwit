@@ -2,11 +2,13 @@ import { PositiveInt, Season } from "@outwit/domain";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import {
-  listCursor,
-  listQueryParams,
-  listResponse,
-  positiveIntQueryParam,
-} from "../http/pagination.ts";
+  noQueryParams,
+  positiveIntListQueryParam,
+  queryParams,
+  searchQueryParam,
+  SeasonPathParam,
+} from "../http/params.ts";
+import { type CursorKey, listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
 import {
   InternalProblemSchema,
   InvalidRequestProblemSchema,
@@ -29,24 +31,32 @@ export interface SeasonList extends Schema.Schema.Type<typeof SeasonList> {}
 
 export const SeasonsCursor = listCursor("seasons", [PositiveInt]);
 
-export type SeasonsCursorKey = Schema.Schema.Type<typeof SeasonsCursor.schema>;
+export type SeasonsCursorKey = CursorKey<typeof SeasonsCursor>;
 
 export const SeasonsApi = HttpApiGroup.make("seasons")
   .add(
     HttpApiEndpoint.get("list", "/", {
-      query: {
+      query: queryParams({
         ...listQueryParams(SeasonsCursor),
         number: Schema.optionalKey(
-          positiveIntQueryParam("Only the Season with this number (e.g. 45)."),
+          positiveIntListQueryParam(
+            "Only the Seasons with these numbers, separated by commas (e.g. `45` or `41,42,43`).",
+          ),
         ),
-      },
+        title: Schema.optionalKey(
+          searchQueryParam(
+            "Only Seasons whose title contains this text, ignoring case and accents. Seasons without a title never match.",
+          ),
+        ),
+      }),
       success: SeasonList,
       error: [InvalidRequestProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("get", "/:id", {
-      params: { id: Schema.String },
+      params: { id: SeasonPathParam },
+      query: noQueryParams,
       success: SeasonDetail,
-      error: [NotFoundProblemSchema, InternalProblemSchema],
+      error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
   )
   .prefix("/v1/seasons");

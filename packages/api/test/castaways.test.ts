@@ -225,6 +225,45 @@ describe("GET /api/v1/castaways", () => {
       }),
   );
 
+  it.effect.each(["FREYA", "fr\u00e9ya", "Lindh\u00f3lm"])(
+    "ignores case and accents in ?name=%s",
+    (name) =>
+      Effect.gen(function* () {
+        const response = yield* get(web, `/api/v1/castaways?name=${encodeURIComponent(name)}`);
+        const body = yield* decodeCastawayList(yield* json(response));
+
+        expect(body.data.map((castaway) => castaway.name)).toEqual(["Freya Lindholm"]);
+      }),
+  );
+
+  // D1 rejects LIKE patterns over 50 bytes.
+  it.effect("accepts a ?name= longer than any name", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/castaways?name=${"x".repeat(200)}`);
+
+      expect(response.status).toBe(200);
+      expect(yield* json(response)).toEqual({ data: [], nextCursor: null });
+    }),
+  );
+
+  it.effect("filters by ?isReturnee=, splitting every Castaway between true and false", () =>
+    Effect.gen(function* () {
+      const names = (value: boolean) =>
+        Effect.map(
+          get(web, `/api/v1/castaways?isReturnee=${value}`).pipe(
+            Effect.flatMap(json),
+            Effect.flatMap(decodeCastawayList),
+          ),
+          (body) => body.data.map((castaway) => castaway.name),
+        );
+
+      const returnees = yield* names(true);
+
+      expect(returnees).toEqual(["Priya Nair", "Sora Takahashi", "Tessa Caldwell"]);
+      expect([...returnees, ...(yield* names(false))].toSorted()).toEqual(EXPECTED_CASTAWAY_NAMES);
+    }),
+  );
+
   it.effect("filters by ?name= returning multiple matching Castaways in (name, id) order", () =>
     Effect.gen(function* () {
       const response = yield* get(web, "/api/v1/castaways?name=lind");
@@ -299,7 +338,7 @@ describe("GET /api/v1/castaways", () => {
     ["an empty cursor", ""],
     [
       "a cursor with another list's tag",
-      listCursor("seasons", [Schema.Int]).encode([1, "szn_123"]),
+      listCursor("seasons", [Schema.Int]).encode({ fingerprint: 0, key: [1, "szn_123"] }),
     ],
   ] as const)("returns a 400 invalid-request problem for %s", ([, cursor]) =>
     Effect.gen(function* () {

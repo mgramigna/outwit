@@ -3,15 +3,16 @@
 Outwit is a Survivor (the TV show) HTTP API, written in TypeScript + Effect. This repo is a **greenfield** rewrite of
 [mgramigna/outwit-legacy](https://github.com/mgramigna/outwit-legacy) (see `references.toml` → `examples.outwit`).
 
-**Greenfield, not a port.** There are no users and nothing is public, so there is no compatibility to keep: routes,
-response shapes, IDs, domain models, and naming are all open, and breaking changes are free. Design from the decisions
+**Greenfield, not a port.** The repo and the API are public, but there are no known users yet, so there is no
+compatibility to keep: routes, response shapes, IDs, domain models, and naming are all open, and breaking changes are
+free. Everything committed or written in issues and PRs is public too. Design from the decisions
 recorded in this repo (`GLOSSARY.md`, `docs/adr/`, the wayfinder map), never by porting the original. Read the original
 only to answer a specific question (e.g. "what Survivor edge cases did it hit?"); never copy its code, schemas, or route
 layout as a default, and never justify a design with "the original did it this way".
 
 Direction so far:
 
-- Scope is the **HTTP API first**, served from synthetic data. The data scraper comes later; don't build it yet.
+- Scope is the **HTTP API**, served from the dataset in `data/`, which the scraper builds from the Survivor Wiki.
 - Deployed as a **Cloudflare Worker** via **Alchemy**, on the `outwit.dev` domain (already owned).
 
 ## Workspace
@@ -20,6 +21,8 @@ Bun monorepo (`packages/*`, versions pinned via the root `catalog`), Effect 4, T
 type-checked with Effect-patched [tsrs](https://github.com/oxc-project/tsrs) (never `tsc`).
 
 - `packages/api` — the HTTP API (Worker entry point)
+- `packages/domain` — the dataset's schemas and validation rules
+- `packages/scraper` — builds `data/` and the API's seed from the Survivor Wiki
 
 Commands:
 

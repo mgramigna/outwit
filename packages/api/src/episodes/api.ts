@@ -1,7 +1,8 @@
 import { Episode, PositiveInt } from "@outwit/domain";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
+import { noQueryParams, queryParams, SeasonPathParam } from "../http/params.ts";
+import { type CursorKey, listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
 import {
   InternalProblemSchema,
   InvalidRequestProblemSchema,
@@ -29,20 +30,21 @@ export interface EpisodeList extends Schema.Schema.Type<typeof EpisodeList> {}
 
 export const EpisodesCursor = listCursor("episodes", [PositiveInt]);
 
-export type EpisodesCursorKey = Schema.Schema.Type<typeof EpisodesCursor.schema>;
+export type EpisodesCursorKey = CursorKey<typeof EpisodesCursor>;
 
 export const EpisodesApi = HttpApiGroup.make("episodes")
   .add(
     HttpApiEndpoint.get("listBySeason", "/seasons/:id/episodes", {
-      params: { id: Schema.String },
-      query: { ...listQueryParams(EpisodesCursor) },
+      params: { id: SeasonPathParam },
+      query: queryParams(listQueryParams(EpisodesCursor)),
       success: EpisodeList,
       error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("get", "/episodes/:id", {
       params: { id: Schema.String },
+      query: noQueryParams,
       success: EpisodeDetail,
-      error: [NotFoundProblemSchema, InternalProblemSchema],
+      error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
   )
   .prefix("/v1");

@@ -10,15 +10,14 @@ import {
   TribeMembershipId,
 } from "@outwit/domain";
 import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
-import { persistenceError, type PersistenceError } from "../persistence.ts";
+import { SqlClient, SqlSchema, type Statement } from "effect/sql";
+import type { ListWindow } from "../http/pagination.ts";
+import { keyset, persistenceError, type PersistenceError, SortOrder } from "../persistence.ts";
 import { AppearanceSummary, EpisodeSummary, TribeSummary } from "../summaries.ts";
 import { PhaseDetail, PhaseTribeMembership, type PhasesCursorKey } from "./api.ts";
 
-export interface PhaseListQuery {
+export interface PhaseListQuery extends ListWindow<PhasesCursorKey> {
   readonly seasonId: SeasonId;
-  readonly limit: number;
-  readonly after?: PhasesCursorKey | undefined;
 }
 
 export interface PhaseRepositoryInterface {
@@ -38,6 +37,7 @@ const SeasonIdRow = Schema.Struct({
 const PhaseListRequest = Schema.Struct({
   seasonId: SeasonId,
   limit: PositiveInt,
+  order: SortOrder,
   after: Schema.optional(Schema.Tuple([PositiveInt, Schema.NonEmptyString])),
 });
 
@@ -102,13 +102,12 @@ export const PhaseRepositoryLive = Layer.effect(
     const listPhases = SqlSchema.findAll({
       Request: PhaseListRequest,
       Result: PhaseRow,
-      execute: ({ after, limit, seasonId }) => {
-        const filters = [sql`p.season_id = ${seasonId}`];
+      execute: ({ after, limit, order, seasonId }) => {
+        const page = keyset(sql, ["p.ordinal", "p.id"], order);
+        const filters: Array<Statement.Fragment> = [sql`p.season_id = ${seasonId}`];
 
         if (after !== undefined) {
-          const [afterSequence, afterId] = after;
-
-          filters.push(sql`(p.ordinal, p.id) > (${afterSequence}, ${afterId})`);
+          filters.push(page.after(after));
         }
 
         return sql`
@@ -122,7 +121,7 @@ export const PhaseRepositoryLive = Layer.effect(
           FROM phase p
           JOIN episode e ON e.id = p.start_episode_id
           WHERE ${sql.and(filters)}
-          ORDER BY p.ordinal, p.id
+          ORDER BY ${page.orderBy}
           LIMIT ${limit}
         `;
       },
