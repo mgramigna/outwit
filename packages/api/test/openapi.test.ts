@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { ProblemDetails } from "effect/http";
 import type { OpenApi } from "effect/http-api";
-import { DOCS_PATH, OPENAPI_PATH, SCALAR_VERSION } from "../src/index.ts";
+import { DOCS_PATH, OPENAPI_PATH, SCALAR_SCRIPT_PATH } from "../src/index.ts";
 import { get, json, request, serveD1, startDatabases } from "./support/app.ts";
 
 const { mf, seeded } = await startDatabases();
@@ -372,7 +372,8 @@ describe("GET /api/docs", () => {
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toContain("text/html");
       expect(html).toContain("<!doctype html>");
-      expect(html).toContain(`@scalar/api-reference@${SCALAR_VERSION}`);
+      expect(html).toContain(`<script src="${SCALAR_SCRIPT_PATH}"`);
+      expect(html).not.toContain("jsdelivr");
       expect(html).toContain("window.Scalar.createApiReference");
       expect(html).toContain("Outwit API");
       expect(html).toContain("#description/");

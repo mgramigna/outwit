@@ -14,6 +14,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "catalog:",
     "@effect/vitest": "catalog:",
+    "@scalar/api-reference": "1.81.0",
     "miniflare": "catalog:",
     "vitest": "catalog:"
   }

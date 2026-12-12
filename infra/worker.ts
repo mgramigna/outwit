@@ -5,7 +5,12 @@ import * as Http from "alchemy/Http";
 import { Config, Effect, Layer, Option, Predicate } from "effect";
 import { Digest } from "effect/crypto";
 import { HttpRouter } from "effect/http";
-import { ApiLive, responseVersion, ResponseVersionLive } from "../packages/api/src/index.ts";
+import {
+  ApiLive,
+  responseVersion,
+  ResponseVersionLive,
+  SCALAR_SCRIPT_PATH,
+} from "../packages/api/src/index.ts";
 import { Database } from "./database.ts";
 
 const resolveBuildId = (execFileSync: typeof import("node:child_process").execFileSync) =>
@@ -37,19 +42,34 @@ const buildWorkerProps = Effect.gen(function* () {
   const context = yield* Effect.serviceOption(AlchemyContext);
   const workersDev = Option.isNone(context) || context.value.dev;
 
-  const [{ readFile }, { execFileSync }] = yield* Effect.promise(() =>
-    Promise.all([import("node:fs/promises"), import("node:child_process")]),
-  );
+  const [{ readFile }, { execFileSync }, { fileURLToPath }, { stageDocsAssets }] =
+    yield* Effect.promise(() =>
+      Promise.all([
+        import("node:fs/promises"),
+        import("node:child_process"),
+        import("node:url"),
+        import("../packages/api/scripts/docs-assets.ts"),
+      ]),
+    );
 
   const seedSql = yield* Effect.promise(() =>
     readFile(new URL("../packages/api/seed/seed.sql", import.meta.url), "utf8"),
   );
 
   const buildId = yield* resolveBuildId(execFileSync);
+  const assetsDirectory = fileURLToPath(new URL("../.cache/docs-assets", import.meta.url));
+
+  yield* Effect.promise(() => stageDocsAssets(assetsDirectory));
 
   return {
     main: import.meta.url,
     workersDev,
+    assets: {
+      directory: assetsDirectory,
+      headers: `${SCALAR_SCRIPT_PATH}\n  Cache-Control: public, max-age=31536000, immutable\n`,
+      // Only exact file paths are assets, so every other request still reaches the Worker unchanged.
+      htmlHandling: "none" as const,
+    },
     env: {
       RESPONSE_VERSION: yield* responseVersion({ seedSql, buildId }).pipe(
         Effect.provide(Digest.layerWebCrypto),
