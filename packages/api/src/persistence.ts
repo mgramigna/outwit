@@ -33,8 +33,7 @@ export const SortOrder = Schema.Literals(["asc", "desc"]);
 
 export type SortOrder = typeof SortOrder.Type;
 
-// ORDER BY and "rows after this key" for one keyset-paginated list. `columns` are the list's sort keys
-// in order, ending with a unique one; `desc` reverses all of them, so it is exactly `asc` backwards.
+// `columns` must end with a unique one, or rows that tie across a page boundary are skipped.
 export const keyset = (
   sql: SqlClient.SqlClient,
   columns: ReadonlyArray<string>,
@@ -47,7 +46,7 @@ export const keyset = (
     )})`,
 });
 
-// `IN` over any number of values: D1 allows 100 bound parameters per query, and this binds one.
+// D1 allows 100 bound parameters per query; this binds one however many values there are.
 export const inValues = (
   sql: SqlClient.SqlClient,
   column: string,
@@ -55,8 +54,8 @@ export const inValues = (
 ): Statement.Fragment =>
   sql`${sql.literal(column)} IN (SELECT value FROM json_each(${JSON.stringify(values)}))`;
 
-// Matches a folded search term (`foldForSearch`) anywhere in a folded `search_*` column. `instr` and not
-// LIKE, whose pattern D1 limits to 50 bytes.
+// `instr` and not LIKE, whose pattern D1 limits to 50 bytes. Both sides must already be folded with
+// `foldForSearch`.
 export const containsText = (
   sql: SqlClient.SqlClient,
   column: string,

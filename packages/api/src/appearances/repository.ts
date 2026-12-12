@@ -52,7 +52,6 @@ export interface AppearanceFilters {
 }
 
 export interface AppearancesQuery extends ListWindow<AppearancesCursorKey>, AppearanceFilters {
-  // Season numbers.
   readonly season?: ReadonlyArray<number> | undefined;
 }
 
@@ -65,8 +64,8 @@ export interface SeasonAppearancesQuery
   readonly seasonId: SeasonId;
 }
 
-// `key` ends the cursor for a page stopping at this item. It holds the stored boot_order, which is
-// defined for every Appearance (still-in-game ones by name) even where the public `bootOrder` is `null`.
+// `key` holds the stored boot_order, which is defined for every Appearance (still-in-game ones by name)
+// even where the public `bootOrder` is `null`.
 export interface AppearanceListItem {
   readonly key: AppearancesCursorKey;
   readonly appearance: AppearanceDetail;
@@ -337,9 +336,8 @@ export const AppearanceRepositoryLive = Layer.effect(
       execute: (id) => sql`SELECT id FROM season WHERE id = ${id}`,
     });
 
-    // Ordered by (Season number, boot_order, id). Within one Season that is appearance(season_id,
-    // boot_order)'s UNIQUE index; across Seasons SQLite sorts the matches, at most the ~1,000 rows of
-    // the whole table.
+    // One Season's order is backed by appearance(season_id, boot_order)'s UNIQUE index. Across Seasons
+    // no index backs it and SQLite sorts the matches, which is fine for a table of ~1,000 rows.
     const listAppearanceRows = SqlSchema.findAll({
       Request: AppearancesRequest,
       Result: AppearanceRow,
@@ -451,7 +449,6 @@ export const AppearanceRepositoryLive = Layer.effect(
       `,
     });
 
-    // Everything an AppearanceDetail embeds, as a function of its row.
     const loadDetails = (ids: ReadonlyArray<AppearanceId>) =>
       Effect.map(
         Effect.all([listExitsOf(ids), listReturnsOf(ids), listMembershipsOf(ids)], {

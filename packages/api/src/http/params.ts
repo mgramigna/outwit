@@ -1,25 +1,23 @@
-// Request parameters shared by the endpoints. For queries, one set of rules applies everywhere (#7):
+// Conventions for every query parameter:
 // - a filter is named after the response field it matches, where there is one
 // - comma-separated values mean "any of these"; separate parameters must all match
 // - an unknown parameter is a 400, so a mistyped filter never looks like an unfiltered answer
 import { foldForSearch, PositiveInt } from "@outwit/domain";
 import { Schema, SchemaTransformation } from "effect";
 
-// Documents the path parameter `SeasonPathId` (./path-ids.ts) resolves.
 export const SeasonPathParam = Schema.String.annotate({
   description: "The Season's ID (`szn_…`) or its number (e.g. `45`).",
 });
 
 const BASE10_INT_PATTERN = /^-?\d+$/;
 
-// The query of an endpoint that takes parameters, naming them when it rejects an unknown one.
 export const queryParams = <const Fields extends Schema.Struct.Fields>(fields: Fields) =>
   Schema.Struct(fields).annotate({
     messageUnexpectedKey: `Unknown parameter. This endpoint accepts: ${Object.keys(fields).join(", ")}.`,
   });
 
-// The query of an endpoint that takes no parameters. Without a query schema the endpoint would ignore
-// whatever it is sent, and Schema never reports excess keys on a struct with no fields.
+// Schema never reports excess keys on a struct with no fields, so this checks for them itself. Without
+// any query schema, an endpoint ignores whatever it is sent.
 export const noQueryParams = Schema.Struct({}).check(
   Schema.makeFilter((query) =>
     Object.keys(query).map((name) => ({
@@ -49,7 +47,6 @@ const splitOnCommas = SchemaTransformation.transform({
 const POSITIVE_INT_LIST_MESSAGE =
   "Must be one or more positive integers (>= 1, at most 9 digits) separated by commas.";
 
-// One or more positive integers, e.g. `41` or `41,42,43`.
 export const positiveIntListQueryParam = (description: string) =>
   Schema.String.annotate({ description }).pipe(
     Schema.check(
@@ -65,13 +62,11 @@ export const positiveIntListQueryParam = (description: string) =>
     ),
   );
 
-// `?season=` on the lists that span Seasons.
 export const seasonNumbersQueryParam = (resources: string) =>
   positiveIntListQueryParam(
     `Only ${resources} in the Seasons with these numbers, separated by commas (e.g. \`45\` or \`41,42,43\`).`,
   );
 
-// One or more values of a closed set or ID type, e.g. `quit` or `quit,medevac`.
 export const listQueryParam = <A extends string>(
   item: Schema.Codec<A, string>,
   options: { readonly description: string; readonly message: string },
@@ -94,7 +89,6 @@ export const booleanQueryParam = (description: string) =>
       ),
     );
 
-// Decodes to the folded term, ready to match a `search_*` column.
 export const searchQueryParam = (description: string) =>
   Schema.String.annotate({ description }).pipe(
     Schema.decodeTo(

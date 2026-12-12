@@ -93,7 +93,7 @@ export const AppearanceList = listResponse("AppearanceList", AppearanceDetail);
 
 export interface AppearanceList extends Schema.Schema.Type<typeof AppearanceList> {}
 
-// The Appearance lists (all, a Season's, a Castaway's) share one order: Season number, then Boot Order.
+// Season number, then boot order.
 export const AppearancesCursor = listCursor("appearances", [PositiveInt, PositiveInt]);
 
 export type AppearancesCursorKey = CursorKey<typeof AppearancesCursor>;

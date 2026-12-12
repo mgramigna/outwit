@@ -92,7 +92,7 @@ export const CastawayRepositoryLive = Layer.effect(
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
 
-    // One page of Castaway rows, ordered by (name, id), backed by the castaway_name_id index.
+    // The order is backed by the castaway_name_id index.
     const castawayPage = (
       columns: string,
       { after, isReturnee, limit, name, order }: CastawayListQuery,
@@ -105,7 +105,7 @@ export const CastawayRepositoryLive = Layer.effect(
       }
 
       if (isReturnee !== undefined) {
-        // Any later Appearance carries the flag, so one flagged row means a second Season.
+        // Only a Castaway's second and later Appearances carry the flag.
         filters.push(sql`
           ${sql.literal(isReturnee ? "EXISTS" : "NOT EXISTS")} (
             SELECT 1 FROM appearance r WHERE r.castaway_id = castaway.id AND r.is_returnee = 1

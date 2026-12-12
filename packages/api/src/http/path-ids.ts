@@ -17,7 +17,6 @@ import { type InternalProblem, NotFoundProblem, orInternalProblem } from "./prob
 export interface PathId<A, E = never> {
   readonly notFound: (raw: string) => NotFoundProblem;
   readonly decode: (raw: string) => Effect.Effect<A, NotFoundProblem | E>;
-  // Fails with this ID's 404 when the lookup finds nothing.
   readonly orNotFound: <B, R>(
     raw: string,
     lookup: Effect.Effect<Option.Option<B>, PersistenceError, R>,
@@ -66,8 +65,7 @@ const decodeSeasonNumber = Schema.decodeOption(
   ),
 );
 
-// A Season can also be addressed by its number. An ID still decodes without a query; a number costs
-// one to find its ID, so everything after this works with IDs only.
+// Accepts a Season number too, at the cost of one query to find its ID.
 export const SeasonPathId: Effect.Effect<
   PathId<SeasonId, InternalProblem>,
   never,

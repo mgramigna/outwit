@@ -51,7 +51,7 @@ export const TribalCouncilList = listResponse("TribalCouncilList", TribalCouncil
 
 export interface TribalCouncilList extends Schema.Schema.Type<typeof TribalCouncilList> {}
 
-// Both Tribal Council lists (all, a Season's) share one order: Season number, then council number.
+// Season number, then council number.
 export const TribalCouncilsCursor = listCursor("tribal-councils", [PositiveInt, PositiveInt]);
 
 export type TribalCouncilsCursorKey = CursorKey<typeof TribalCouncilsCursor>;

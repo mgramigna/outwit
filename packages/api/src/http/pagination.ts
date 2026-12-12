@@ -35,7 +35,6 @@ export type CursorKeySchema<SortKey extends CursorSortKey> = Schema.Tuple<
   readonly [...SortKey, typeof Schema.NonEmptyString]
 >;
 
-// A decoded cursor: where to resume, and the fingerprint of the query it was issued for.
 export interface Cursor<Key extends ReadonlyArray<CursorScalar>> {
   readonly fingerprint: number;
   readonly key: Key;
@@ -50,8 +49,8 @@ export interface CursorCodec<Key extends ReadonlyArray<CursorScalar>> {
 
 export type CursorKey<Codec> = Codec extends CursorCodec<infer Key> ? Key : never;
 
-// What a repository needs to read one page: `limit` already includes the lookahead row.
 export interface ListWindow<Key extends ReadonlyArray<CursorScalar>> {
+  // Includes the lookahead row.
   readonly limit: number;
   readonly order: SortOrder;
   readonly after?: Key | undefined;
@@ -189,8 +188,7 @@ export interface ListQuery<Key extends ReadonlyArray<CursorScalar>> {
   readonly order?: SortOrder | undefined;
 }
 
-// Identifies which rows a list request pages over, and in what order: everything in its query but the
-// page position. 32 bits is enough to catch a reused cursor, which is a mistake and not an attack.
+// 32 bits is enough: a reused cursor is a mistake to catch, not an attack.
 export const queryFingerprint = <Query extends ListQuery<ReadonlyArray<CursorScalar>>>({
   cursor: _cursor,
   limit: _limit,
@@ -204,9 +202,8 @@ export const queryFingerprint = <Query extends ListQuery<ReadonlyArray<CursorSca
   return Hash.string(JSON.stringify([order, entries]));
 };
 
-// One list request end to end: checks the cursor belongs to this query, asks `fetch` for the rows
-// plus one lookahead row, and cuts them into a page whose cursor is built from the last item's key.
-// `query` must hold everything that selects rows: each filter, and the parent's ID for a nested list.
+// `query` must hold everything that selects rows, including the parent's ID for a nested list, or a
+// cursor from one parent would be accepted for another.
 export const fetchPage = <
   Item,
   Key extends ReadonlyArray<CursorScalar>,

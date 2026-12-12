@@ -24,7 +24,6 @@ import { AppearanceSummary, EpisodeSummary, SeasonSummary, TribeSummary } from "
 import { TribalCouncilDetail, type TribalCouncilsCursorKey, TribalCouncilVote } from "./api.ts";
 
 export interface TribalCouncilFilters {
-  // Episode numbers.
   readonly episode?: ReadonlyArray<number> | undefined;
   readonly voter?: ReadonlyArray<AppearanceId> | undefined;
   readonly target?: ReadonlyArray<AppearanceId> | undefined;
@@ -34,7 +33,6 @@ export interface TribalCouncilFilters {
 
 export interface TribalCouncilsQuery
   extends ListWindow<TribalCouncilsCursorKey>, TribalCouncilFilters {
-  // Season numbers.
   readonly season?: ReadonlyArray<number> | undefined;
 }
 
@@ -182,14 +180,11 @@ const TribalCouncilRepositoryLayer = Layer.effect(
       execute: (id) => sql`SELECT id FROM season WHERE id = ${id}`,
     });
 
-    // Tribal Councils with a Vote matching every condition. `voter` and `target` go in one call, so
-    // that together they mean "voted against", not "voted, and someone voted against".
     const councilsWithVote = (conditions: ReadonlyArray<Statement.Fragment>) =>
       sql`(SELECT v.tribal_council_id FROM vote v WHERE ${sql.and(conditions)})`;
 
-    // Ordered by (Season number, number, id). Within one Season that is tribal_council(season_id,
-    // number)'s UNIQUE index; across Seasons SQLite sorts the matches, at most the ~1,000 rows of the
-    // whole table.
+    // One Season's order is backed by tribal_council(season_id, number)'s UNIQUE index. Across Seasons
+    // no index backs it and SQLite sorts the matches, which is fine for a table of ~1,000 rows.
     const listTribalCouncilRows = SqlSchema.findAll({
       Request: TribalCouncilsRequest,
       Result: TribalCouncilRow,
@@ -223,6 +218,8 @@ const TribalCouncilRepositoryLayer = Layer.effect(
           );
         }
 
+        // One subquery for both, so `voter` and `target` together mean "voted against", not "voted, and
+        // someone voted against".
         if (ballot.length > 0) {
           filters.push(sql`tc.id IN ${councilsWithVote(ballot)}`);
         }
@@ -307,7 +304,6 @@ const TribalCouncilRepositoryLayer = Layer.effect(
       `,
     });
 
-    // Everything a TribalCouncilDetail embeds, as a function of its row.
     const loadDetails = (ids: ReadonlyArray<TribalCouncilId>) =>
       Effect.map(
         Effect.all(
