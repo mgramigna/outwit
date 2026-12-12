@@ -727,6 +727,17 @@ describe("survivoR cross-check at the Season pipeline seam (Seam 2, #69)", () =>
         },
       ]);
 
+      // "None" is survivoR's word for no Tribe, not a Tribe's name.
+      const noTribe = yield* runPipeline(
+        withSurvivoR(
+          makeSurvivoR({
+            tribeSnapshots: [...full.tribeSnapshots, snapshot(CALEB, 1, "None", "Original")],
+          }),
+        ),
+      );
+
+      expect(survivorFindings(noTribe)).toEqual([]);
+
       // A swap survivoR has and we don't stops the per-castaway comparison.
       const phases = yield* runPipeline(
         withSurvivoR(

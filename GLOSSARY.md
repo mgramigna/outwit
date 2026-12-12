@@ -57,7 +57,7 @@ A Phase that begins by reshuffling, adding or dissolving Tribes before the Merge
 _Avoid_: Switch, shuffle, expansion
 
 **Merge**:
-The Phase in which the remaining castaways form a single Tribe and compete as individuals. It begins when the buffs drop, so an Earn the Merge stretch ("mergatory") and the losing group's council are already part of it.
+The Phase in which the remaining castaways form a single Tribe and compete as individuals. It begins when the buffs drop, so an Earn the Merge stretch ("mergatory") and the losing group's council are already part of it. It can also come by absorption, when one Tribe takes in the last of another and keeps its name (Season 10's Koror).
 _Avoid_: Merger, individual phase
 
 **Tribe Membership**:

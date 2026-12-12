@@ -36,6 +36,16 @@
       ],
       "revision": 863184,
       "reason": "Osten Taylor quit at Morgan's Episode 7 Tribal Council and nobody voted. Template:S7votetable @ rev 863184 prints \"No vote\" for the council, \"Quit\" for Osten and \"—\" for the rest of Morgan; Template:S7epguide @ rev 863283 prints \"Osten (no vote)\"; Survivor: Pearl Islands @ rev 863350 says Morgan did not need to vote. True Dork Times' Episode 7 boxscore (truedorktimes.com/s7/boxscores/e7.htm) agrees: \"Osten quit, no actual votes cast\". survivoR vote_history @ 4e571ca records a ballot against him from each of his four tribemates, while its own row for Osten says \"Quit / No vote\"."
+    },
+    {
+      "check": "survivor_phases",
+      "subject": {
+        "kind": "season"
+      },
+      "ours": ["original", "merged"],
+      "other": ["original", "swap", "merged"],
+      "revision": 863350,
+      "reason": "survivoR tribe_mapping @ 4e571ca labels Episode 7 \"Swapped\" only because the six castaways voted out so far are there as \"The Outcasts\"; its Drake and Morgan rows have the same members as Episode 6. No Tribe was reshuffled, added or dissolved, and the Outcasts were out of the game, not a Tribe (#48, ADR 0002, ADR 0006), so there is no Swap. While the Phases differ the check doesn't compare Tribe Memberships; compared by hand, every in-game castaway's Tribe agrees in every Episode survivoR lists."
     }
   ]
 }

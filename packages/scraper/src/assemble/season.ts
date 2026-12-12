@@ -894,6 +894,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
   const tribeOrderByPhase = new Map<string, Array<string>>();
   const mergedTribeSlugs = new Set<string>();
   const preMergeTribeSlugs = new Set<string>();
+  const tribeSlugsByPhase = new Map<string, Set<string>>();
 
   for (const entry of castEntries) {
     const { castRow } = entry;
@@ -968,6 +969,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         castPhaseCols.push(info);
         castPhaseInfoByLabel.set(tribeCell.phaseLabel, info);
         tribeOrderByPhase.set(tribeCell.phaseLabel, []);
+        tribeSlugsByPhase.set(tribeCell.phaseLabel, new Set());
       }
 
       if (role !== "mutiny") {
@@ -1020,6 +1022,8 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         continue;
       }
 
+      tribeSlugsByPhase.get(tribeCell.phaseLabel)?.add(slug);
+
       if (info.role === "merged") {
         mergedTribeSlugs.add(slug);
       } else {
@@ -1034,8 +1038,33 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
   }
 
   const originalCastCols = castPhaseCols.filter((col) => col.role === "original");
-  const swapCastCols = castPhaseCols.filter((col) => col.role === "swap");
-  const mergedCastCols = castPhaseCols.filter((col) => col.role === "merged");
+  const labelledSwapCastCols = castPhaseCols.filter((col) => col.role === "swap");
+  const labelledMergedCastCols = castPhaseCols.filter((col) => col.role === "merged");
+
+  // A Season that ends with everyone on one existing Tribe has a Merge under another name: Season
+  // 10's "Absorbed Tribe" is Koror taking in Ulong's last member (GLOSSARY: Merge, ADR 0002).
+  const lastSwapCastCol = labelledSwapCastCols.at(-1);
+
+  const absorbedTribeSlugs =
+    labelledMergedCastCols.length === 0 && lastSwapCastCol !== undefined
+      ? tribeSlugsByPhase.get(lastSwapCastCol.phaseLabel)
+      : undefined;
+
+  const endsInAbsorption = absorbedTribeSlugs?.size === 1;
+
+  if (endsInAbsorption) {
+    for (const slug of absorbedTribeSlugs) {
+      mergedTribeSlugs.add(slug);
+    }
+  }
+
+  const swapCastCols = endsInAbsorption ? labelledSwapCastCols.slice(0, -1) : labelledSwapCastCols;
+
+  const mergedCastCols: ReadonlyArray<CastPhaseColumnInfo> =
+    endsInAbsorption && lastSwapCastCol !== undefined
+      ? [{ ...lastSwapCastCol, role: "merged" }]
+      : labelledMergedCastCols;
+
   const mutinyCastCols = castPhaseCols.filter((col) => col.role === "mutiny");
 
   if (originalCastCols.length !== 1) {
@@ -1311,6 +1340,12 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       firstEpisode: group.firstEpisode,
       columns: group.columns,
     });
+  }
+
+  const lastVoteGroup = realVoteGroups.at(-1);
+
+  if (endsInAbsorption && lastVoteGroup?.role === "swap") {
+    realVoteGroups[realVoteGroups.length - 1] = { ...lastVoteGroup, role: "merged" };
   }
 
   const phases: Array<Phase> = [];

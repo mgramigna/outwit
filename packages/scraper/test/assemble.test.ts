@@ -4531,7 +4531,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
     () =>
       Effect.gen(function* () {
         // Real wiki shape (Season 10 Palau):
-        // - Cast phases: [Original Tribe, Absorbed Tribe] (no Merge; Absorbed Tribe is a swap Phase).
+        // - Cast phases: [Original Tribe, Absorbed Tribe] (no Merged column; Absorbed Tribe names one Tribe, so it is the Merge).
         // - Vote table headers: "Tribe Selection" (Ep 1 Briar & Linden, shared No vote tally, key "none")
         //   -> "Original Tribes" (Ep 1 Caleb voted out; Ep 2 Nadia fire_making via override)
         //   -> "Absorbed Tribe" (Ep 3 Owen voted out; Ep 4 Tessa voted out; FTC Devon & Maya).
@@ -5025,7 +5025,18 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
         expect(result.status).toBe("published");
 
         if (result.status === "published") {
-          expect(result.season.phases.map((p) => p.kind)).toEqual(["original", "swap"]);
+          expect(result.season.phases.map((p) => p.kind)).toEqual(["original", "merged"]);
+
+          // The Merge is on the surviving Tribe, which keeps its identity from the Original Phase.
+          const osprey = result.season.tribes.find((t) => t.name === "Osprey");
+          const merge = result.season.phases.at(-1);
+
+          expect(result.season.tribes).toHaveLength(2);
+          expect(
+            result.season.tribeMemberships
+              .filter((m) => m.phaseId === merge?.id)
+              .map((m) => m.tribeId),
+          ).toEqual([osprey?.id, osprey?.id, osprey?.id, osprey?.id]);
 
           const appByName = new Map(result.season.appearances.map((a) => [a.billedName, a.id]));
           const ep1 = result.season.episodes.find((e) => e.number === 1);

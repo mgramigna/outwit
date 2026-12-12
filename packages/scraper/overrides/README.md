@@ -50,6 +50,14 @@ It fails as redundant on a label that already reads as a move within its Phase (
 the tables name as the original tribes or the merge or when no Appearance changes Tribe under it, and as unused when
 neither table prints the label.
 
+## "Exiled" at a Phase's first council
+
+`assemble` reads an "Exiled" cell at a Phase's first Tribal Council as a castaway who sat out the tribe division, and
+starts their Tribe Membership at the next council. Someone exiled _after_ joining the Tribe (Season 13's Candice, Season
+36's Chris, both sent away by the winners of the Immunity Challenge) only missed the council: a `votetable` `cell`
+Correction from `Exiled` to `absent` keeps their Tribe Membership at the Phase's start. The survivoR check compares the
+Tribe per Phase, not its start Episode, so it doesn't catch this.
+
 ## survivoR pairings (`survivorPairing`)
 
 The survivoR cross-check matches each Appearance to survivoR's cast by name within the Season on every run: our
