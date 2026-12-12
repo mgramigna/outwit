@@ -1,0 +1,42 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_council_ballots",
+      "subject": {
+        "kind": "tribalCouncil",
+        "episode": 11,
+        "ordinal": 1
+      },
+      "ours": [
+        "Cirie Fields -> Emily Flippen (round 1)",
+        "Cirie Fields -> Emily Flippen (round 1)",
+        "Cirie Fields -> Emily Flippen (round 2)",
+        "Cirie Fields -> Emily Flippen (round 2)",
+        "Emily Flippen -> Cirie Fields (round 1)",
+        "Emily Flippen -> Cirie Fields (round 2)",
+        "Jonathan Young -> Emily Flippen (round 2)",
+        "Jonathan Young -> Rick Devens (round 1) [nullified]",
+        "Rick Devens -> Cirie Fields (round 1)",
+        "Rick Devens -> Cirie Fields (round 2)",
+        "Tiffany Nicole Ervin -> Emily Flippen (round 2)",
+        "Tiffany Nicole Ervin -> Rick Devens (round 1) [nullified]"
+      ],
+      "other": [
+        "Cirie Fields -> Emily Flippen (round 1)",
+        "Cirie Fields -> Emily Flippen (round 1)",
+        "Cirie Fields -> Emily Flippen (round 2)",
+        "Cirie Fields -> Emily Flippen (round 2)",
+        "Emily Flippen -> Cirie Fields (round 1)",
+        "Emily Flippen -> Cirie Fields (round 2)",
+        "Jonathan Young -> Emily Flippen (round 2)",
+        "Jonathan Young -> Rick Devens (round 1) [nullified]",
+        "Rick Devens -> Cirie Fields (round 1)",
+        "Rick Devens -> Emily Flippen (round 2)",
+        "Tiffany Nicole Ervin -> Emily Flippen (round 2)",
+        "Tiffany Nicole Ervin -> Rick Devens (round 1) [nullified]"
+      ],
+      "revision": 861125,
+      "reason": "The sources differ only on Rick Devens's revote ballot: Cirie Fields on the wiki, Emily Flippen in survivoR vote_history @ 4e571ca. Template:S50votetable @ rev 861125 and Template:S50epguide @ rev 860316 both print the revote as 4-2, which needs Rick's vote on Cirie; survivoR's ballots would make it 5-1. True Dork Times' Episode 11 boxscore (truedorktimes.com/s50/boxscores/e11.htm) also lists Cirie's two revote votes as Emily's and Rick's."
+    }
+  ]
+}

@@ -85,8 +85,10 @@ export const SurvivoRVoteHistoryRow = Schema.Struct({
   vote_id: Schema.optionalKey(Schema.NonEmptyString),
   vote_order: PositiveInt,
   nullified: Schema.Boolean,
-  // The boot this row belongs to; a council that produced two boots spans two orders.
+  // The boot this row belongs to; a council that produced two boots spans two orders. Usually its
+  // `order` in `boot_order`, but the two tables can number a boot differently.
   order: PositiveInt,
+  voted_out_id: Schema.optionalKey(Schema.NonEmptyString),
   vote_event: Schema.optionalKey(Schema.String),
   vote_event_outcome: Schema.optionalKey(Schema.String),
 });
@@ -187,6 +189,7 @@ export const SurvivoRBallot = Schema.Struct({
   targetId: Schema.NonEmptyString,
   round: PositiveInt,
   nullified: Schema.Boolean,
+  // The `order` of the boot this ballot belongs to, as `boot_order` numbers it.
   order: PositiveInt,
   episode: NonNegativeInt,
   row: NonNegativeInt,

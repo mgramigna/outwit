@@ -613,6 +613,29 @@ describe("survivoR cross-check at the Season pipeline seam (Seam 2, #69)", () =>
           otherSource: { rows: [299] },
         },
       ]);
+
+      // Nor can one for an Exit that happened at no Tribal Council, such as Osten Taylor's quit in
+      // Season 7, even when another council met that Episode.
+      const quit = yield* runPipeline(
+        withSurvivoR(
+          makeSurvivoR({
+            ballots: [
+              ...full.ballots,
+              { ...full.ballots[0]!, targetId: NADIA, order: 2, episode: 3, row: 299 },
+            ],
+          }),
+        ),
+      );
+
+      expect(survivorFindings(quit)).toMatchObject([
+        {
+          check: "survivor_council_ballots",
+          subject: { kind: "episode", episode: 3 },
+          ours: [],
+          other: ["Maya Lin -> Nadia Reid (round 1)"],
+          otherSource: { rows: [299] },
+        },
+      ]);
     }),
   );
 
@@ -1126,6 +1149,92 @@ describe("survivoR normalisation", () => {
     expect(season.ballots.map((entry) => [entry.voterId, entry.targetId, entry.round])).toEqual([
       [MAYA, OWEN, 3],
       [DEVON, OWEN, 3],
+    ]);
+  });
+
+  it("files vote_history rows under the boot they name when boot_order numbers it differently", () => {
+    const ballotRow = (
+      voterId: string,
+      targetId: string,
+      votedOutId: string,
+      episode: number,
+      order: number,
+    ): SurvivoRTables["voteHistory"][number] => ({
+      row: 0,
+      value: {
+        season: 99,
+        episode,
+        castaway_id: voterId,
+        vote_id: targetId,
+        voted_out_id: votedOutId,
+        vote_order: 1,
+        nullified: false,
+        order,
+      },
+    });
+
+    const bootRow = (
+      castawayId: string,
+      episode: number,
+      order: number,
+      result: string,
+    ): SurvivoRTables["bootOrder"][number] => ({
+      row: order,
+      value: { season: 99, castaway_id: castawayId, episode, order, result },
+    });
+
+    const season = normalizeSurvivoRSeason(
+      {
+        sha: FAKE_SURVIVOR_SHA,
+        seasonSummary: [],
+        episodes: [],
+        castaways: [],
+        castawayDetails: [],
+        // Skips order 2, as Season 49 skips 10, and Caleb is booted twice.
+        bootOrder: [
+          bootRow(CALEB, 1, 1, "1st voted out"),
+          bootRow(OWEN, 2, 3, "2nd voted out"),
+          bootRow(CALEB, 3, 4, "3rd voted out"),
+          bootRow(TESSA, 4, 5, "Eliminated"),
+        ],
+        voteHistory: [
+          ballotRow(MAYA, CALEB, CALEB, 1, 1),
+          ballotRow(MAYA, OWEN, OWEN, 2, 2),
+          ballotRow(MAYA, CALEB, CALEB, 3, 3),
+          // `boot_order` has no Devon, so the row's own order is all there is.
+          ballotRow(MAYA, DEVON, DEVON, 3, 3),
+          {
+            row: 0,
+            value: {
+              season: 99,
+              episode: 4,
+              castaway_id: TESSA,
+              voted_out_id: TESSA,
+              vote_order: 1,
+              nullified: false,
+              order: 4,
+              vote_event: "Fire challenge (f4)",
+              vote_event_outcome: "Lost",
+            },
+          },
+        ],
+        juryVotes: [],
+        tribeMapping: [],
+      },
+      99,
+    );
+
+    expect(season.ballots.map((entry) => [entry.targetId, entry.order])).toEqual([
+      [CALEB, 1],
+      [OWEN, 3],
+      [CALEB, 4],
+      [DEVON, 3],
+    ]);
+    expect(season.boots.map((entry) => [entry.castawayId, entry.eliminationEvent])).toEqual([
+      [CALEB, null],
+      [OWEN, null],
+      [CALEB, null],
+      [TESSA, "Fire challenge (f4)"],
     ]);
   });
 });

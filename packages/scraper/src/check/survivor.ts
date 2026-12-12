@@ -746,8 +746,9 @@ export const checkAgainstSurvivoR = (input: SurvivoRCheckInput): SurvivoRCheckRe
   }
 
   // 5. Each Tribal Council's multiset of (voter, target, round, nullified). survivoR has no council
-  // number: a ballot belongs to the council of the Exit its boot `order` pairs with, or to the
-  // Episode's only council.
+  // number: a ballot belongs to the council of the Exit its boot `order` pairs with, or, when it pairs
+  // with none, to the Episode's only council. An Exit without a council (a quit) leaves its ballots
+  // unplaced, so they aren't blamed on another Tribe's council that Episode.
   const councilsInRange = derivedSeason.tribalCouncils.filter(
     (council) => episodeOf(council.episodeId) <= through,
   );
@@ -786,8 +787,8 @@ export const checkAgainstSurvivoR = (input: SurvivoRCheckInput): SurvivoRCheckRe
 
     const episodeCouncils = councilsByEpisode.get(ballot.episode) ?? [];
 
-    const councilId =
-      exit?.tribalCouncilId ?? (episodeCouncils.length === 1 ? episodeCouncils[0]!.id : null);
+    const onlyCouncilId = episodeCouncils.length === 1 ? episodeCouncils[0]!.id : null;
+    const councilId = exit === undefined ? onlyCouncilId : exit.tribalCouncilId;
 
     const entry = formatBallot(
       nameOfSurvivorId(ballot.voterId),

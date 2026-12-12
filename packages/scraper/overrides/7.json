@@ -19,5 +19,23 @@
       "revision": 863184,
       "reason": "Template:S7votetable @ rev 863184 col 10 (Episode 8) is the italic \"Outcast Vote\" column with tally 3-3-2-2-1-1: the six Outcasts voted two of themselves back into the game, and nobody left it. Template:S7epguide @ rev 863283 Episode 8 lists \"Burton, Lillian\" with Finish \"Returned / Day 19\". It is not a Tribal Council and its ballots are not stored (#48, ADR 0006)."
     }
+  ],
+  "acknowledgements": [
+    {
+      "check": "survivor_council_ballots",
+      "subject": {
+        "kind": "episode",
+        "episode": 7
+      },
+      "ours": [],
+      "other": [
+        "Andrew Savage -> Osten Taylor (round 1)",
+        "Darrah Johnson -> Osten Taylor (round 1)",
+        "Ryan Opray -> Osten Taylor (round 1)",
+        "Tijuana Bradley -> Osten Taylor (round 1)"
+      ],
+      "revision": 863184,
+      "reason": "Osten Taylor quit at Morgan's Episode 7 Tribal Council and nobody voted. Template:S7votetable @ rev 863184 prints \"No vote\" for the council, \"Quit\" for Osten and \"—\" for the rest of Morgan; Template:S7epguide @ rev 863283 prints \"Osten (no vote)\"; Survivor: Pearl Islands @ rev 863350 says Morgan did not need to vote. True Dork Times' Episode 7 boxscore (truedorktimes.com/s7/boxscores/e7.htm) agrees: \"Osten quit, no actual votes cast\". survivoR vote_history @ 4e571ca records a ballot against him from each of his four tribemates, while its own row for Osten says \"Quit / No vote\"."
+    }
   ]
 }
