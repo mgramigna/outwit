@@ -767,6 +767,27 @@ describe("survivoR cross-check at the Season pipeline seam (Seam 2, #69)", () =>
 
       expect(issueKindsOf(mergatory)).toEqual([]);
 
+      // "Mergatory" alone says the merged Tribe wasn't joined, so ours having joined it is a finding.
+      const neverJoined = yield* runPipeline(
+        withSurvivoR(
+          makeSurvivoR({
+            tribeSnapshots: full.tribeSnapshots.map((entry) =>
+              entry.castawayId === MAYA && entry.status === "Merged"
+                ? { ...entry, tribe: "Mergatory", status: "Mergatory" }
+                : entry,
+            ),
+          }),
+        ),
+      );
+
+      expect(survivorFindings(neverJoined)).toMatchObject([
+        {
+          check: "survivor_tribe_memberships",
+          ours: [{ phase: 1 }, { phase: 2, tribes: ["Vespera"] }],
+          other: [{ phase: 1 }],
+        },
+      ]);
+
       const unknown = yield* runPipeline(
         withSurvivoR(
           makeSurvivoR({
