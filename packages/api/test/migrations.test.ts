@@ -1,8 +1,11 @@
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
 import { Effect } from "effect";
 import { Miniflare } from "miniflare";
 import { readFile } from "node:fs/promises";
 import { executeSqlFile } from "./support/app.ts";
+
+// Each test starts Miniflare and makes dozens of sequential writes, which can pass the 5s default on a slow CI runner.
+vi.setConfig({ testTimeout: 30_000 });
 
 const MIGRATIONS_DIR = new URL("../migrations/", import.meta.url);
 

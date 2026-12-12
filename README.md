@@ -111,6 +111,10 @@ List endpoints return `{ "data": [...], "nextCursor": string | null }`:
 
 `200` responses include `Cache-Control: public, max-age=300` and a weak `ETag`. Send `If-None-Match` with that `ETag` to receive `304 Not Modified` when the data has not changed. Error responses return `Cache-Control: no-store`.
 
+### Rate limits
+
+The API allows about 120 requests per minute from one client address. Beyond that it returns `429` with a `Retry-After` header giving the seconds to wait. The docs, the OpenAPI spec, and requests that revalidate a current `ETag` with `If-None-Match` don't count.
+
 ### Errors
 
 Errors use [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) (`application/problem+json`):
@@ -130,7 +134,7 @@ Errors use [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) (`
 }
 ```
 
-Branch on `type` rather than `detail`. See the [Errors section in the docs](https://outwit.dev/api/docs#problem-not-found) for the full list of problem types (`400`, `404`, `405`, `500`).
+Branch on `type` rather than `detail`. See the [Errors section in the docs](https://outwit.dev/api/docs#problem-not-found) for the full list of problem types (`400`, `404`, `405`, `429`, `500`).
 
 ## Report a data problem
 

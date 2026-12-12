@@ -401,3 +401,41 @@ describe("GET /api/v1/castaways/{id}", () => {
     }),
   );
 });
+
+describe("GET /api/v1/castaways query cost", () => {
+  it.effect("looks up appearances from the page instead of scanning every Season", () =>
+    Effect.gen(function* () {
+      const statements: Array<string> = [];
+
+      // `vi.spyOn` has no effect on Miniflare's proxied database.
+      const recording: typeof seeded = {
+        prepare: (sql) => {
+          statements.push(sql);
+
+          return seeded.prepare(sql);
+        },
+        batch: (prepared) => seeded.batch(prepared),
+        exec: (sql) => seeded.exec(sql),
+        withSession: (constraint) => seeded.withSession(constraint),
+        dump: () => seeded.dump(),
+      };
+
+      const recorded = serveD1(recording);
+
+      yield* get(recorded, "/api/v1/castaways").pipe(
+        Effect.ensuring(Effect.promise(() => recorded.dispose())),
+      );
+
+      const appearances = statements.find((sql) => sql.includes("appearance a")) ?? "";
+
+      const plan = yield* Effect.promise(() =>
+        seeded.prepare(`EXPLAIN QUERY PLAN ${appearances}`).bind(51).all<{ detail: string }>(),
+      );
+
+      const steps = plan.results.map((step) => step.detail);
+
+      expect(steps).toContain("SEARCH a USING INDEX appearance_castaway (castaway_id=?)");
+      expect(steps.filter((step) => /^SCAN (a|s)\b/.test(step))).toEqual([]);
+    }),
+  );
+});

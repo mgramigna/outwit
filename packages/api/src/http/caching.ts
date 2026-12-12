@@ -9,6 +9,15 @@ export const CACHE_CONTROL_OK = "public, max-age=300";
 
 export const CACHE_CONTROL_ERROR = "no-store";
 
+// Overrides Cache-Control for Workers Cache only; Cloudflare strips it from the response. A long TTL can't
+// serve stale data because each deployed Worker version starts with an empty cache.
+export const EDGE_CACHE_CONTROL_HEADER = "cloudflare-cdn-cache-control";
+
+export const EDGE_CACHE_CONTROL_OK = "public, max-age=86400";
+
+// Cloudflare doesn't document whether it stores a Worker's 304, which would break clients with no cached copy.
+export const EDGE_CACHE_CONTROL_NOT_MODIFIED = "no-store";
+
 export interface ResponseVersionInput {
   readonly seedSql: string;
   readonly buildId: string;
@@ -67,7 +76,10 @@ export const CachingMiddleware = HttpRouter.middleware(
     };
 
     const notModified = () =>
-      HttpServerResponse.setHeaders(HttpServerResponse.empty({ status: 304 }), cacheHeaders);
+      HttpServerResponse.setHeaders(HttpServerResponse.empty({ status: 304 }), {
+        ...cacheHeaders,
+        [EDGE_CACHE_CONTROL_HEADER]: EDGE_CACHE_CONTROL_NOT_MODIFIED,
+      });
 
     return (effect) =>
       Effect.gen(function* () {
@@ -87,7 +99,10 @@ export const CachingMiddleware = HttpRouter.middleware(
         if (response.status === 200) {
           return isWildcard(ifNoneMatch)
             ? notModified()
-            : HttpServerResponse.setHeaders(response, cacheHeaders);
+            : HttpServerResponse.setHeaders(response, {
+                ...cacheHeaders,
+                [EDGE_CACHE_CONTROL_HEADER]: EDGE_CACHE_CONTROL_OK,
+              });
         }
 
         if (response.status >= 400) {

@@ -12,6 +12,7 @@ import { FinalTribalCouncilRepositoryLive } from "./final-tribal-councils/reposi
 import { CachingMiddleware } from "./http/caching.ts";
 import { DocsRoutes } from "./http/docs.ts";
 import { ProblemBoundary } from "./http/problem-boundary.ts";
+import { RateLimitLive } from "./http/rate-limit.ts";
 import { PhasesHandlers } from "./phases/handlers.ts";
 import { PhaseRepositoryLive } from "./phases/repository.ts";
 import { SeasonsHandlers } from "./seasons/handlers.ts";
@@ -32,7 +33,7 @@ const Handlers = Layer.mergeAll(
   TribesHandlers,
   PhasesHandlers,
   FinalTribalCouncilsHandlers,
-);
+).pipe(Layer.provide(RateLimitLive));
 
 export const ApiLiveNoDeps = Layer.mergeAll(
   HttpApiBuilder.layer(OutwitApi).pipe(Layer.provide(Handlers)),

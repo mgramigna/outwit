@@ -3,6 +3,7 @@ import { AppearancesApi } from "./appearances/api.ts";
 import { CastawaysApi } from "./castaways/api.ts";
 import { EpisodesApi } from "./episodes/api.ts";
 import { FinalTribalCouncilsApi } from "./final-tribal-councils/api.ts";
+import { RATE_LIMIT, RateLimit } from "./http/rate-limit.ts";
 import { PhasesApi } from "./phases/api.ts";
 import { SeasonsApi } from "./seasons/api.ts";
 import { TribalCouncilsApi } from "./tribal-councils/api.ts";
@@ -36,6 +37,10 @@ const API_DESCRIPTION = [
   "",
   "Returned with HTTP `400` when request query parameters are invalid (such as an unknown parameter, an out-of-range `limit`, a malformed filter, or a `cursor` from a list with other filters or another order). Includes an `invalidParams` array of `{ name, reason }` entries.",
   "",
+  "### Problem: Too Many Requests",
+  "",
+  `Returned with HTTP \`429\` when one client address sends more than about ${RATE_LIMIT} requests per minute. Wait the number of seconds in the \`Retry-After\` header, then try again. Requests that revalidate a current \`ETag\` with \`If-None-Match\` don't count.`,
+  "",
   "### Problem: Internal",
   "",
   "Returned with HTTP `500` when an unexpected server error occurs. The failure is logged server-side and no internal details are exposed in `detail`.",
@@ -61,6 +66,7 @@ export const OutwitApi = HttpApi.make("outwit")
   .add(TribesApi)
   .add(PhasesApi)
   .add(FinalTribalCouncilsApi)
+  .middleware(RateLimit)
   .prefix("/api")
   .annotate(HttpApi.QueryParseOptions, { errors: "all", onExcessProperty: "error" })
   .annotateMerge(
