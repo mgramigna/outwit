@@ -81,6 +81,15 @@ const SIDE_COLUMN_GROUPS: ReadonlyArray<{
 const isReunionLink = (title: string): boolean =>
   title === "Survivor: The Reunion" || /^(?:Reunion|Aftershow) \(\S.*\)$/.test(title);
 
+// An Episode that aired but ended before its outcome prints "TBD" under the "status" key instead of a
+// Tribe's (S12's tied final four, "TBD (2-2)"; S41's and S42's hourglass decision). Nobody left in that
+// Episode: the next one's row names the departure, and any Finish cell spanning both is its Finish.
+const isCliffhangerDepartureCell = (cell: GridCell): boolean =>
+  cell.template !== null &&
+  KNOWN_TRIBE_TEMPLATES.has(cell.template.name) &&
+  cell.template.args[0]?.trim().toLowerCase() === "status" &&
+  /^TBD(?:\s*\([\d\s;-]+\))?$/i.test(cell.text.trim());
+
 // The airing Season prints rows for Episodes that haven't aired yet, with a placeholder where the
 // departing castaway's name goes ("TBD (TBD)", "TBD (no vote)"). Such a departure hasn't happened.
 const PLACEHOLDER_NAME_RE = /^(?:TBD|TBA)$/i;
@@ -756,6 +765,7 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
     readonly sideBuilders: Map<string, SideDepartureBuilder>;
     // Row of the first placeholder ("TBD") departure cell, set when the Episode hasn't aired yet.
     placeholderCell: string | null;
+    endsOnCliffhanger: boolean;
   }
 
   interface DroppedReunion {
@@ -815,6 +825,7 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
         kind: builder.kind,
         departures: builder.departures,
         sideDepartures,
+        endsOnCliffhanger: builder.endsOnCliffhanger,
       }),
     );
   });
@@ -977,6 +988,7 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
         seenDepartures: new Set(),
         sideBuilders: new Map(),
         placeholderCell: null,
+        endsOnCliffhanger: false,
       };
     }
 
@@ -1129,6 +1141,11 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
     }
 
     current.seenDepartures.add(depOriginKey);
+
+    if (isCliffhangerDepartureCell(depCell)) {
+      current.endsOnCliffhanger = true;
+      continue;
+    }
 
     // A placeholder's Finish cell is a projection ("15th Voted Out / Day 24"), so it isn't read.
     if (isPlaceholderDepartureCell(depCell)) {

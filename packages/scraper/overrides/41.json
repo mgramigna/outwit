@@ -1,0 +1,68 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_council_ballots",
+      "subject": {
+        "kind": "tribalCouncil",
+        "episode": 8,
+        "ordinal": 1
+      },
+      "ours": [
+        "Danny McCray -> Xander Hastings (round 1)",
+        "Deshawn Radden -> Tiffany Seely (round 1)",
+        "Erika Casupanan -> Tiffany Seely (round 1)",
+        "Evvie Jagoda -> Heather Aldret (round 1)",
+        "Heather Aldret -> Tiffany Seely (round 1)",
+        "Liana Wallace -> Tiffany Seely (round 1)",
+        "Naseer Muttalif -> Xander Hastings (round 1)",
+        "Ricard Foyé -> Tiffany Seely (round 1)",
+        "Shan Smith -> Tiffany Seely (round 1)",
+        "Tiffany Seely -> Heather Aldret (round 1)",
+        "Xander Hastings -> Naseer Muttalif (round 1)"
+      ],
+      "other": [
+        "Danny McCray -> Xander Hastings (round 1)",
+        "Deshawn Radden -> Tiffany Seely (round 1)",
+        "Erika Casupanan -> Tiffany Seely (round 1)",
+        "Evvie Jagoda -> Heather Aldret (round 1)",
+        "Heather Aldret -> Tiffany Seely (round 1)",
+        "Liana Wallace -> Tiffany Seely (round 1)",
+        "Naseer Muttalif -> Xander Hastings (round 1)",
+        "Ricard Foyé -> Tiffany Seely (round 1)",
+        "Shan Smith -> Tiffany Seely (round 1)",
+        "Tiffany Seely -> Naseer Muttalif (round 1)",
+        "Xander Hastings -> Heather Aldret (round 1)"
+      ],
+      "revision": 861078,
+      "reason": "survivoR vote_history @ 4e571ca swaps two ballots: Tiffany Seely's for Naseer Muttalif and Xander Hastings's for Heather Aldret. Template:S41votetable @ rev 861078 has Tiffany voting for Heather and Xander for Naseer, and True Dork Times' Episode 8 boxscore (truedorktimes.com/s41/boxscores/e8.htm) agrees. The tally is 6-2-2-1 either way."
+    },
+    {
+      "check": "survivor_episodes",
+      "subject": {
+        "kind": "episode",
+        "episode": 4
+      },
+      "ours": {
+        "title": "They Hate Me 'Cause They Ain't Me",
+        "airDate": "2021-10-13"
+      },
+      "other": {
+        "title": "They Hate Me Because They Ain't Me",
+        "airDate": "2021-10-13"
+      },
+      "revision": 863311,
+      "reason": "Template:S41epguide @ rev 863311 titles Episode 4 \"They Hate Me 'Cause They Ain't Me\"; survivoR episodes @ 4e571ca row 131 writes \"Because\". True Dork Times (truedorktimes.com/s41/boxscores/e4.htm) also has \"'Cause\". The air dates agree. The data keeps the wiki's title, since survivoR is a check, not a source (#106)."
+    },
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 180516
+      },
+      "ours": "1984-06-09",
+      "other": "1984-06-21",
+      "revision": 865215,
+      "reason": "Naseer Muttalif's infobox gives June 9, 1984, citing an Instagram post (instagram.com/p/CQaAGkdM7aM), while survivoR castaway_details @ 4e571ca row 599 gives June 21. The billed age of 36 (Survivor 41 @ rev 859186) fits both dates. Keep the wiki date, which cites a source."
+    }
+  ]
+}

@@ -133,6 +133,9 @@ export const EpisodeRow = Schema.Struct({
   kind: EpisodeKind,
   departures: Schema.Array(EpisodeDeparture),
   sideDepartures: Schema.Array(EpisodeDeparture),
+  // True when the guide prints the Episode's outcome as still open ("TBD"): its next council, or the
+  // rest of a tied one, is in the next Episode.
+  endsOnCliffhanger: Schema.optionalKey(Schema.Boolean),
 });
 
 export interface EpisodeRow extends Schema.Schema.Type<typeof EpisodeRow> {}

@@ -50,9 +50,10 @@ const parseFinishBlock = Effect.fn("Extract.parseFinishBlock")(function* (
   // "Second\nRunner-Up" is one phrase split by <br>.
   const normalized = block.replace(/Second\s*\n\s*Runner-Up/g, "Second Runner-Up");
 
+  // A "}}" closing nothing is leftover wikitext that the page prints literally (S16's "Day 17}}").
   const lines = normalized
     .split("\n")
-    .map((line) => line.trim())
+    .map((line) => (line.includes("{{") ? line : line.replace(/\}\}\s*$/, "")).trim())
     .filter((line) => line.length > 0);
 
   if (lines.length === 0) {

@@ -14,6 +14,8 @@ attribution for that Season's data; the full notice is in [THIRD_PARTY_NOTICES.m
   A Season is airing while its vote table has no Jury Vote block: it publishes only the Episodes that have aired (the
   episode guide's trailing rows whose departures are still `TBD` are dropped, as are the vote table's `TBD` columns),
   with no Final Tribal Council or Winner, no Exit for the players still in the game, and a `null` finale date.
+  A `TBD` under the episode guide's `status` key is different: that Episode aired but ended before its outcome (Season
+  12's tied final four, Season 41's hourglass), so it is kept, with nobody leaving in it.
   survivoR is a check, never a source: nothing from it is written to `data/`.
 - `shared.json` — shared manifest pinning pages not owned by a single Season, sorted deterministically by `pageId`:
   - `castaways`: one pin per wiki `pageId`, discovered strictly from the pinned cast tables' links with redirects

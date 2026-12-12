@@ -1429,6 +1429,24 @@ describe("validateDataset", () => {
         }),
       );
     });
+
+    it("lets a tie be settled in the Episode after its Tribal Council, and no later", () => {
+      const fixture = createBaseDatasetFixture();
+      const council = at(fixture.season1.tribalCouncils, 0);
+
+      // Tribal Council 1 is in Ep 1; Exits 2 and 3 are in Eps 2 and 3.
+      for (const exit of [at(fixture.season1.exits, 1), at(fixture.season1.exits, 2)]) {
+        exit.kind = "fire_making";
+        exit.tribalCouncilId = council.id;
+      }
+
+      const mismatchedPaths = expectViolations(fixture.toFiles())
+        .filter((violation) => violation.message.includes("linked Tribal Council 1"))
+        .filter((violation) => violation.path.endsWith(".tribalCouncilId"))
+        .map((violation) => violation.path);
+
+      expect(mismatchedPaths).toEqual(["seasons/1.json › exits[2].tribalCouncilId"]);
+    });
   });
 
   describe("returns and multi-exit rules (ADR 0006)", () => {

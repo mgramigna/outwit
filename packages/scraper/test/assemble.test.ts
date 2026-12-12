@@ -3246,6 +3246,145 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
           expect(owenExit?.kind).toBe("fire_making");
           expect(owenExit?.tribalCouncilId).not.toBeNull();
         }
+
+        // 5. Season 12's shape: Episode 3 ends on the F4 tie, and the fire-making airs in Episode 4.
+        const splitVoteTable = makeVoteTable(true);
+
+        const runSplitTie = (endsOnCliffhanger: boolean) =>
+          runSeasonPipeline(
+            makePlainSeasonInput({
+              season: 12,
+              cast: makeCast(true),
+              episodes: [
+                ...episodes.slice(0, 2),
+                EpisodeRow.make({
+                  number: 3,
+                  title: "Ep 3",
+                  airDate: "May 15, 2025",
+                  kind: "regular",
+                  departures: [],
+                  sideDepartures: [],
+                  endsOnCliffhanger,
+                }),
+                EpisodeRow.make({
+                  number: 4,
+                  title: "Ep 4",
+                  airDate: "May 22, 2025",
+                  kind: "regular",
+                  departures: [dep("Owen")],
+                  sideDepartures: [],
+                }),
+              ],
+              voteTable: VoteTable.make({
+                columns: splitVoteTable.columns.map((column) =>
+                  column.col >= 7 ? VoteColumn.make({ ...column, episode: 4 }) : column,
+                ),
+                voters: splitVoteTable.voters,
+              }),
+              seasonInfobox: withInfobox(base.seasonInfobox, {
+                finaleDate: date("2025-05-22"),
+                survivors: cast.length,
+                episodes: 4,
+              }),
+            }),
+          ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+
+        const splitTie = yield* runSplitTie(true);
+
+        expect(splitTie.status).toBe("published");
+
+        if (splitTie.status === "published") {
+          const { season } = splitTie;
+          const owenId = season.appearances.find((a) => a.billedName === "Owen")?.id;
+          const owenExit = season.exits.find((e) => e.appearanceId === owenId);
+          const council = season.tribalCouncils.find((c) => c.id === owenExit?.tribalCouncilId);
+
+          const episodeNumber = (id: string | undefined) =>
+            season.episodes.find((episode) => episode.id === id)?.number;
+
+          expect(owenExit?.kind).toBe("fire_making");
+          expect(council?.votes).toHaveLength(4);
+          expect(episodeNumber(council?.episodeId)).toBe(3);
+          expect(episodeNumber(owenExit?.episodeId)).toBe(4);
+        }
+
+        // Without the guide's "TBD", a tie with no Exit in its own Episode is a broken vote table.
+        const unexplained = yield* runSplitTie(false);
+
+        expect(unexplained.status).toBe("blocked");
+
+        if (unexplained.status === "blocked") {
+          expect(
+            unexplained.issues.some(
+              (i) => i.kind === "source" && i.detail.includes("unresolved round marker"),
+            ),
+          ).toBe(true);
+        }
+      }),
+  );
+
+  it.effect(
+    "starts a Phase in the Episode that ended on a cliffhanger before its first council",
+    () =>
+      Effect.gen(function* () {
+        // S41/S42 shape: the buffs drop in Episode 3, whose council is only in Episode 4.
+        const base = makePlainSeasonInput();
+        const [ep1, ep2, ep3, ep4] = base.tables.episodes;
+
+        const run = (endsOnCliffhanger: boolean) => {
+          const episodes: ReadonlyArray<EpisodeRow> = [
+            ep1!,
+            ep2!,
+            EpisodeRow.make({
+              number: 3,
+              title: "Broken Hourglass",
+              airDate: "May 15, 2025",
+              kind: "regular",
+              departures: [],
+              sideDepartures: [],
+              endsOnCliffhanger,
+            }),
+            EpisodeRow.make({ ...ep3!, number: 4, airDate: "May 22, 2025" }),
+            EpisodeRow.make({ ...ep4!, number: 5, airDate: "May 29, 2025" }),
+          ];
+
+          return runSeasonPipeline(
+            makePlainSeasonInput({
+              episodes,
+              voteTable: VoteTable.make({
+                columns: base.tables.voteTable.columns.map((col) =>
+                  VoteColumn.make({
+                    ...col,
+                    episode: col.episode >= 3 ? col.episode + 1 : col.episode,
+                  }),
+                ),
+                voters: base.tables.voteTable.voters,
+              }),
+              seasonInfobox: withInfobox(base.seasonInfobox, {
+                finaleDate: date("2025-05-29"),
+                episodes: episodes.length,
+              }),
+            }),
+          ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
+        };
+
+        for (const [endsOnCliffhanger, mergeEpisode] of [
+          [true, 3],
+          [false, 4],
+        ] as const) {
+          const result = yield* run(endsOnCliffhanger);
+
+          expect(result.status).toBe("published");
+
+          if (result.status === "published") {
+            const merge = result.season.phases.find((phase) => phase.kind === "merged");
+
+            expect(
+              result.season.episodes.find((episode) => episode.id === merge?.startEpisodeId)
+                ?.number,
+            ).toBe(mergeEpisode);
+          }
+        }
       }),
   );
 

@@ -240,6 +240,7 @@ const withEpisodeRow = (
     departures: update.departures !== undefined ? update.departures : row.departures,
     sideDepartures:
       update.sideDepartures !== undefined ? update.sideDepartures : row.sideDepartures,
+    endsOnCliffhanger: row.endsOnCliffhanger ?? false,
   });
 
 const withVoteColumn = (
