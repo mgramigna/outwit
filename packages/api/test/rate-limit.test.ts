@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Schema } from "effect";
 import { HttpRouter, HttpServer, ProblemDetails } from "effect/http";
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
@@ -11,19 +11,17 @@ import {
   RateLimitLayer,
 } from "../src/http/rate-limit.ts";
 import { DOCS_PATH, OPENAPI_PATH, weakEtag } from "../src/index.ts";
+import { SeasonRepository } from "../src/seasons/repository.ts";
 import {
   captureLogs,
   get,
   json,
-  serveD1,
-  startDatabases,
+  serveRepositories,
   TEST_RESPONSE_VERSION,
   type WebHandler,
 } from "./support/app.ts";
 
-const { mf, seeded } = await startDatabases();
-
-afterAll(() => mf.dispose());
+const seasons = Layer.mock(SeasonRepository, { list: () => Effect.succeed([]) });
 
 const PATH = "/api/v1/seasons?limit=1";
 
@@ -31,7 +29,7 @@ const from = (ip: string) => ({ [CLIENT_IP_HEADER]: ip });
 
 const withApp = <A, E>(use: (web: WebHandler) => Effect.Effect<A, E>) =>
   Effect.acquireUseRelease(
-    Effect.sync(() => serveD1(seeded)),
+    Effect.sync(() => serveRepositories(seasons)),
     use,
     (web) => Effect.promise(() => web.dispose()),
   );
