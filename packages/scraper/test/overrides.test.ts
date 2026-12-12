@@ -45,6 +45,7 @@ import {
   makeTribecolorPage,
   runWithTestClock,
 } from "./support/fake-wiki.ts";
+import { withInfobox } from "./support/plain-season.ts";
 
 const FIXTURES_DIR = new URL("./fixtures", import.meta.url).pathname;
 const AuthoredCastawaysFromJson = Schema.fromJsonString(AuthoredCastawaysFile);
@@ -670,7 +671,7 @@ const makePlainSeasonInput = (overrides?: {
     },
     cast,
     episodes,
-    hasReunionRow: false,
+    postGameBroadcasts: 0,
     unairedEpisodes: [],
     voteTable,
   });
@@ -1496,6 +1497,65 @@ describe("Corrections at the Season pipeline seam (Seam 2)", () => {
                 i.errorKind === "override_conflict",
             ),
           ).toBe(true);
+        }
+      }),
+  );
+
+  it.effect(
+    "corrects a vote column labelled with the preceding recap before assigning the council and Exit",
+    () =>
+      Effect.gen(function* () {
+        const { tables, seasonInfobox } = makePlainSeasonInput();
+        const { episodes, voteTable } = tables;
+
+        const input = makePlainSeasonInput({
+          seasonInfobox: withInfobox(seasonInfobox, { episodes: 5 }),
+          episodes: [
+            ...episodes.slice(0, 2),
+            EpisodeRow.make({
+              number: 3,
+              kind: "recap",
+              title: "A Closer Look",
+              airDate: "May 12, 2025",
+              departures: [],
+              sideDepartures: [],
+            }),
+            ...episodes.slice(2).map((ep) => EpisodeRow.make({ ...ep, number: ep.number + 1 })),
+          ],
+          voteTable: VoteTable.make({
+            ...voteTable,
+            columns: voteTable.columns.map((col) =>
+              col.episode === 4 ? VoteColumn.make({ ...col, episode: 5 }) : col,
+            ),
+          }),
+          seasonOverrides: SeasonOverrides.make({
+            overrides: [
+              CorrectionOverride.make({
+                revision: votetableSource.revId,
+                reason: "The guide places Owen's Exit in Episode 4. Episode 3 is a recap.",
+                patch: VoteTableCorrectionPatch.cases.episode.make({
+                  episode: 3,
+                  ordinal: 1,
+                  expected: 3,
+                  value: 4,
+                }),
+              }),
+            ],
+            acknowledgements: [],
+          }),
+        });
+
+        const result = yield* runSeasonPipeline(input).pipe(
+          Effect.provide(SecureRandom.layerWebCrypto),
+        );
+
+        expect(result.status).toBe("published");
+
+        if (result.status === "published") {
+          const { episodes: aired, tribalCouncils, exits } = result.season;
+
+          expect(tribalCouncils[1]?.episodeId).toBe(aired[3]?.id);
+          expect(exits[2]?.episodeId).toBe(aired[3]?.id);
         }
       }),
   );

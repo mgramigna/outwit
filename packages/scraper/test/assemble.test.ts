@@ -681,7 +681,7 @@ const makePlainSeasonInput = (overrides?: {
     },
     cast,
     episodes,
-    hasReunionRow: false,
+    postGameBroadcasts: 0,
     unairedEpisodes: [],
     voteTable,
   });
@@ -2035,6 +2035,60 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
 
         expect(tessaPhase1).toHaveLength(1);
         expect(tessaPhase1[0]?.startEpisodeId).toBeNull();
+      }),
+  );
+
+  it.effect(
+    "checks Exile only in the new Phase when an earlier departure shares its first Episode",
+    () =>
+      Effect.gen(function* () {
+        const { cast, episodes, voteTable } = makePlainSeasonInput().tables;
+
+        // Nadia's evacuation precedes the Merge in Episode 3. Maya is Exiled
+        // for the first merged council, then joins Vespera in Episode 4.
+        const input = makePlainSeasonInput({
+          cast: cast.map((row) =>
+            row.page === "Owen Brooks" ? CastRow.make({ ...row, votesAgainst: 3 }) : row,
+          ),
+          episodes: episodes.with(1, EpisodeRow.make({ ...episodes[1]!, departures: [] })).with(
+            2,
+            EpisodeRow.make({
+              ...episodes[2]!,
+              departures: [
+                ...episodes[1]!.departures,
+                EpisodeDeparture.make({ ...episodes[2]!.departures[0]!, rounds: ["2-0"] }),
+              ],
+            }),
+          ),
+          voteTable: VoteTable.make({
+            columns: voteTable.columns
+              .with(1, VoteColumn.make({ ...voteTable.columns[1]!, episode: 3 }))
+              .with(2, VoteColumn.make({ ...voteTable.columns[2]!, tally: "2-0" })),
+            voters: voteTable.voters.map((row) =>
+              row.name === "Maya"
+                ? VoterRow.make({ ...row, cells: row.cells.with(2, [status("Exiled")]) })
+                : row,
+            ),
+          }),
+        });
+
+        const result = yield* runSeasonPipeline(input).pipe(
+          Effect.provide(SecureRandom.layerWebCrypto),
+        );
+
+        expect(result.status).toBe("published");
+
+        if (result.status === "published") {
+          const { appearances, tribeMemberships, phases, episodes: aired } = result.season;
+
+          expect(tribeMemberships).toContainEqual(
+            expect.objectContaining({
+              appearanceId: appearances.find((a) => a.billedName === "Maya")?.id,
+              phaseId: phases[1]?.id,
+              startEpisodeId: aired[3]?.id,
+            }),
+          );
+        }
       }),
   );
 
@@ -3845,7 +3899,7 @@ describe("Season pipeline (Seam 2): Swaps, Revotes, and complex councils (#71)",
             pages: base.tables.pages,
             cast,
             episodes,
-            hasReunionRow: false,
+            postGameBroadcasts: 0,
             unairedEpisodes: [],
             voteTable,
           }),

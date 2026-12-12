@@ -13,7 +13,7 @@ import {
 } from "./schema.ts";
 
 const KNOWN_VOTE_TEMPLATES = new Set(["tribebox", "tribebox2", "tribebox3", "tribeboxcolspan"]);
-const OUT_KEYS = new Set(["out", "outrow"]);
+const OUT_KEYS = new Set(["out", "outrow", "outbottom"]);
 const ABSENT_MARKERS = new Set(["—", "–", "-"]);
 
 // A voter on Redemption Island or the Edge of Extinction ("On Redemption", "Eliminated" there) is
@@ -280,6 +280,11 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
   }
 
   if (text === "") {
+    // A Finalist breaking a tie can have a blank under their own name and a pick elsewhere.
+    if (isJury && template?.name === "tribebox2" && key === "none" && cell.links.length === 0) {
+      return VoteCell.cases.absent.make({});
+    }
+
     // Structurally empty cells with no template appear in Jury Vote columns (finalists a juror did
     // not vote for) and in older vote tables for out-of-game cells. Meaning never comes from colours.
     if (template === null && cell.links.length === 0) {
@@ -331,7 +336,7 @@ const readVoteCell = Effect.fn("Extract.readVoteCell")(function* (
 
   const normalizedStatus = text.toLowerCase();
 
-  if (key === "status" || (key === "tie" && cell.italic)) {
+  if (key === "status" || ((key === "tie" || key === "none") && cell.italic)) {
     if (UNSUPPORTED_VOTE_STATUSES.has(normalizedStatus)) {
       return yield* new ExtractError({
         kind: "unsupported_shape",

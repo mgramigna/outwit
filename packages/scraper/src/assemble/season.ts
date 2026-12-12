@@ -46,7 +46,7 @@ import type {
   VoteColumn,
   VoteTargets,
 } from "../extract/schema.ts";
-import { isZeroBallotTally } from "../extract/votetable.ts";
+import { isNoVoteColumn, isZeroBallotTally } from "../extract/votetable.ts";
 import { emptyIdLedger, type IdLedger } from "../ledger.ts";
 import { applyCorrections } from "../overrides/apply.ts";
 import {
@@ -1792,13 +1792,11 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     return matched;
   };
 
-  // Detect a late join from Exile within a Phase: the Appearance is Exiled in every vote-table
-  // column of the Phase's starting Episode(s), then becomes non-Exiled in a later Episode of that
-  // same Phase (#49, #71).
+  // Two Phases can share an Episode (S37's quit before the Swap). Only columns
+  // in this Phase can show whether the Appearance started it on Exile.
   const detectLateJoinStartEpisode = (
     appearanceId: AppearanceId,
-    phaseStartEp: number,
-    nextPhaseStartEp: number,
+    phaseIndex: number,
   ): EpisodeId | null => {
     const voter = resolvedVoterByAppearanceId.get(appearanceId);
 
@@ -1806,66 +1804,31 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       return null;
     }
 
-    const columnsByEpisode = new Map<number, Array<IndexedVoteColumn>>();
+    const group = realVoteGroups[phaseIndex]!;
+    const first = group.columns[0]!.colIndex;
+    const end = realVoteGroups[phaseIndex + 1]?.columns[0]?.colIndex ?? columns.length;
 
-    for (const item of gameColumns) {
-      if (item.column.episode >= phaseStartEp && item.column.episode < nextPhaseStartEp) {
-        const bucket = columnsByEpisode.get(item.column.episode);
-
-        if (bucket === undefined) {
-          columnsByEpisode.set(item.column.episode, [item]);
-        } else {
-          bucket.push(item);
-        }
-      }
-    }
-
-    const episodeNumbers = Array.from(columnsByEpisode.keys()).toSorted((a, b) => a - b);
-
-    if (episodeNumbers[0] !== phaseStartEp) {
-      return null;
-    }
-
-    const isAllExiledInEpisode = (epNum: number): boolean => {
-      const epCols = columnsByEpisode.get(epNum) ?? [];
-
-      if (epCols.length === 0) {
-        return false;
+    for (const { colIndex, column } of gameColumns) {
+      if (colIndex < first || colIndex >= end) {
+        continue;
       }
 
-      for (const { colIndex } of epCols) {
-        if (votedOutAppearanceByColIndex.get(colIndex) === appearanceId) {
-          return false;
-        }
+      const slot = voter.cells[colIndex];
 
-        const slot = voter.cells[colIndex];
-
-        if (slot === undefined || slot.length === 0) {
-          return false;
-        }
-
-        if (
-          !slot.every(
-            (cell) => cell.kind === "status" && cell.status.trim().toLowerCase() === "exiled",
-          )
-        ) {
-          return false;
-        }
+      if (
+        votedOutAppearanceByColIndex.get(colIndex) !== appearanceId &&
+        slot !== undefined &&
+        slot.length > 0 &&
+        slot.every(
+          (cell) => cell.kind === "status" && cell.status.trim().toLowerCase() === "exiled",
+        )
+      ) {
+        continue;
       }
 
-      return true;
-    };
-
-    if (!isAllExiledInEpisode(phaseStartEp)) {
-      return null;
-    }
-
-    for (let i = 1; i < episodeNumbers.length; i++) {
-      const epNum = episodeNumbers[i]!;
-
-      if (!isAllExiledInEpisode(epNum)) {
-        return episodeByNumber.get(epNum)?.id ?? null;
-      }
+      return column.episode === group.firstEpisode
+        ? null
+        : (episodeByNumber.get(column.episode)?.id ?? null);
     }
 
     return null;
@@ -2021,27 +1984,13 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         continue;
       }
 
-      const phaseStartEp = phaseStartEpisodeNumberByPhaseId.get(phase.id) ?? 1;
-      const nextPhase = phases[idx + 1];
-
-      const nextPhaseStartEp =
-        nextPhase === undefined
-          ? Number.POSITIVE_INFINITY
-          : (phaseStartEpisodeNumberByPhaseId.get(nextPhase.id) ?? Number.POSITIVE_INFINITY);
-
-      const lateJoinEpisodeId = detectLateJoinStartEpisode(
-        entry.appearanceId,
-        phaseStartEp,
-        nextPhaseStartEp,
-      );
-
       tribeMemberships.push(
         TribeMembership.make({
           id: yield* mintId(random, "mbr", TribeMembershipId),
           appearanceId: entry.appearanceId,
           phaseId: phase.id,
           tribeId: tribe.id,
-          startEpisodeId: lateJoinEpisodeId,
+          startEpisodeId: detectLateJoinStartEpisode(entry.appearanceId, idx),
         }),
       );
     }
@@ -2708,6 +2657,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       const roundFirstCol = round.columns[0]!.column;
       const roundCell = `col ${roundFirstCol.col} (ep ${round.episode})`;
       const voteEntries: Array<CollectedVoteEntry> = [];
+      let cancelledByDeparture = false;
 
       for (const voter of resolvedVoters) {
         let sawAnyCellInRound = false;
@@ -2723,6 +2673,17 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
           sawAnyCellInRound = true;
 
           for (const cell of slot) {
+            if (
+              cell.kind === "status" &&
+              voter.appearanceId === votedOutAppearanceByColIndex.get(colIndex)
+            ) {
+              const kind = mapVoteTableStatusToExitKind(cell.status);
+
+              if (kind === "quit" || kind === "medevac" || kind === "removed") {
+                cancelledByDeparture = true;
+              }
+            }
+
             if (cell.kind === "jury_finalist") {
               issues.push(
                 makeIssue(
@@ -2765,6 +2726,24 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       }
 
       const roundTally = roundFirstCol.tally.trim();
+
+      // A quit can cancel the vote after an advance ballot was cast (S45). A struck
+      // ballot in a standalone "No vote" column never became a Vote at a Tribal Council.
+      if (
+        cancelledByDeparture &&
+        markerRounds.length === 0 &&
+        isNoVoteColumn(roundFirstCol) &&
+        voteEntries.length > 0 &&
+        voteEntries.every((entry) => entry.nullified)
+      ) {
+        for (const entry of voteEntries) {
+          for (const target of entry.targets) {
+            resolveCellName(target.name, target.page, entry.cellLabel);
+          }
+        }
+
+        continue;
+      }
 
       if (round.marker && voteEntries.length === 0) {
         issues.push(
@@ -3344,7 +3323,11 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
         continue;
       }
 
-      if (nonNullCells.every(({ cell }) => cell.kind === "out" || cell.kind === "absent")) {
+      if (
+        nonNullCells.every(
+          ({ cell }) => cell.kind === "out" || cell.kind === "absent" || cell.kind === "no_vote",
+        )
+      ) {
         continue;
       }
 

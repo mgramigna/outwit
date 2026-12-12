@@ -734,6 +734,9 @@ describe("survivoR cross-check at the Season pipeline seam (Seam 2, #69)", () =>
                   : entry,
               ),
               snapshot(CALEB, 2, "Exile", "Exile Island"),
+              // One leaves before receiving a buff, the other subsequently joins Vespera.
+              snapshot(NADIA, 3, "Mergatory", "Mergatory"),
+              snapshot(MAYA, 3, "Mergatory", "Mergatory"),
             ],
           }),
         ),
