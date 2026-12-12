@@ -10,17 +10,20 @@ import { SeasonRepository } from "./repository.ts";
 export const SeasonsHandlers = HttpApiBuilder.group(OutwitApi, "seasons", (handlers) =>
   Effect.gen(function* () {
     const seasons = yield* SeasonRepository;
+    const seasonPathId = yield* SeasonPathId;
 
     return handlers
       .handle("list", ({ query }) =>
         fetchPage(
           SeasonsCursor,
-          query.limit,
-          (limit) =>
-            orInternalProblem(seasons.list({ limit, after: query.cursor, number: query.number })),
+          query,
+          (window) =>
+            orInternalProblem(
+              seasons.list({ ...window, number: query.number, title: query.title }),
+            ),
           (season) => [season.number, season.id] as const,
         ).pipe(Effect.map((page) => SeasonList.make(page))),
       )
-      .handle("get", ({ params }) => SeasonPathId.find(params.id, seasons.findById));
+      .handle("get", ({ params }) => seasonPathId.find(params.id, seasons.findById));
   }),
 );

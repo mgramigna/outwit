@@ -170,14 +170,53 @@ describe("GET /api/v1/seasons", () => {
     }),
   );
 
-  it.effect("ignores unknown query parameters", () =>
+  it.effect("filters by several comma-separated numbers", () =>
     Effect.gen(function* () {
-      const response = yield* get(web, "/api/v1/seasons?foo=bar&number=1&extra=123");
+      const response = yield* get(web, "/api/v1/seasons?number=3,1");
 
-      expect(response.status).toBe(200);
       expect(yield* json(response)).toEqual({
-        data: [SEEDED_SEASONS[0]],
+        data: [SEEDED_SEASONS[0], SEEDED_SEASONS[2]],
         nextCursor: null,
+      });
+    }),
+  );
+
+  it.effect.each([
+    ["coral", [1]],
+    ["T\u00c9MPEST", [2]],
+    ["nowhere", []],
+  ] as const)(
+    "filters by ?title=%s ignoring case and accents, never matching an untitled Season",
+    ([title, numbers]) =>
+      Effect.gen(function* () {
+        const response = yield* get(web, `/api/v1/seasons?title=${encodeURIComponent(title)}`);
+        const body = yield* decodeSeasonList(yield* json(response));
+
+        expect(body.data.map((season) => season.number)).toEqual(numbers);
+      }),
+  );
+
+  it.effect("finds the latest Season with ?order=desc&limit=1", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/seasons?order=desc&limit=1");
+      const body = yield* decodeSeasonList(yield* json(response));
+
+      expect(body.data).toEqual([SEEDED_SEASONS[2]]);
+      expect(body.nextCursor).not.toBeNull();
+    }),
+  );
+
+  it.effect("rejects unknown query parameters, naming them and the accepted ones", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/seasons?nubmer=1&extra=123");
+
+      expect(response.status).toBe(400);
+      expect(yield* json(response)).toMatchObject({
+        type: "https://outwit.dev/api/docs#problem-invalid-request",
+        invalidParams: ["nubmer", "extra"].map((name) => ({
+          name,
+          reason: "Unknown parameter. This endpoint accepts: limit, cursor, order, number, title.",
+        })),
       });
     }),
   );
@@ -200,7 +239,7 @@ describe("GET /api/v1/seasons", () => {
     }),
   );
 
-  it.effect.each(["0", "-1", "1.5", "abc", ""])(
+  it.effect.each(["0", "-1", "1.5", "abc", "", "1,", "1,0", "99999999999999999999"])(
     "returns a 400 invalid-request problem for number=%s",
     (number) =>
       Effect.gen(function* () {
@@ -215,7 +254,10 @@ describe("GET /api/v1/seasons", () => {
     ["an empty cursor", ""],
     [
       "a cursor with another list's tag",
-      listCursor("castaways", [Schema.String]).encode(["Amara Mensah", "cst_123"]),
+      listCursor("castaways", [Schema.String]).encode({
+        fingerprint: 0,
+        key: ["Amara Mensah", "cst_123"],
+      }),
     ],
   ] as const)("returns a 400 invalid-request problem for %s", ([, cursor]) =>
     Effect.gen(function* () {
@@ -235,6 +277,24 @@ describe("GET /api/v1/seasons", () => {
 });
 
 describe("GET /api/v1/seasons/{id}", () => {
+  it.effect("accepts the Season number in place of its ID", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/seasons/2");
+
+      expect(response.status).toBe(200);
+      expect(yield* json(response)).toEqual(SEEDED_SEASONS[1]);
+    }),
+  );
+
+  it.effect("returns a 404 not-found problem for an unknown Season number", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/seasons/99");
+
+      expect(response.status).toBe(404);
+      expect(yield* json(response)).toEqual(notFound("No Season with number 99."));
+    }),
+  );
+
   it.effect("returns Season 1 facts with Camila Reyes as Winner summary", () =>
     Effect.gen(function* () {
       const response = yield* get(web, "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT");

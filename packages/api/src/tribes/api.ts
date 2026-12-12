@@ -1,7 +1,8 @@
 import { PositiveInt, Tribe } from "@outwit/domain";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
+import { noQueryParams, queryParams, SeasonPathParam } from "../http/params.ts";
+import { type CursorKey, listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
 import {
   InternalProblemSchema,
   InvalidRequestProblemSchema,
@@ -24,20 +25,21 @@ export interface TribeList extends Schema.Schema.Type<typeof TribeList> {}
 
 export const TribesCursor = listCursor("tribes", [PositiveInt, Schema.NonEmptyString]);
 
-export type TribesCursorKey = Schema.Schema.Type<typeof TribesCursor.schema>;
+export type TribesCursorKey = CursorKey<typeof TribesCursor>;
 
 export const TribesApi = HttpApiGroup.make("tribes")
   .add(
     HttpApiEndpoint.get("listBySeason", "/seasons/:id/tribes", {
-      params: { id: Schema.String },
-      query: { ...listQueryParams(TribesCursor) },
+      params: { id: SeasonPathParam },
+      query: queryParams(listQueryParams(TribesCursor)),
       success: TribeList,
       error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("get", "/tribes/:id", {
       params: { id: Schema.String },
+      query: noQueryParams,
       success: TribeDetail,
-      error: [NotFoundProblemSchema, InternalProblemSchema],
+      error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
   )
   .prefix("/v1");

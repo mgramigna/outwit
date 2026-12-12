@@ -11,15 +11,16 @@ export const FinalTribalCouncilsHandlers = HttpApiBuilder.group(
   (handlers) =>
     Effect.gen(function* () {
       const finalTribalCouncils = yield* FinalTribalCouncilRepository;
+      const seasonPathId = yield* SeasonPathId;
 
       return handlers.handle("getBySeason", ({ params }) =>
-        SeasonPathId.decode(params.id).pipe(
+        seasonPathId.decode(params.id).pipe(
           Effect.flatMap((seasonId) =>
             orInternalProblem(finalTribalCouncils.findBySeasonId(seasonId)),
           ),
           Effect.flatMap(
             FinalTribalCouncilLookup.$match({
-              SeasonNotFound: () => Effect.fail(SeasonPathId.notFound(params.id)),
+              SeasonNotFound: () => Effect.fail(seasonPathId.notFound(params.id)),
               NoFinalTribalCouncil: ({ seasonNumber }) =>
                 Effect.fail(
                   new NotFoundProblem({

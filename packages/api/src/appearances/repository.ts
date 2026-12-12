@@ -16,8 +16,16 @@ import {
   TribeMembershipId,
 } from "@outwit/domain";
 import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
-import { persistenceError, type PersistenceError, SqliteBoolean } from "../persistence.ts";
+import { SqlClient, SqlSchema, type Statement } from "effect/sql";
+import type { ListWindow } from "../http/pagination.ts";
+import {
+  inValues,
+  keyset,
+  persistenceError,
+  type PersistenceError,
+  SortOrder,
+  SqliteBoolean,
+} from "../persistence.ts";
 import {
   CastawaySummary,
   EpisodeSummary,
@@ -31,36 +39,48 @@ import {
   AppearanceExit,
   AppearanceReturn,
   AppearanceTribeMembership,
-  type CastawayAppearancesCursorKey,
-  type SeasonAppearancesCursorKey,
+  type AppearancesCursorKey,
 } from "./api.ts";
 
-export interface CastawayAppearancesQuery {
+export interface AppearanceFilters {
+  readonly isWinner?: boolean | undefined;
+  readonly isFinalist?: boolean | undefined;
+  readonly isJuror?: boolean | undefined;
+  readonly isReturnee?: boolean | undefined;
+  readonly placement?: ReadonlyArray<number> | undefined;
+  readonly exitKind?: ReadonlyArray<ExitKind> | undefined;
+}
+
+export interface AppearancesQuery extends ListWindow<AppearancesCursorKey>, AppearanceFilters {
+  readonly season?: ReadonlyArray<number> | undefined;
+}
+
+export interface CastawayAppearancesQuery extends ListWindow<AppearancesCursorKey> {
   readonly castawayId: CastawayId;
-  readonly limit: number;
-  readonly after?: CastawayAppearancesCursorKey | undefined;
 }
 
-export interface SeasonAppearancesQuery {
+export interface SeasonAppearancesQuery
+  extends ListWindow<AppearancesCursorKey>, AppearanceFilters {
   readonly seasonId: SeasonId;
-  readonly limit: number;
-  readonly after?: SeasonAppearancesCursorKey | undefined;
 }
 
-// `sortKey` is the stored boot_order, defined for every Appearance (still-in-game ones by name), which
-// orders the list and its cursor even where the public `bootOrder` is `null`.
-export interface SeasonAppearanceItem {
-  readonly sortKey: number;
+// `key` holds the stored boot_order, which is defined for every Appearance (still-in-game ones by name)
+// even where the public `bootOrder` is `null`.
+export interface AppearanceListItem {
+  readonly key: AppearancesCursorKey;
   readonly appearance: AppearanceDetail;
 }
 
 export interface AppearanceRepositoryInterface {
+  readonly list: (
+    query: AppearancesQuery,
+  ) => Effect.Effect<ReadonlyArray<AppearanceListItem>, PersistenceError>;
   readonly listByCastaway: (
     query: CastawayAppearancesQuery,
-  ) => Effect.Effect<Option.Option<ReadonlyArray<AppearanceDetail>>, PersistenceError>;
+  ) => Effect.Effect<Option.Option<ReadonlyArray<AppearanceListItem>>, PersistenceError>;
   readonly listBySeason: (
     query: SeasonAppearancesQuery,
-  ) => Effect.Effect<Option.Option<ReadonlyArray<SeasonAppearanceItem>>, PersistenceError>;
+  ) => Effect.Effect<Option.Option<ReadonlyArray<AppearanceListItem>>, PersistenceError>;
   readonly findById: (
     id: AppearanceId,
   ) => Effect.Effect<Option.Option<AppearanceDetail>, PersistenceError>;
@@ -131,17 +151,22 @@ const ParentIdRow = Schema.Struct({
   id: Schema.String,
 });
 
-const CastawayAppearancesRequest = Schema.Struct({
-  castawayId: CastawayId,
+const AppearancesRequest = Schema.Struct({
   limit: PositiveInt,
-  after: Schema.optional(Schema.Tuple([PositiveInt, Schema.NonEmptyString])),
+  order: SortOrder,
+  after: Schema.optional(Schema.Tuple([PositiveInt, PositiveInt, Schema.NonEmptyString])),
+  castawayId: Schema.optional(CastawayId),
+  seasonId: Schema.optional(SeasonId),
+  season: Schema.optional(Schema.Array(PositiveInt)),
+  isWinner: Schema.optional(SqliteBoolean),
+  isFinalist: Schema.optional(SqliteBoolean),
+  isJuror: Schema.optional(SqliteBoolean),
+  isReturnee: Schema.optional(SqliteBoolean),
+  placement: Schema.optional(Schema.Array(PositiveInt)),
+  exitKind: Schema.optional(Schema.Array(ExitKind)),
 });
 
-const SeasonAppearancesRequest = Schema.Struct({
-  seasonId: SeasonId,
-  limit: PositiveInt,
-  after: Schema.optional(Schema.Tuple([PositiveInt, Schema.NonEmptyString])),
-});
+const AppearanceIds = Schema.Array(AppearanceId);
 
 const AppearanceRow = Schema.Struct({
   id: AppearanceId,
@@ -311,16 +336,54 @@ export const AppearanceRepositoryLive = Layer.effect(
       execute: (id) => sql`SELECT id FROM season WHERE id = ${id}`,
     });
 
-    const listCastawayAppearances = SqlSchema.findAll({
-      Request: CastawayAppearancesRequest,
+    // One Season's order is backed by appearance(season_id, boot_order)'s UNIQUE index. Across Seasons
+    // no index backs it and SQLite sorts the matches, which is fine for a table of ~1,000 rows.
+    const listAppearanceRows = SqlSchema.findAll({
+      Request: AppearancesRequest,
       Result: AppearanceRow,
-      execute: ({ after, castawayId, limit }) => {
-        const filters = [sql`a.castaway_id = ${castawayId}`];
+      execute: (request) => {
+        const page = keyset(sql, ["s.number", "a.boot_order", "a.id"], request.order);
+        const filters: Array<Statement.Fragment> = [];
 
-        if (after !== undefined) {
-          const [afterSeasonNumber, afterId] = after;
+        if (request.castawayId !== undefined) {
+          filters.push(sql`a.castaway_id = ${request.castawayId}`);
+        }
 
-          filters.push(sql`(s.number, a.id) > (${afterSeasonNumber}, ${afterId})`);
+        if (request.seasonId !== undefined) {
+          filters.push(sql`a.season_id = ${request.seasonId}`);
+        }
+
+        if (request.season !== undefined) {
+          filters.push(inValues(sql, "s.number", request.season));
+        }
+
+        for (const [column, value] of [
+          ["a.is_winner", request.isWinner],
+          ["a.is_finalist", request.isFinalist],
+          ["a.is_juror", request.isJuror],
+          ["a.is_returnee", request.isReturnee],
+        ] as const) {
+          if (value !== undefined) {
+            filters.push(sql`${sql.literal(column)} = ${value}`);
+          }
+        }
+
+        if (request.placement !== undefined) {
+          filters.push(inValues(sql, "a.placement", request.placement));
+        }
+
+        if (request.exitKind !== undefined) {
+          filters.push(sql`
+            EXISTS (
+              SELECT 1
+              FROM exit x
+              WHERE x.appearance_id = a.id AND ${inValues(sql, "x.kind", request.exitKind)}
+            )
+          `);
+        }
+
+        if (request.after !== undefined) {
+          filters.push(page.after(request.after));
         }
 
         return sql`
@@ -328,117 +391,11 @@ export const AppearanceRepositoryLive = Layer.effect(
           FROM appearance a
           JOIN season s ON s.id = a.season_id
           JOIN castaway c ON c.id = a.castaway_id
-          WHERE ${sql.and(filters)}
-          ORDER BY s.number, a.id
-          LIMIT ${limit}
+          ${filters.length > 0 ? sql`WHERE ${sql.and(filters)}` : sql``}
+          ORDER BY ${page.orderBy}
+          LIMIT ${request.limit}
         `;
       },
-    });
-
-    const listExitsByCastaway = SqlSchema.findAll({
-      Request: CastawayId,
-      Result: ExitRow,
-      execute: (castawayId) => sql`
-        SELECT ${sql.literal(EXIT_COLUMNS)}
-        FROM exit e
-        JOIN appearance a ON a.id = e.appearance_id
-        JOIN episode ep ON ep.id = e.episode_id
-        LEFT JOIN tribal_council tc ON tc.id = e.tribal_council_id
-        WHERE a.castaway_id = ${castawayId}
-        ORDER BY e.exit_order, e.id
-      `,
-    });
-
-    const listReturnsByCastaway = SqlSchema.findAll({
-      Request: CastawayId,
-      Result: ReturnRow,
-      execute: (castawayId) => sql`
-        SELECT ${sql.literal(RETURN_COLUMNS)}
-        FROM return r
-        JOIN appearance a ON a.id = r.appearance_id
-        JOIN episode ep ON ep.id = r.episode_id
-        WHERE a.castaway_id = ${castawayId}
-        ORDER BY r.return_order, r.id
-      `,
-    });
-
-    const listMembershipsByCastaway = SqlSchema.findAll({
-      Request: CastawayId,
-      Result: TribeMembershipRow,
-      execute: (castawayId) => sql`
-        SELECT ${sql.literal(TRIBE_MEMBERSHIP_COLUMNS)}
-        FROM tribe_membership tm
-        JOIN appearance a ON a.id = tm.appearance_id
-        JOIN phase p ON p.id = tm.phase_id
-        JOIN tribe t ON t.id = tm.tribe_id
-        LEFT JOIN episode se ON se.id = tm.start_episode_id
-        WHERE a.castaway_id = ${castawayId}
-        ORDER BY p.ordinal, se.number NULLS FIRST, tm.id
-      `,
-    });
-
-    // Ordered by (boot_order, id), backed by appearance(season_id, boot_order, id).
-    const listSeasonAppearances = SqlSchema.findAll({
-      Request: SeasonAppearancesRequest,
-      Result: AppearanceRow,
-      execute: ({ after, limit, seasonId }) => {
-        const filters = [sql`a.season_id = ${seasonId}`];
-
-        if (after !== undefined) {
-          const [afterBootOrder, afterId] = after;
-
-          filters.push(sql`(a.boot_order, a.id) > (${afterBootOrder}, ${afterId})`);
-        }
-
-        return sql`
-          SELECT ${sql.literal(APPEARANCE_COLUMNS)}
-          FROM appearance a
-          JOIN season s ON s.id = a.season_id
-          JOIN castaway c ON c.id = a.castaway_id
-          WHERE ${sql.and(filters)}
-          ORDER BY a.boot_order, a.id
-          LIMIT ${limit}
-        `;
-      },
-    });
-
-    const listExitsBySeason = SqlSchema.findAll({
-      Request: SeasonId,
-      Result: ExitRow,
-      execute: (seasonId) => sql`
-        SELECT ${sql.literal(EXIT_COLUMNS)}
-        FROM exit e
-        JOIN episode ep ON ep.id = e.episode_id
-        LEFT JOIN tribal_council tc ON tc.id = e.tribal_council_id
-        WHERE e.season_id = ${seasonId}
-        ORDER BY e.exit_order, e.id
-      `,
-    });
-
-    const listReturnsBySeason = SqlSchema.findAll({
-      Request: SeasonId,
-      Result: ReturnRow,
-      execute: (seasonId) => sql`
-        SELECT ${sql.literal(RETURN_COLUMNS)}
-        FROM return r
-        JOIN episode ep ON ep.id = r.episode_id
-        WHERE r.season_id = ${seasonId}
-        ORDER BY r.return_order, r.id
-      `,
-    });
-
-    const listMembershipsBySeason = SqlSchema.findAll({
-      Request: SeasonId,
-      Result: TribeMembershipRow,
-      execute: (seasonId) => sql`
-        SELECT ${sql.literal(TRIBE_MEMBERSHIP_COLUMNS)}
-        FROM tribe_membership tm
-        JOIN phase p ON p.id = tm.phase_id
-        JOIN tribe t ON t.id = tm.tribe_id
-        LEFT JOIN episode se ON se.id = tm.start_episode_id
-        WHERE tm.season_id = ${seasonId}
-        ORDER BY p.ordinal, se.number NULLS FIRST, tm.id
-      `,
     });
 
     const findAppearanceById = SqlSchema.findOneOption({
@@ -453,135 +410,110 @@ export const AppearanceRepositoryLive = Layer.effect(
       `,
     });
 
-    const listExitsByAppearanceId = SqlSchema.findAll({
-      Request: AppearanceId,
+    const listExitsOf = SqlSchema.findAll({
+      Request: AppearanceIds,
       Result: ExitRow,
-      execute: (id) => sql`
+      execute: (ids) => sql`
         SELECT ${sql.literal(EXIT_COLUMNS)}
         FROM exit e
         JOIN episode ep ON ep.id = e.episode_id
         LEFT JOIN tribal_council tc ON tc.id = e.tribal_council_id
-        WHERE e.appearance_id = ${id}
+        WHERE ${inValues(sql, "e.appearance_id", ids)}
         ORDER BY e.exit_order, e.id
       `,
     });
 
-    const listReturnsByAppearanceId = SqlSchema.findAll({
-      Request: AppearanceId,
+    const listReturnsOf = SqlSchema.findAll({
+      Request: AppearanceIds,
       Result: ReturnRow,
-      execute: (id) => sql`
+      execute: (ids) => sql`
         SELECT ${sql.literal(RETURN_COLUMNS)}
         FROM return r
         JOIN episode ep ON ep.id = r.episode_id
-        WHERE r.appearance_id = ${id}
+        WHERE ${inValues(sql, "r.appearance_id", ids)}
         ORDER BY r.return_order, r.id
       `,
     });
 
-    const listMembershipsByAppearanceId = SqlSchema.findAll({
-      Request: AppearanceId,
+    const listMembershipsOf = SqlSchema.findAll({
+      Request: AppearanceIds,
       Result: TribeMembershipRow,
-      execute: (id) => sql`
+      execute: (ids) => sql`
         SELECT ${sql.literal(TRIBE_MEMBERSHIP_COLUMNS)}
         FROM tribe_membership tm
         JOIN phase p ON p.id = tm.phase_id
         JOIN tribe t ON t.id = tm.tribe_id
         LEFT JOIN episode se ON se.id = tm.start_episode_id
-        WHERE tm.appearance_id = ${id}
+        WHERE ${inValues(sql, "tm.appearance_id", ids)}
         ORDER BY p.ordinal, se.number NULLS FIRST, tm.id
       `,
+    });
+
+    const loadDetails = (ids: ReadonlyArray<AppearanceId>) =>
+      Effect.map(
+        Effect.all([listExitsOf(ids), listReturnsOf(ids), listMembershipsOf(ids)], {
+          concurrency: "unbounded",
+        }),
+        ([exitRows, returnRows, membershipRows]) => {
+          const exits = Arr.groupBy(exitRows, (row) => row.appearanceId);
+          const returns = Arr.groupBy(returnRows, (row) => row.appearanceId);
+          const memberships = Arr.groupBy(membershipRows, (row) => row.appearanceId);
+
+          return (row: AppearanceRow): AppearanceDetail =>
+            toAppearanceDetail(
+              row,
+              (exits[row.id] ?? []).map(toAppearanceExit),
+              (returns[row.id] ?? []).map(toAppearanceReturn),
+              (memberships[row.id] ?? []).map(toAppearanceTribeMembership),
+            );
+        },
+      );
+
+    const listItems = Effect.fnUntraced(function* (request: typeof AppearancesRequest.Type) {
+      const rows = yield* listAppearanceRows(request);
+      const toDetail = yield* loadDetails(rows.map((row) => row.id));
+
+      return rows.map((row): AppearanceListItem => ({
+        key: [row.seasonNumber, row.bootOrder, row.id],
+        appearance: toDetail(row),
+      }));
+    });
+
+    const list = Effect.fn("AppearanceRepository.list")(function* (query: AppearancesQuery) {
+      return yield* listItems(query).pipe(persistenceError("AppearanceRepository.list"));
     });
 
     const listByCastaway = Effect.fn("AppearanceRepository.listByCastaway")(function* (
       query: CastawayAppearancesQuery,
     ) {
-      const [castaway, appearanceRows, exitRows, returnRows, membershipRows] = yield* Effect.all(
-        [
-          findCastawayExists(query.castawayId),
-          listCastawayAppearances(query),
-          listExitsByCastaway(query.castawayId),
-          listReturnsByCastaway(query.castawayId),
-          listMembershipsByCastaway(query.castawayId),
-        ],
+      const [castaway, items] = yield* Effect.all(
+        [findCastawayExists(query.castawayId), listItems(query)],
         { concurrency: "unbounded" },
       ).pipe(persistenceError("AppearanceRepository.listByCastaway"));
 
-      if (Option.isNone(castaway)) {
-        return Option.none();
-      }
-
-      const exitsByAppearance = Arr.groupBy(exitRows, (row) => row.appearanceId);
-      const returnsByAppearance = Arr.groupBy(returnRows, (row) => row.appearanceId);
-      const membershipsByAppearance = Arr.groupBy(membershipRows, (row) => row.appearanceId);
-
-      return Option.some(
-        appearanceRows.map((row) =>
-          toAppearanceDetail(
-            row,
-            (exitsByAppearance[row.id] ?? []).map(toAppearanceExit),
-            (returnsByAppearance[row.id] ?? []).map(toAppearanceReturn),
-            (membershipsByAppearance[row.id] ?? []).map(toAppearanceTribeMembership),
-          ),
-        ),
-      );
+      return Option.as(castaway, items);
     });
 
     const listBySeason = Effect.fn("AppearanceRepository.listBySeason")(function* (
       query: SeasonAppearancesQuery,
     ) {
-      const [season, appearanceRows, exitRows, returnRows, membershipRows] = yield* Effect.all(
-        [
-          findSeasonExists(query.seasonId),
-          listSeasonAppearances(query),
-          listExitsBySeason(query.seasonId),
-          listReturnsBySeason(query.seasonId),
-          listMembershipsBySeason(query.seasonId),
-        ],
+      const [season, items] = yield* Effect.all(
+        [findSeasonExists(query.seasonId), listItems(query)],
         { concurrency: "unbounded" },
       ).pipe(persistenceError("AppearanceRepository.listBySeason"));
 
-      if (Option.isNone(season)) {
-        return Option.none();
-      }
-
-      const exitsByAppearance = Arr.groupBy(exitRows, (row) => row.appearanceId);
-      const returnsByAppearance = Arr.groupBy(returnRows, (row) => row.appearanceId);
-      const membershipsByAppearance = Arr.groupBy(membershipRows, (row) => row.appearanceId);
-
-      return Option.some(
-        appearanceRows.map((row) => ({
-          sortKey: row.bootOrder,
-          appearance: toAppearanceDetail(
-            row,
-            (exitsByAppearance[row.id] ?? []).map(toAppearanceExit),
-            (returnsByAppearance[row.id] ?? []).map(toAppearanceReturn),
-            (membershipsByAppearance[row.id] ?? []).map(toAppearanceTribeMembership),
-          ),
-        })),
-      );
+      return Option.as(season, items);
     });
 
     const findById = Effect.fn("AppearanceRepository.findById")(function* (id: AppearanceId) {
-      const [appearance, exitRows, returnRows, membershipRows] = yield* Effect.all(
-        [
-          findAppearanceById(id),
-          listExitsByAppearanceId(id),
-          listReturnsByAppearanceId(id),
-          listMembershipsByAppearanceId(id),
-        ],
+      const [appearance, toDetail] = yield* Effect.all(
+        [findAppearanceById(id), loadDetails([id])],
         { concurrency: "unbounded" },
       ).pipe(persistenceError("AppearanceRepository.findById"));
 
-      return Option.map(appearance, (row) =>
-        toAppearanceDetail(
-          row,
-          exitRows.map(toAppearanceExit),
-          returnRows.map(toAppearanceReturn),
-          membershipRows.map(toAppearanceTribeMembership),
-        ),
-      );
+      return Option.map(appearance, toDetail);
     });
 
-    return AppearanceRepository.of({ listByCastaway, listBySeason, findById });
+    return AppearanceRepository.of({ list, listByCastaway, listBySeason, findById });
   }),
 );
