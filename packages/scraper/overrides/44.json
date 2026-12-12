@@ -1,0 +1,38 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_exits",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 194021
+      },
+      "ours": [
+        {
+          "kind": "quit",
+          "episode": 5,
+          "day": 11
+        }
+      ],
+      "other": [
+        {
+          "kind": "medevac",
+          "episode": 5,
+          "day": 11
+        }
+      ],
+      "revision": 861095,
+      "reason": "Matthew Grinstead-Mayle left on Day 11 because of the shoulder he injured on Day 2, but the decision was his: medical examined him and did not pull him. Template:S44epguide @ rev 860310 prints \"Quit\", and Matthew Grinstead-Mayle @ rev 865176 says he \"could have the right to choose\". Jeff Probst, on his podcast, said \"medical didn't pull him and he left on his own\", though also \"it's not a quit\" (quoted by Entertainment Weekly: yahoo.com/entertainment/jeff-probst-says-latest-survivor-020000386.html). Matthew told TVLine the doctor was about to pull him before he pulled himself (tvline.com/2023/03/30/survivor-44-matthew-grinstead-mayle-quits-exit-interview-episode-5). survivoR boot_order @ 4e571ca row 133 says \"Medically evacuated\". A castaway who leaves by choice for a medical reason is a quit, as with Dana Lambert (Season 25), whom survivoR also records as \"Quit\". Episode and Day agree."
+    },
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 194018
+      },
+      "ours": "1991-07-29",
+      "other": "1991-07-30",
+      "revision": 865184,
+      "reason": "Lauren Harpe @ rev 865184 infobox birthdate reads July 29, 1991, without a source; survivoR castaway_details @ 4e571ca row 647 gives July 30. The wiki itself had July 30 (rev 679544, \"Confirmed through independent source\") until rev 727183 moved it to July 29 on July 30, 2023, without a comment. The billed age of 30 (Survivor 44 @ rev 859190) fits both dates, so nothing decides it. survivoR is a check, not a source, so the wiki value stands."
+    }
+  ]
+}

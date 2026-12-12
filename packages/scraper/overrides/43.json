@@ -24,6 +24,17 @@
       ],
       "revision": 860676,
       "reason": "Elie Scott was voted out at the Earn the Merge council, before joining the merged Tribe. Survivor 43 @ rev 860676 says only the winning team earned a spot on it and leaves Elie's Merged Tribe cell empty, and Dwight Moore's page (rev 865157) dates the merge to Night 13, after that council. True Dork Times' Episode 6 recap (truedorktimes.com/s43/recaps/e6.htm) agrees that only half the players got merge buffs. survivoR tribe_mapping @ 4e571ca prints Gaia for all 13 castaways in Episode 6, without the \"Mergatory\" it uses for later Seasons."
+    },
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 188656
+      },
+      "ours": "1991-04-17",
+      "other": "1991-08-17",
+      "revision": 840947,
+      "reason": "Elie Scott @ rev 840947 infobox birthdate reads April 17, 1991, citing an Instagram post (instagram.com/p/BwYex0DpMLt), whose ID dates it to the evening of April 17, 2019 in the U.S. survivoR castaway_details @ 4e571ca row 629 gives August 17. The billed age of 31 (Survivor 43 @ rev 860676) fits April, since Elie would still have been 30 at filming start (May 2, 2022) with an August birthday. Keep the wiki date."
     }
   ]
 }

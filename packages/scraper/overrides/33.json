@@ -1,0 +1,15 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 147632
+      },
+      "ours": "1974-02-06",
+      "other": "1974-02-28",
+      "revision": 864759,
+      "reason": "David Wright @ rev 864759 infobox birthdate reads February 6, 1974, citing Sunday Burquest's birthday tweet to David on February 6, 2018 (twitter.com/sundaysurvivor/status/961089928724611072). On February 6, 2019 Sunday tweeted \"it's your birthday, it's my birthday too\" (twitter.com/sundaysurvivor/status/1093168341873840128), and both the wiki (Sunday Burquest @ rev 864756) and survivoR have Sunday's birthday as February 6. survivoR castaway_details @ 4e571ca row 494 gives David February 28, the wiki's value until rev 617916, which rested on David's tweet \"Another year Younger\" of February 28, 2017 (twitter.com/RealDaveWright/status/836724667830317058). The billed age of 42 (Survivor: Millennials vs. Gen X @ rev 852344) fits both dates. Keep the wiki date, as in Season 38."
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_exits",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 98071
+      },
+      "ours": [
+        {
+          "kind": "quit",
+          "episode": 5,
+          "day": 14
+        }
+      ],
+      "other": [
+        {
+          "kind": "quit",
+          "episode": 4,
+          "day": 14
+        }
+      ],
+      "revision": 861013,
+      "reason": "Lindsey Ogle quit on Night 14, after the Tribal Council that voted out Cliff Robinson in Episode 4, but the quit aired in Episode 5. Template:S28epguide @ rev 863300 lists \"Lindsey (no vote)\" in Episode 5, whose page (\"We Found Our Zombies\" @ rev 787042) opens with her Night 14 argument and departure. True Dork Times agrees (truedorktimes.com/s28/boxscores/e6.htm, its number for this Episode, aired March 26, 2014). survivoR boot_order @ 4e571ca row 439 files the quit under Cliff's Episode, 4. Kind and Day agree."
+    },
+    {
+      "check": "survivor_departure_order",
+      "subject": {
+        "kind": "season"
+      },
+      "ours": [
+        ["David Samson"],
+        ["Garrett Adelstein"],
+        ["Brice Johnston"],
+        ["J'Tia Taylor"],
+        ["Cliff Robinson"],
+        ["Lindsey Ogle"],
+        ["Alexis Maxwell"],
+        ["Sarah Lacina"],
+        ["Morgan McLeod"],
+        ["LJ McKanas"],
+        ["Jeremiah Wood"],
+        ["Jefra Bland"],
+        ["Tasha Fox"],
+        ["Trish Hegarty"],
+        ["Spencer Bledsoe"],
+        ["Kass McQuillen"]
+      ],
+      "other": [
+        ["David Samson"],
+        ["Garrett Adelstein"],
+        ["Brice Johnston"],
+        ["J'Tia Taylor"],
+        ["Cliff Robinson", "Lindsey Ogle"],
+        ["Alexis Maxwell"],
+        ["Sarah Lacina"],
+        ["Morgan McLeod"],
+        ["LJ McKanas"],
+        ["Jeremiah Wood"],
+        ["Jefra Bland"],
+        ["Tasha Fox"],
+        ["Trish Hegarty"],
+        ["Spencer Bledsoe"],
+        ["Kass McQuillen"]
+      ],
+      "revision": 861013,
+      "reason": "Follows from the Episode of Lindsey Ogle's quit, acknowledged under survivor_exits. Cliff Robinson was voted out at the end of Episode 4 and Lindsey quit at the start of Episode 5, both on Day 14, so the order is known: Template:S28votetable @ rev 861013 note 2 says she quit \"immediately after Cliff's elimination\". survivoR boot_order @ 4e571ca rows 438 and 439 put both in Episode 4, so the check groups them, though survivoR's own order is also Cliff, then Lindsey."
+    },
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 98064
+      },
+      "ours": "1984-03-20",
+      "other": "1984-03-16",
+      "revision": 853394,
+      "reason": "Woo Hwang @ rev 853394 infobox birthdate reads March 20, 1984, citing Woo's own tweet of March 16, 2023: \"Thank you for all the early birthday wishes, but my actual birthday is March 20th\" (twitter.com/YungWoo23/status/1636446271941771265). survivoR castaway_details @ 4e571ca row 422 gives March 16, which was the wiki's value until that tweet (rev 688526). The billed age of 29 (Survivor: Cagayan @ rev 850195) fits both dates. The wiki date is right."
+    }
+  ]
+}

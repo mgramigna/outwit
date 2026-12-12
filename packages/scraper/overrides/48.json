@@ -7,5 +7,30 @@
       "revision": 859195,
       "reason": "survivoR castaways @ 4e571ca row 69 lists Saiounia Hughley (Survivor 48 @ rev 859195) under a nickname, \"Sai Hughley\". They are the only unmatched names on either side, with the same Exit (voted out, Episode 7, Day 14)."
     }
+  ],
+  "acknowledgements": [
+    {
+      "check": "survivor_exits",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 211244
+      },
+      "ours": [
+        {
+          "kind": "voted_out",
+          "episode": 1,
+          "day": 3
+        }
+      ],
+      "other": [
+        {
+          "kind": "voted_out",
+          "episode": 1,
+          "day": 2
+        }
+      ],
+      "revision": 861115,
+      "reason": "Stephanie Berger was voted out on Day 3, not Day 2. Template:S48epguide @ rev 860314 prints \"1st Voted Out / Day 3\", and the Episode page (\"The Get to Know You Game\" @ rev 836252) covers Days 1 to 3. True Dork Times dates the Episode's filming June 24-26, 2024, the first three days (truedorktimes.com/s48/boxscores/e1.htm). survivoR boot_order @ 4e571ca row 56 says Day 2, but its own tribe_mapping and vote_history put Episode 1 on Day 3. Kind and Episode agree."
+    }
   ]
 }

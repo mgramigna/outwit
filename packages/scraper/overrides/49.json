@@ -1,0 +1,101 @@
+{
+  "acknowledgements": [
+    {
+      "check": "infobox_episodes_vs_episode_count",
+      "subject": {
+        "kind": "season"
+      },
+      "ours": 14,
+      "other": 13,
+      "revision": 860315,
+      "reason": "The guide lists 13 Episodes and an Aftershow as row 14, \"Aftershow (49)\" @ rev 859780, which is not an Episode. The infobox of Survivor 49 @ rev 859196 counts only the 13 Episodes, while those of Seasons 41 to 48 count their Aftershow too, as this check expects. The wiki is inconsistent about what the infobox counts; the 13 Episodes agree."
+    },
+    {
+      "check": "survivor_exits",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 213825
+      },
+      "ours": [
+        {
+          "kind": "voted_out",
+          "episode": 1,
+          "day": 3
+        }
+      ],
+      "other": [
+        {
+          "kind": "voted_out",
+          "episode": 1,
+          "day": 2
+        }
+      ],
+      "revision": 861120,
+      "reason": "Nicole Mazullo was voted out on Day 3, not Day 2. Template:S49epguide @ rev 860315 prints \"1st Voted Out / Day 3\", and the Episode page (\"Act One of a Horror Film\" @ rev 857108) covers Days 1 to 3. True Dork Times dates the Episode's filming April 20-22, 2025, the first three days (truedorktimes.com/s49/boxscores/e1.htm). survivoR boot_order @ 4e571ca row 38 says Day 2, but its own tribe_mapping puts Episode 1 on Day 3. Kind and Episode agree."
+    },
+    {
+      "check": "survivor_exits",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 213819
+      },
+      "ours": [
+        {
+          "kind": "voted_out",
+          "episode": 3,
+          "day": 6
+        }
+      ],
+      "other": [
+        {
+          "kind": "voted_out",
+          "episode": 3,
+          "day": 7
+        }
+      ],
+      "revision": 861120,
+      "reason": "Jeremiah Ing was voted out on Day 6, not Day 7. Template:S49epguide @ rev 860315 prints \"3rd Voted Out / Day 6\", and the Episode page (\"Lovable Losers\" @ rev 847144) covers only Day 6. True Dork Times dates the whole Episode's filming April 25, 2025, the sixth day (truedorktimes.com/s49/boxscores/e3.htm). survivoR boot_order @ 4e571ca row 41 says Day 7, but its own tribe_mapping puts Episode 3 on Day 6. Kind and Episode agree."
+    },
+    {
+      "check": "survivor_departure_order",
+      "subject": {
+        "kind": "season"
+      },
+      "ours": [
+        ["Nicole Mazullo"],
+        ["Annie Davis"],
+        ["Jake Latimer", "Jeremiah Ing"],
+        ["Matt Williams"],
+        ["Jason Treul"],
+        ["Shannon Fairweather"],
+        ["Nate Moore"],
+        ["MC Chukwujekwu"],
+        ["Alex Moore"],
+        ["Jawan Pitts"],
+        ["Sophie Segreti"],
+        ["Steven Ramm"],
+        ["Kristina Mills"],
+        ["Rizo Velovic"]
+      ],
+      "other": [
+        ["Nicole Mazullo"],
+        ["Annie Davis"],
+        ["Jake Latimer"],
+        ["Jeremiah Ing"],
+        ["Matt Williams"],
+        ["Jason Treul"],
+        ["Shannon Fairweather"],
+        ["Nate Moore"],
+        ["MC Chukwujekwu"],
+        ["Alex Moore"],
+        ["Jawan Pitts"],
+        ["Sophie Segreti"],
+        ["Steven Ramm"],
+        ["Kristina Mills"],
+        ["Rizo Velovic"]
+      ],
+      "revision": 861120,
+      "reason": "Follows from the Day of Jeremiah Ing's vote-out, acknowledged under survivor_exits. Jake Latimer's medevac and Jeremiah's vote-out both fell on Day 6 of Episode 3, so the check groups them; survivoR boot_order @ 4e571ca row 41 has Jeremiah on Day 7, which separates them. The order is the same on both sides: Template:S49epguide @ rev 860315 lists Jake, then Jeremiah."
+    }
+  ]
+}

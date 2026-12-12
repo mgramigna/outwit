@@ -1,0 +1,15 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 26009
+      },
+      "ours": "1990-05-26",
+      "other": "1987-05-26",
+      "revision": 864566,
+      "reason": "Carter Williams @ rev 864566 infobox birthdate reads May 26, 1990, with an editor's comment that Carter emailed the wiki to say the age and birth year on his CBS profile were wrong. Survivor: Philippines @ rev 864876 says the same about CBS's age of 24 and prints 22 (born in 1990 he was 21 during filming and 22 when the Season aired). survivoR castaway_details @ 4e571ca row 381 has 1987, the year CBS's age implies and the wiki's value until rev 818226. Keep the wiki date, which comes from Carter himself."
+    }
+  ]
+}
