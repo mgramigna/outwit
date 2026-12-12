@@ -11,7 +11,7 @@ layout as a default, and never justify a design with "the original did it this w
 
 Direction so far:
 
-- Scope is the **HTTP API first**, served from synthetic data. The data scraper comes later; don't build it yet.
+- Scope is the **HTTP API**, served from the dataset in `data/`, which the scraper builds from the Survivor Wiki.
 - Deployed as a **Cloudflare Worker** via **Alchemy**, on the `outwit.dev` domain (already owned).
 
 ## Workspace
@@ -20,6 +20,8 @@ Bun monorepo (`packages/*`, versions pinned via the root `catalog`), Effect 4, T
 type-checked with Effect-patched [tsrs](https://github.com/oxc-project/tsrs) (never `tsc`).
 
 - `packages/api` — the HTTP API (Worker entry point)
+- `packages/domain` — the dataset's schemas and validation rules
+- `packages/scraper` — builds `data/` and the API's seed from the Survivor Wiki
 
 Commands:
 

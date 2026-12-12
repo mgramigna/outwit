@@ -123,7 +123,25 @@ Branch on `type` rather than `detail`. See the [Errors section in the docs](http
 
 Spotted a wrong vote, a missing Exit, a misspelled name, or anything else that doesn't match what aired? Please [open a GitHub issue](https://github.com/mgramigna/outwit/issues/new). Include the Season, the Castaway or Episode involved, what the API returns (the request URL or resource ID helps), what you expected, and a source if you have one.
 
+## Development
+
+Requires [Bun](https://bun.sh) and Node.js, at the versions pinned in [package.json](./package.json).
+
+```bash
+bun install
+bun run check # format, lint, typecheck, generated files, tests
+```
+
+- `packages/api` — the HTTP API, deployed as a Cloudflare Worker backed by D1
+- `packages/domain` — the dataset's schemas and validation rules
+- `packages/scraper` — builds `data/` from the Survivor Wiki (see its [README](./packages/scraper/README.md))
+- `data/` — the dataset
+
+Design decisions are recorded in [docs/adr/](./docs/adr/).
+
 ## Data sources and license
+
+The code is available under the [MIT License](./LICENSE). The dataset, including the database seed generated from it (`packages/api/seed/`), is licensed separately under CC BY-SA 4.0, as described below.
 
 Outwit's Seasons are compiled from the [Survivor Wiki](https://survivor.fandom.com/) at Fandom, whose text is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Each wiki-derived Season has a revision manifest in [data/sources/](./data/sources/) listing the exact revisions it was built from; a Season without one is synthetic test data and contains nothing from the wiki. The dataset (`data/`) is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (see [data/LICENSE](./data/LICENSE)). See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for the full attribution notice. _Survivor_ is a trademark of CBS. Outwit is an unofficial fan project, not affiliated with or endorsed by CBS, Fandom, or the Survivor Wiki.
 
