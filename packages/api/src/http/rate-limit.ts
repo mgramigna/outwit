@@ -11,11 +11,10 @@ export const RATE_LIMIT_WINDOW = Duration.minutes(1);
 
 export const RATE_LIMIT_DETAIL = `Rate limit of ${RATE_LIMIT} requests per minute exceeded.`;
 
-// Cloudflare sets this on every request it forwards and overwrites any value the client sent.
+// Cloudflare overwrites any client-sent value, so it is safe to trust and only absent off Cloudflare.
 export const CLIENT_IP_HEADER = "cf-connecting-ip";
 
-// One IPv6 subscriber usually controls a whole /64, so limiting single addresses would let them
-// rotate past the limit.
+// One IPv6 subscriber usually controls a whole /64 and could rotate through its addresses.
 export const rateLimitKey = (ip: string): string =>
   Result.match(NetAddress.ipFromString(ip), {
     onFailure: () => ip,
@@ -25,13 +24,11 @@ export const rateLimitKey = (ip: string): string =>
         : NetAddress.formatIp(address),
   });
 
-// Covers the API endpoints, which read D1. The docs, unknown routes and ETag 304s don't, and are never limited.
 export class RateLimit extends HttpApiMiddleware.Service<RateLimit>()("@outwit/api/RateLimit", {
   error: TooManyRequestsProblemSchema,
 }) {}
 
-// Not `HttpMiddleware.rateLimit`: it adds the caller's remaining quota to every response, and our 200s
-// are publicly cached, so one client's quota would be served to others. Only the no-store 429 says when to retry.
+// Not `HttpMiddleware.rateLimit`, which would put one client's remaining quota on our publicly cached 200s.
 export const RateLimitLayer = Layer.effect(
   RateLimit,
   Effect.gen(function* () {
@@ -54,7 +51,6 @@ export const RateLimitLayer = Layer.effect(
                 Effect.fail(new TooManyRequestsProblem({ detail: RATE_LIMIT_DETAIL })),
               ),
             ),
-          // A broken limiter must not take the API down with it.
           RateLimitStoreError: (error) => Effect.logError("Rate limiter failed", error),
         }),
       );
@@ -64,7 +60,6 @@ export const RateLimitLayer = Layer.effect(
         const request = yield* HttpServerRequest.HttpServerRequest;
         const ip = request.headers[CLIENT_IP_HEADER];
 
-        // Absent only when the request didn't come through Cloudflare (tests, some local dev).
         if (ip !== undefined) {
           yield* consume(ip);
         }
@@ -75,12 +70,8 @@ export const RateLimitLayer = Layer.effect(
   }),
 );
 
-// Counts live in this isolate's memory: Cloudflare may run several isolates, each with its own count, so
-// this is a safeguard against runaway clients rather than an exact quota.
-//
-// The store's background sweep of expired clients never runs on Workers, which cancel timers when the request
-// that started them ends. A client's entry is reset when they return, and otherwise lives until the isolate
-// is recycled. Entries are tiny, so that is fine at this scale.
+// Each Worker isolate keeps its own counts, so the limit is approximate. The store's timer that drops expired
+// entries never fires on Workers, so they stay until the isolate is recycled.
 export const RateLimitLive = RateLimitLayer.pipe(
   Layer.provide(RateLimiter.layer),
   Layer.provide(RateLimiter.layerStoreMemory),

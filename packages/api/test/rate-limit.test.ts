@@ -29,7 +29,6 @@ const PATH = "/api/v1/seasons?limit=1";
 
 const from = (ip: string) => ({ [CLIENT_IP_HEADER]: ip });
 
-// Each test gets its own app, and so its own counts.
 const withApp = <A, E>(use: (web: WebHandler) => Effect.Effect<A, E>) =>
   Effect.acquireUseRelease(
     Effect.sync(() => serveD1(seeded)),

@@ -118,8 +118,7 @@ export const CastawayRepositoryLive = Layer.effect(
     });
 
     // One child query for the whole page, reusing the page's keyset/filter window (never IN (?, ...)).
-    // CROSS JOIN pins SQLite's join order to start from the page. With a bound LIMIT it can't tell the page is
-    // small, and starts from every Season and Appearance instead, reading about 7x the rows.
+    // CROSS JOIN pins the join order: with a bound LIMIT, SQLite otherwise starts by scanning every Season.
     const listAppearancesForPage = SqlSchema.findAll({
       Request: CastawayListRequest,
       Result: CastawayAppearanceRow,

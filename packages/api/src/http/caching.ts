@@ -9,15 +9,13 @@ export const CACHE_CONTROL_OK = "public, max-age=300";
 
 export const CACHE_CONTROL_ERROR = "no-store";
 
-// Read by Workers Cache in place of Cache-Control, then stripped before the client sees it. The data only
-// changes with a deploy, and each deployed Worker version starts with an empty cache, so a day can't serve
-// stale data while clients still revalidate every five minutes.
+// Overrides Cache-Control for Workers Cache only; Cloudflare strips it from the response. A long TTL can't
+// serve stale data because each deployed Worker version starts with an empty cache.
 export const EDGE_CACHE_CONTROL_HEADER = "cloudflare-cdn-cache-control";
 
 export const EDGE_CACHE_CONTROL_OK = "public, max-age=86400";
 
-// Cloudflare doesn't document whether a Worker's 304 can be stored for a URL it has no 200 for. A stored one
-// would reach clients that have no copy to reuse, so 304s opt out.
+// Cloudflare doesn't document whether it stores a Worker's 304, which would break clients with no cached copy.
 export const EDGE_CACHE_CONTROL_NOT_MODIFIED = "no-store";
 
 export interface ResponseVersionInput {

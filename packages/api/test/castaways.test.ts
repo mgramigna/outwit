@@ -368,7 +368,7 @@ describe("GET /api/v1/castaways query cost", () => {
     Effect.gen(function* () {
       const statements: Array<string> = [];
 
-      // Wrapped by hand because spies don't take on Miniflare's proxied database.
+      // `vi.spyOn` has no effect on Miniflare's proxied database.
       const recording: typeof seeded = {
         prepare: (sql) => {
           statements.push(sql);

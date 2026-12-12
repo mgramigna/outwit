@@ -62,7 +62,6 @@ export default class Api extends Cloudflare.Worker<Api>()(
   "Api",
   buildWorkerProps,
   Effect.gen(function* () {
-    // Serves repeat requests without running the Worker or reading D1; `http/caching.ts` sets what it keeps.
     yield* Cloudflare.cache();
 
     const database = yield* Cloudflare.D1.QueryDatabase(Database);
