@@ -1,0 +1,83 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_exits",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 1809
+      },
+      "ours": [
+        {
+          "kind": "medevac",
+          "episode": 6,
+          "day": 13
+        }
+      ],
+      "other": [
+        {
+          "kind": "quit",
+          "episode": 5,
+          "day": 13
+        }
+      ],
+      "revision": 861027,
+      "reason": "Two differences. Episode: Jeff Probst pulled Terry Deitz out on Night 13, after the Episode 5 Tribal Council, but it aired in Episode 6. Template:S31epguide @ rev 863071 lists \"Terry (no vote)\" there, the Episode page (\"Bunking with the Devil\" @ rev 857857) opens with it, and so does True Dork Times' Episode 6 boxscore (truedorktimes.com/s31/boxscores/e6.htm). survivoR boot_order @ 4e571ca row 383 files it under Episode 5. Kind: the wiki prints \"Evacuated\", and its Evacuation page (@ rev 860677) covers family emergencies and names Terry as the only one in the U.S. show. survivoR says \"Withdrew\", which the check reads as a quit. His son was hospitalized, and his wife and the doctor asked for him to come home, so medevac stands as the wiki's classification, though nothing medical happened to Terry himself."
+    },
+    {
+      "check": "survivor_departure_order",
+      "subject": {
+        "kind": "season"
+      },
+      "ours": [
+        ["Vytas Baskauskas"],
+        ["Shirin Oskooi"],
+        ["Peih-Gee Law"],
+        ["Jeff Varner"],
+        ["Monica Padilla"],
+        ["Terry Deitz"],
+        ["Woo Hwang"],
+        ["Kass McQuillen"],
+        ["Andrew Savage"],
+        ["Kelly Wiglesworth"],
+        ["Ciera Eastin"],
+        ["Stephen Fishbach"],
+        ["Joe Anglim"],
+        ["Abi-Maria Gomes"],
+        ["Kimmi Kappenberg"],
+        ["Keith Nale"],
+        ["Kelley Wentworth"]
+      ],
+      "other": [
+        ["Vytas Baskauskas"],
+        ["Shirin Oskooi"],
+        ["Peih-Gee Law"],
+        ["Jeff Varner"],
+        ["Monica Padilla", "Terry Deitz"],
+        ["Woo Hwang"],
+        ["Kass McQuillen"],
+        ["Andrew Savage"],
+        ["Kelly Wiglesworth"],
+        ["Ciera Eastin"],
+        ["Stephen Fishbach"],
+        ["Joe Anglim"],
+        ["Abi-Maria Gomes"],
+        ["Kimmi Kappenberg"],
+        ["Keith Nale"],
+        ["Kelley Wentworth"]
+      ],
+      "revision": 861027,
+      "reason": "Follows from the Episode of Terry Deitz's departure, acknowledged under survivor_exits. Monica Padilla was voted out at the end of Episode 5 and Terry left later that night, at the start of Episode 6, so the order is known. survivoR boot_order @ 4e571ca rows 382 and 383 put both in Episode 5 on Day 13, so the check groups them, though survivoR's own order is also Monica, then Terry."
+    },
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 98064
+      },
+      "ours": "1984-03-20",
+      "other": "1984-03-16",
+      "revision": 853394,
+      "reason": "Woo Hwang @ rev 853394 infobox birthdate reads March 20, 1984, citing Woo's own tweet of March 16, 2023: \"Thank you for all the early birthday wishes, but my actual birthday is March 20th\" (twitter.com/YungWoo23/status/1636446271941771265). survivoR castaway_details @ 4e571ca row 422 gives March 16, which was the wiki's value until that tweet (rev 688526). The billed age of 31 (Survivor: Cambodia @ rev 857422) fits both dates. The wiki date is right."
+    }
+  ]
+}

@@ -1,0 +1,1904 @@
+{
+  "id": "szn_01M9NK3GK9B6RSFW20J9AW8K25",
+  "number": 39,
+  "title": "Island of the Idols",
+  "location": "Mamanuca Islands, Fiji",
+  "filmingStart": "2019-03-21",
+  "filmingEnd": "2019-04-28",
+  "premiereDate": "2019-09-25",
+  "finaleDate": "2019-12-18",
+  "dayCount": 39,
+  "episodes": [
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMW3",
+      "number": 1,
+      "kind": "regular",
+      "title": "I Vote You Out and That's It",
+      "airDate": "2019-09-25"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMW4",
+      "number": 2,
+      "kind": "regular",
+      "title": "YOLO, Let's Play!",
+      "airDate": "2019-10-02"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMW5",
+      "number": 3,
+      "kind": "regular",
+      "title": "Honesty Would Be Chill",
+      "airDate": "2019-10-09"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMW6",
+      "number": 4,
+      "kind": "regular",
+      "title": "Plan Z",
+      "airDate": "2019-10-16"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMW7",
+      "number": 5,
+      "kind": "regular",
+      "title": "Don't Bite the Hand That Feeds You",
+      "airDate": "2019-10-23"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMW8",
+      "number": 6,
+      "kind": "regular",
+      "title": "Suck It Up Buttercup",
+      "airDate": "2019-10-30"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMW9",
+      "number": 7,
+      "kind": "regular",
+      "title": "I Was Born at Night, but Not Last Night",
+      "airDate": "2019-11-06"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMWA",
+      "number": 8,
+      "kind": "regular",
+      "title": "We Made It to the Merge!",
+      "airDate": "2019-11-13"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMWB",
+      "number": 9,
+      "kind": "regular",
+      "title": "Two for the Price of One",
+      "airDate": "2019-11-20"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMWC",
+      "number": 10,
+      "kind": "regular",
+      "title": "Bring On the Bacon",
+      "airDate": "2019-11-27"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMWD",
+      "number": 11,
+      "kind": "regular",
+      "title": "A Very Simple Plan",
+      "airDate": "2019-12-04"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMWE",
+      "number": 12,
+      "kind": "regular",
+      "title": "Just Go for It",
+      "airDate": "2019-12-11"
+    },
+    {
+      "id": "epi_01M9NK3GK36FJQQ2WW4YEWEMWF",
+      "number": 13,
+      "kind": "regular",
+      "title": "Mama, Look at Me Now",
+      "airDate": "2019-12-18"
+    }
+  ],
+  "tribes": [
+    {
+      "id": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "name": "Lairo",
+      "color": null
+    },
+    {
+      "id": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "name": "Vokai",
+      "color": null
+    },
+    {
+      "id": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "name": "Lumuwaku",
+      "color": null
+    }
+  ],
+  "phases": [
+    {
+      "id": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "ordinal": 1,
+      "kind": "original",
+      "startEpisodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW3"
+    },
+    {
+      "id": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "ordinal": 2,
+      "kind": "swap",
+      "startEpisodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW7"
+    },
+    {
+      "id": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "ordinal": 3,
+      "kind": "merged",
+      "startEpisodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWA"
+    }
+  ],
+  "appearances": [
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMTW",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMTV",
+      "billedName": "Ronnie",
+      "age": 36,
+      "hometown": "Henderson, NV",
+      "occupation": "Professional Poker Player"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMTY",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMTX",
+      "billedName": "Molly",
+      "age": 28,
+      "hometown": "Durham, NC",
+      "occupation": "Law Student"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMV0",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMTZ",
+      "billedName": "Vince",
+      "age": 27,
+      "hometown": "Palo Alto, CA",
+      "occupation": "Admissions Counselor"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMV2",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMV1",
+      "billedName": "Chelsea",
+      "age": 27,
+      "hometown": "Los Angeles, CA",
+      "occupation": "Digital Content Creator"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMV4",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMV3",
+      "billedName": "Tom",
+      "age": 60,
+      "hometown": "Greenwich, CT",
+      "occupation": "Former NHL Player"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMV6",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMV5",
+      "billedName": "Jason",
+      "age": 32,
+      "hometown": "New York City, NY",
+      "occupation": "Personal Injury Lawyer"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMV8",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMV7",
+      "billedName": "Jack",
+      "age": 23,
+      "hometown": "Harrisonburg, VA",
+      "occupation": "Graduate Student"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMVA",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMV9",
+      "billedName": "Kellee",
+      "age": 29,
+      "hometown": "Philadelphia, PA",
+      "occupation": "MBA Student"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMVC",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMVB",
+      "billedName": "Jamal",
+      "age": 33,
+      "hometown": "Providence, RI",
+      "occupation": "College Administrator"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMVD",
+      "billedName": "Aaron",
+      "age": 36,
+      "hometown": "Warwick, RI",
+      "occupation": "Gym Owner"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMVF",
+      "billedName": "Missy",
+      "age": 24,
+      "hometown": "Tacoma, WA",
+      "occupation": "Air Force Veteran"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMVH",
+      "billedName": "Elizabeth",
+      "age": 26,
+      "hometown": "Saunderstown, RI",
+      "occupation": "Olympic Medalist"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMVK",
+      "billedName": "Karishma",
+      "age": 37,
+      "hometown": "Houston, TX",
+      "occupation": "Personal Injury Lawyer"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMVN",
+      "billedName": "Elaine",
+      "age": 41,
+      "hometown": "Rockholds, KY",
+      "occupation": "Factory Worker"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMVQ",
+      "billedName": "Dan",
+      "age": 48,
+      "hometown": "Los Angeles, CA",
+      "occupation": "Talent Manager"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMVS",
+      "billedName": "Janet",
+      "age": 59,
+      "hometown": "Palm Bay, FL",
+      "occupation": "Chief Lifeguard"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMVV",
+      "billedName": "Lauren",
+      "age": 29,
+      "hometown": "Glendale, CA",
+      "occupation": "Nanny"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMVX",
+      "billedName": "Noura",
+      "age": 36,
+      "hometown": "North Potomac, MD",
+      "occupation": "Entrepreneur"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMVZ",
+      "billedName": "Dean",
+      "age": 28,
+      "hometown": "New York City, NY",
+      "occupation": "Tech Sales"
+    },
+    {
+      "id": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+      "castawayId": "cst_01M9NK3GK36FJQQ2WW4YEWEMW1",
+      "billedName": "Tommy",
+      "age": 26,
+      "hometown": "Long Beach, NY",
+      "occupation": "4th Grade Teacher"
+    }
+  ],
+  "tribeMemberships": [
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCB8",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMTW",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCB9",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMTY",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBA",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV0",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBB",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV2",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBC",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV4",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBD",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV4",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBE",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV6",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBF",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV6",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBG",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV8",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBH",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV8",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBJ",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVA",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBK",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVA",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBM",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVA",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBN",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVC",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBP",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVC",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBQ",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVC",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBR",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBS",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBT",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBV",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBW",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBX",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBY",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCBZ",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCC0",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCC1",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCC2",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCC3",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCC4",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCC5",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCC6",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK440DZJYXHKQACPCC7",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88JR",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88JS",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88JT",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88JV",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88JW",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88JX",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88JY",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88JZ",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88K0",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88K1",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88K2",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88K3",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88K4",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWG",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88K5",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88K6",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWK",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88K7",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWM",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWH",
+      "startEpisodeId": null
+    },
+    {
+      "id": "mbr_01M9NK3GK5WRCTADC2T9KX88K8",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+      "phaseId": "phs_01M9NK3GK36FJQQ2WW4YEWEMWN",
+      "tribeId": "trb_01M9NK3GK36FJQQ2WW4YEWEMWJ",
+      "startEpisodeId": null
+    }
+  ],
+  "tribalCouncils": [
+    {
+      "id": "tc_01M9NK3GK5WRCTADC2T9KX88KJ",
+      "number": 1,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW3",
+      "day": 3,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWG"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88K9",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTW"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KA",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTW"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KB",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTW"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KC",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTW"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KD",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV0"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KE",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV4",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTW"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KF",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTW"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KG",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTW"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KH",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMTW",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV0"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK5WRCTADC2T9KX88KY",
+      "number": 2,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW4",
+      "day": 6,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWH"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KM",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTY"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KN",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTY"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KP",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTY"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KQ",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTY"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KR",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTY"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KS",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVC",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV6"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KT",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVA",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTY"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KV",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV8",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV6"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KW",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV6",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMTY"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88KX",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMTY",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVY"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK6AWHCJTQ6PVESGKTE",
+      "number": 3,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW5",
+      "day": 8,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWG"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88M0",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88M1",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV0"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88M2",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV0"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK5WRCTADC2T9KX88M3",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV0"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKT9",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV0"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTA",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTB",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV4",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTC",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV0"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTD",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV4"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK6AWHCJTQ6PVESGKTR",
+      "number": 4,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW6",
+      "day": 11,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWG"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTG",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTH",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV2"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTJ",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV2"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTK",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV2"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTM",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV2"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTN",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV2"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTP",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV4",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV2"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTQ",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK6AWHCJTQ6PVESGKV1",
+      "number": 5,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW7",
+      "day": 14,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWG"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTT",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTV",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV4"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTW",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV4"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTX",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVC",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV4"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTY",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVA",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV4"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKTZ",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV8",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV4"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKV0",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV4",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK6AWHCJTQ6PVESGKVA",
+      "number": 6,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW8",
+      "day": 16,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWH"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKV3",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVP"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKV4",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVP"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKV5",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVP"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKV6",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV6"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKV7",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV6"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKV8",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV6"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK6AWHCJTQ6PVESGKV9",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV6"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK7AERVSG4BWX8R2HMZ",
+      "number": 7,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW9",
+      "day": 19,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWG"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HMR",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV8"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HMS",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMV8"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HMT",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMW0"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HMV",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMW0"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HMW",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVC",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMW0"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HMX",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVA",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMW0"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HMY",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV8",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMW0"],
+          "nullified": true
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK7AERVSG4BWX8R2HNE",
+      "number": 8,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWA",
+      "day": 22,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWJ"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HN1",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVA"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HN2",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVA"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HN3",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVR"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HN4",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVA"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HN5",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVR"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HN6",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVA"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HN7",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVA"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HN8",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVR"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HN9",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVA"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNA",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVA"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNB",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVA"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNC",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVC",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVR"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HND",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVA",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVR"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK7AERVSG4BWX8R2HNV",
+      "number": 9,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWA",
+      "day": 24,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWJ"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNG",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVC"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNH",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVC"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNJ",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVC"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNK",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNM",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVC"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNN",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVC"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNP",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNQ",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVT"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNR",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNS",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVT"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNT",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVC"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK7AERVSG4BWX8R2HP3",
+      "number": 10,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWB",
+      "day": 27,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWJ"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNX",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVE"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNY",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVE"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HNZ",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVE"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HP0",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVE"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HP1",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVE"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK7AERVSG4BWX8R2HP2",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVT"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK8Q3ZWWCGXTAASA31X",
+      "number": 11,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWB",
+      "day": 27,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWJ"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA31R",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVG"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA31S",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVG"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA31T",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVG"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA31V",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMW2"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA31W",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMW2"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK8Q3ZWWCGXTAASA32F",
+      "number": 12,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWC",
+      "day": 30,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWJ"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA31Z",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA320",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA321",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA322",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA323",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA324",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVJ"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA325",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA326",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVT"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA327",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": true
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA328",
+          "round": 2,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVJ"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA329",
+          "round": 2,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVJ"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32A",
+          "round": 2,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVJ"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32B",
+          "round": 2,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVJ"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32C",
+          "round": 2,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVJ"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32D",
+          "round": 2,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVJ"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32E",
+          "round": 2,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVJ"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK8Q3ZWWCGXTAASA32S",
+      "number": 13,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWD",
+      "day": 32,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWJ"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32H",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32J",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32K",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32M",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32N",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVY"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32P",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVY"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32Q",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVM"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32R",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVY"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK8Q3ZWWCGXTAASA332",
+      "number": 14,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWE",
+      "day": 35,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWJ"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32V",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVP"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32W",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVP"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32X",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVP"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32Y",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVP"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA32Z",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVP"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA330",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVY"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA331",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVY"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK8Q3ZWWCGXTAASA33A",
+      "number": 15,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWF",
+      "day": 37,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWJ"],
+      "votes": [
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA335",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVT"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA336",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVT"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA337",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVY",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVT"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA338",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVT"],
+          "nullified": false
+        },
+        {
+          "id": "vot_01M9NK3GK8Q3ZWWCGXTAASA339",
+          "round": 1,
+          "voterId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+          "targetIds": ["apr_01M9NK3GK36FJQQ2WW4YEWEMVW"],
+          "nullified": false
+        }
+      ]
+    },
+    {
+      "id": "tc_01M9NK3GK9B6RSFW20J9AW8K1R",
+      "number": 16,
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWF",
+      "day": 38,
+      "tribeIds": ["trb_01M9NK3GK36FJQQ2WW4YEWEMWJ"],
+      "votes": []
+    }
+  ],
+  "exits": [
+    {
+      "id": "ext_01M9NK3GK5WRCTADC2T9KX88KK",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMTW",
+      "order": 1,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW3",
+      "day": 3,
+      "tribalCouncilId": "tc_01M9NK3GK5WRCTADC2T9KX88KJ"
+    },
+    {
+      "id": "ext_01M9NK3GK5WRCTADC2T9KX88KZ",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMTY",
+      "order": 2,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW4",
+      "day": 6,
+      "tribalCouncilId": "tc_01M9NK3GK5WRCTADC2T9KX88KY"
+    },
+    {
+      "id": "ext_01M9NK3GK6AWHCJTQ6PVESGKTF",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV0",
+      "order": 3,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW5",
+      "day": 8,
+      "tribalCouncilId": "tc_01M9NK3GK6AWHCJTQ6PVESGKTE"
+    },
+    {
+      "id": "ext_01M9NK3GK6AWHCJTQ6PVESGKTS",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV2",
+      "order": 4,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW6",
+      "day": 11,
+      "tribalCouncilId": "tc_01M9NK3GK6AWHCJTQ6PVESGKTR"
+    },
+    {
+      "id": "ext_01M9NK3GK6AWHCJTQ6PVESGKV2",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV4",
+      "order": 5,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW7",
+      "day": 14,
+      "tribalCouncilId": "tc_01M9NK3GK6AWHCJTQ6PVESGKV1"
+    },
+    {
+      "id": "ext_01M9NK3GK6AWHCJTQ6PVESGKVB",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV6",
+      "order": 6,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW8",
+      "day": 16,
+      "tribalCouncilId": "tc_01M9NK3GK6AWHCJTQ6PVESGKVA"
+    },
+    {
+      "id": "ext_01M9NK3GK7AERVSG4BWX8R2HN0",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV8",
+      "order": 7,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMW9",
+      "day": 19,
+      "tribalCouncilId": "tc_01M9NK3GK7AERVSG4BWX8R2HMZ"
+    },
+    {
+      "id": "ext_01M9NK3GK7AERVSG4BWX8R2HNF",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVA",
+      "order": 8,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWA",
+      "day": 22,
+      "tribalCouncilId": "tc_01M9NK3GK7AERVSG4BWX8R2HNE"
+    },
+    {
+      "id": "ext_01M9NK3GK7AERVSG4BWX8R2HNW",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVC",
+      "order": 9,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWA",
+      "day": 24,
+      "tribalCouncilId": "tc_01M9NK3GK7AERVSG4BWX8R2HNV"
+    },
+    {
+      "id": "ext_01M9NK3GK8Q3ZWWCGXTAASA31Q",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+      "order": 10,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWB",
+      "day": 27,
+      "tribalCouncilId": "tc_01M9NK3GK7AERVSG4BWX8R2HP3"
+    },
+    {
+      "id": "ext_01M9NK3GK8Q3ZWWCGXTAASA31Y",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+      "order": 11,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWB",
+      "day": 27,
+      "tribalCouncilId": "tc_01M9NK3GK8Q3ZWWCGXTAASA31X"
+    },
+    {
+      "id": "ext_01M9NK3GK8Q3ZWWCGXTAASA32G",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+      "order": 12,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWC",
+      "day": 30,
+      "tribalCouncilId": "tc_01M9NK3GK8Q3ZWWCGXTAASA32F"
+    },
+    {
+      "id": "ext_01M9NK3GK8Q3ZWWCGXTAASA32T",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+      "order": 13,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWD",
+      "day": 32,
+      "tribalCouncilId": "tc_01M9NK3GK8Q3ZWWCGXTAASA32S"
+    },
+    {
+      "id": "ext_01M9NK3GK8Q3ZWWCGXTAASA333",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+      "order": 14,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWE",
+      "day": 35,
+      "tribalCouncilId": "tc_01M9NK3GK8Q3ZWWCGXTAASA332"
+    },
+    {
+      "id": "ext_01M9NK3GK8Q3ZWWCGXTAASA334",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVR",
+      "order": 15,
+      "kind": "removed",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWE",
+      "day": 36,
+      "tribalCouncilId": null
+    },
+    {
+      "id": "ext_01M9NK3GK8Q3ZWWCGXTAASA33B",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+      "order": 16,
+      "kind": "voted_out",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWF",
+      "day": 37,
+      "tribalCouncilId": "tc_01M9NK3GK8Q3ZWWCGXTAASA33A"
+    },
+    {
+      "id": "ext_01M9NK3GK9B6RSFW20J9AW8K1S",
+      "appearanceId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+      "order": 17,
+      "kind": "fire_making",
+      "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWF",
+      "day": 38,
+      "tribalCouncilId": "tc_01M9NK3GK9B6RSFW20J9AW8K1R"
+    }
+  ],
+  "returns": [],
+  "finalTribalCouncil": {
+    "id": "ftc_01M9NK3GK9B6RSFW20J9AW8K24",
+    "episodeId": "epi_01M9NK3GK36FJQQ2WW4YEWEMWF",
+    "day": 39,
+    "winnerId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2",
+    "juryVotes": [
+      {
+        "id": "jvt_01M9NK3GK9B6RSFW20J9AW8K1T",
+        "jurorId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVW",
+        "finalistId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2"
+      },
+      {
+        "id": "jvt_01M9NK3GK9B6RSFW20J9AW8K1V",
+        "jurorId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVT",
+        "finalistId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2"
+      },
+      {
+        "id": "jvt_01M9NK3GK9B6RSFW20J9AW8K1W",
+        "jurorId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVP",
+        "finalistId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2"
+      },
+      {
+        "id": "jvt_01M9NK3GK9B6RSFW20J9AW8K1X",
+        "jurorId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVM",
+        "finalistId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2"
+      },
+      {
+        "id": "jvt_01M9NK3GK9B6RSFW20J9AW8K1Y",
+        "jurorId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVJ",
+        "finalistId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0"
+      },
+      {
+        "id": "jvt_01M9NK3GK9B6RSFW20J9AW8K1Z",
+        "jurorId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVG",
+        "finalistId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2"
+      },
+      {
+        "id": "jvt_01M9NK3GK9B6RSFW20J9AW8K20",
+        "jurorId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVE",
+        "finalistId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW0"
+      },
+      {
+        "id": "jvt_01M9NK3GK9B6RSFW20J9AW8K21",
+        "jurorId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVC",
+        "finalistId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2"
+      },
+      {
+        "id": "jvt_01M9NK3GK9B6RSFW20J9AW8K22",
+        "jurorId": "apr_01M9NK3GK36FJQQ2WW4YEWEMVA",
+        "finalistId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2"
+      },
+      {
+        "id": "jvt_01M9NK3GK9B6RSFW20J9AW8K23",
+        "jurorId": "apr_01M9NK3GK36FJQQ2WW4YEWEMV8",
+        "finalistId": "apr_01M9NK3GK36FJQQ2WW4YEWEMW2"
+      }
+    ]
+  },
+  "$schema": "../schema/season.schema.json"
+}

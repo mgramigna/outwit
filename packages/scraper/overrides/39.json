@@ -23,6 +23,29 @@
       ],
       "revision": 861069,
       "reason": "Janet Carbin played a Hidden Immunity Idol, but Dean Kowalski's Idol Nullifier cancelled it, so the four ballots against her counted. Template:S39votetable @ rev 861069 leaves them unstruck, prints 4-1 and explains the nullifier in its note 7; Template:S39epguide @ rev 863309 also prints 4-1. True Dork Times' Episode 14 boxscore (truedorktimes.com/s39/boxscores/e14.htm, its number for this Episode) agrees. survivoR vote_history @ 4e571ca marks the ballots nullified as if the idol had worked, yet still has Janet voted out."
+    },
+    {
+      "check": "survivor_exits",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 169005
+      },
+      "ours": [
+        {
+          "kind": "removed",
+          "episode": 12,
+          "day": 36
+        }
+      ],
+      "other": [
+        {
+          "kind": "removed",
+          "episode": 13,
+          "day": 36
+        }
+      ],
+      "revision": 861069,
+      "reason": "Dan Spilo was ejected on Day 36, and it aired at the end of Episode 12 (December 11, 2019), after Elaine Stott's vote-out. Template:S39epguide @ rev 863309 lists \"Dan (no vote)\" there, and True Dork Times' boxscore for that broadcast (truedorktimes.com/s39/boxscores/e13.htm, its number for this Episode) reports the removal. survivoR boot_order @ 4e571ca row 236 puts it in Episode 13, but survivoR's own tribe_mapping last lists Dan in Episode 12. Kind and Day agree."
     }
   ]
 }

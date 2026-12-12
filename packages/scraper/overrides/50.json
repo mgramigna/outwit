@@ -1,4 +1,44 @@
 {
+  "overrides": [
+    {
+      "kind": "correction",
+      "patch": {
+        "table": "votetable",
+        "episode": 6,
+        "ordinal": 1,
+        "voterWikiPageId": 2035,
+        "field": "cell",
+        "expected": {
+          "kind": "status",
+          "status": "Exiled"
+        },
+        "value": {
+          "kind": "absent"
+        }
+      },
+      "revision": 861125,
+      "reason": "An \"Exiled\" cell at a Phase's first council reads as a late join, but Ozzy Lusth had already merged. The merge came first: the Episode page (\"The Blood Moon\" @ rev 855637) has the castaways told to drop their buffs, then racing for a hidden advantage, which sent Ozzy and a player of their choice to Exile Island. Their own wiki page dates the merge to Day 12; the three councils Exile Island exempted them from were on Day 13. True Dork Times' Episode 6 boxscore (truedorktimes.com/s50/boxscores/e6.htm) has the same order. So Ozzy only missed the councils, and joined Manulevu when the Merge began in Episode 6."
+    },
+    {
+      "kind": "correction",
+      "patch": {
+        "table": "votetable",
+        "episode": 6,
+        "ordinal": 1,
+        "voterWikiPageId": 213826,
+        "field": "cell",
+        "expected": {
+          "kind": "status",
+          "status": "Exiled"
+        },
+        "value": {
+          "kind": "absent"
+        }
+      },
+      "revision": 861125,
+      "reason": "An \"Exiled\" cell at a Phase's first council reads as a late join, but Rizo Velovic had already merged. The merge came first: the Episode page (\"The Blood Moon\" @ rev 855637) has the castaways told to drop their buffs, then racing for a hidden advantage, with which Ozzy took Rizo to Exile Island. Their own wiki page dates the merge to Day 12; the three councils Exile Island exempted them from were on Day 13. True Dork Times' Episode 6 boxscore (truedorktimes.com/s50/boxscores/e6.htm) has the same order. So Rizo only missed the councils, and joined Manulevu when the Merge began in Episode 6."
+    }
+  ],
   "acknowledgements": [
     {
       "check": "survivor_council_ballots",
@@ -136,6 +176,39 @@
       ],
       "revision": 864617,
       "reason": "survivoR tribe_mapping @ 4e571ca prints \"Mergatory\" instead of a Tribe for all 17 castaways in Episode 6, so it has no merged Tribe for Colby Donaldson, who left in it. Survivor 50 @ rev 864617 says the Tribes merged into Manulevu on Day 12, the day before the Blood Moon councils, and its cast table and Colby Donaldson's own page (rev 865394) put them on Manulevu. True Dork Times' Episode 6 recap (truedorktimes.com/s50/recaps/e6.htm) also calls Day 12 \"the one actually merged day\"."
+    },
+    {
+      "check": "infobox_episodes_vs_episode_count",
+      "subject": {
+        "kind": "season"
+      },
+      "ours": 14,
+      "other": 13,
+      "revision": 860316,
+      "reason": "The guide lists 13 Episodes and the live Reunion as row 14, \"Reunion (In the Hands of the Fans)\" @ rev 861197, which is not an Episode. The infobox of Survivor 50: In the Hands of the Fans @ rev 864617 counts only the 13 Episodes, while those of Seasons 41 to 48 count their Aftershow too, as this check expects. The wiki is inconsistent about what the infobox counts; the 13 Episodes agree."
+    },
+    {
+      "check": "survivor_exits",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 203221
+      },
+      "ours": [
+        {
+          "kind": "voted_out",
+          "episode": 7,
+          "day": 15
+        }
+      ],
+      "other": [
+        {
+          "kind": "voted_out",
+          "episode": 7,
+          "day": 14
+        }
+      ],
+      "revision": 861125,
+      "reason": "Dee Valladares was voted out on Day 15, not Day 14. Template:S50epguide @ rev 860316 prints \"10th Voted Out / 1st Jury Member / Day 15\", and the Episode page (\"That's Not How I Play Survivor\" @ rev 841347) puts the castaways' comments on that Episode's challenge under its Day 15 heading, after Night 13 and Day 14. True Dork Times dates Episode 7's filming June 20-21, 2025 and Episode 8's June 22 (truedorktimes.com/s50/boxscores/e7.htm and e8.htm): two days after the Day 13 Tribal Councils of Episode 6, and one before the Day 16 council of Episode 8. Its calendar runs one day ahead of both the wiki and survivoR from Episode 5 to 11, so only the spacing counts. survivoR boot_order @ 4e571ca row 24 says Day 14, as do its other tables. Kind and Episode agree."
     }
   ]
 }

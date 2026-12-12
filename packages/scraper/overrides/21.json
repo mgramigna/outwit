@@ -1,0 +1,29 @@
+{
+  "overrides": [
+    {
+      "kind": "correction",
+      "patch": {
+        "table": "castaway",
+        "wikiPageId": 3081,
+        "field": "birthDate",
+        "expected": "1946-10-07",
+        "value": "1946-11-07"
+      },
+      "revision": 864399,
+      "reason": "Dan Lembo @ rev 864399 infobox birthdate reads October 7, 1946, without a source. The obituary gives November 7, 1946, as quoted by TV Insider (tvinsider.com/1070123/dan-lembo-dies-survivor-nicaragua-contestant-was-75). The wiki had November 7 when the obituary surfaced (rev 662555, November 15, 2022); rev 662562 changed it to October without a comment half an hour later, and two later fixes back to November (revs 813221 and 821511) were reverted without a reason. The ages of 63 at filming and 75 at death fit both dates."
+    }
+  ],
+  "acknowledgements": [
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 3081
+      },
+      "ours": "1946-11-07",
+      "other": "1946-11-05",
+      "revision": 864399,
+      "reason": "With the Correction above, ours is November 7, 1946, the date in Dan Lembo's obituary as quoted by TV Insider. survivoR castaway_details @ 4e571ca row 316 gives November 5, which was the wiki's value from 2011 (rev 28682) until the obituary surfaced in November 2022."
+    }
+  ]
+}
