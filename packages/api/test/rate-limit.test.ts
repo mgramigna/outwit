@@ -64,7 +64,7 @@ describe("rate limiting", () => {
           type: "https://outwit.dev/api/docs#problem-too-many-requests",
           title: "Too Many Requests",
           status: 429,
-          detail: "Rate limit of 60 requests per minute exceeded.",
+          detail: "Rate limit of 120 requests per minute exceeded.",
         });
       }),
     ),

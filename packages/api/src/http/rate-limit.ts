@@ -5,7 +5,7 @@ import { IpNetwork, NetAddress } from "effect/net";
 import { RateLimiter } from "effect/persistence";
 import { TooManyRequestsProblem, TooManyRequestsProblemSchema } from "./problems.ts";
 
-export const RATE_LIMIT = 60;
+export const RATE_LIMIT = 120;
 
 export const RATE_LIMIT_WINDOW = Duration.minutes(1);
 

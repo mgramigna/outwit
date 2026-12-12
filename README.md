@@ -100,7 +100,7 @@ List endpoints return `{ "data": [...], "nextCursor": string | null }`:
 
 ### Rate limits
 
-The API allows about 60 requests per minute from one client address. Beyond that it returns `429` with a `Retry-After` header giving the seconds to wait. The docs, the OpenAPI spec, and requests that revalidate a current `ETag` with `If-None-Match` don't count.
+The API allows about 120 requests per minute from one client address. Beyond that it returns `429` with a `Retry-After` header giving the seconds to wait. The docs, the OpenAPI spec, and requests that revalidate a current `ETag` with `If-None-Match` don't count.
 
 ### Errors
 

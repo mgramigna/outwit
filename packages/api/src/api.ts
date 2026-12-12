@@ -3,7 +3,7 @@ import { AppearancesApi } from "./appearances/api.ts";
 import { CastawaysApi } from "./castaways/api.ts";
 import { EpisodesApi } from "./episodes/api.ts";
 import { FinalTribalCouncilsApi } from "./final-tribal-councils/api.ts";
-import { RateLimit } from "./http/rate-limit.ts";
+import { RATE_LIMIT, RateLimit } from "./http/rate-limit.ts";
 import { PhasesApi } from "./phases/api.ts";
 import { SeasonsApi } from "./seasons/api.ts";
 import { TribalCouncilsApi } from "./tribal-councils/api.ts";
@@ -26,7 +26,7 @@ const API_DESCRIPTION = [
   "",
   "### Problem: Too Many Requests",
   "",
-  "Returned with HTTP `429` when one client address sends more than about 60 requests per minute. Wait the number of seconds in the `Retry-After` header, then try again. Requests that revalidate a current `ETag` with `If-None-Match` don't count.",
+  `Returned with HTTP \`429\` when one client address sends more than about ${RATE_LIMIT} requests per minute. Wait the number of seconds in the \`Retry-After\` header, then try again. Requests that revalidate a current \`ETag\` with \`If-None-Match\` don't count.`,
   "",
   "### Problem: Internal",
   "",
