@@ -280,7 +280,7 @@ const makePlainSeasonInput = (overrides?: {
         }),
       ],
       returnStatus: null,
-      votesAgainst: 0,
+      votesAgainst: 1,
     }),
   ];
 
@@ -1563,6 +1563,7 @@ describe("ADR 0007 ID stability at the Season pipeline seam", () => {
           if (row.page === "Maya Lin") {
             return CastRow.make({
               ...row,
+              votesAgainst: 0,
               finish: [
                 FinishBlock.make({
                   events: [FinishEvent.cases.runner_up.make({ place: 2 })],

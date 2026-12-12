@@ -252,7 +252,7 @@ const makePlainSeasonInput = (overrides?: {
         }),
       ],
       returnStatus: null,
-      votesAgainst: 0,
+      votesAgainst: 1,
     }),
   ];
 

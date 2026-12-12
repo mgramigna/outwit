@@ -18,7 +18,7 @@ import {
   type CheckFinding,
   checkSeason,
   CorrectionOverride,
-  countNonNullifiedVotesAgainst,
+  countVotesAgainst,
   EpisodeDeparture,
   EpisodeRow,
   expandVotesPerTarget,
@@ -327,19 +327,19 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
   );
 
   it.effect(
-    "Check 3 (votes_against_vs_votes): blocks when cast Votes Against disagrees with non-nullified Votes per target",
+    "Check 3 (votes_against_vs_votes): counts an idol-nullified Vote and cites its cell when the cast total disagrees",
     () =>
       Effect.gen(function* () {
         const base = makePlainSeasonInput();
 
-        // Owen has 4 non-nullified votes; Maya has 0 (Owen's Ep 3 ballot against Maya was nullified).
+        // Maya's only Vote Against is Owen's idol-nullified ballot in Episode 3.
         const cast = base.tables.cast.map((row) => {
           if (row.page === "Owen Brooks") {
             return CastRow.make({ ...row, votesAgainst: 3 });
           }
 
           if (row.page === "Maya Lin") {
-            return CastRow.make({ ...row, votesAgainst: 1 });
+            return CastRow.make({ ...row, votesAgainst: 0 });
           }
 
           return row;
@@ -378,9 +378,9 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
             f.subject.wikiPageId === 106,
         );
 
-        expect(maya?.ours).toBe(0);
-        expect(maya?.other).toBe(1);
-        expect(maya?.oursSource).toMatchObject({ cell: "no non-nullified ballots in vote table" });
+        expect(maya?.ours).toBe(1);
+        expect(maya?.other).toBe(0);
+        expect(maya?.oursSource).toMatchObject({ cell: "row 7 (Owen) col 4 (ep 3)" });
       }),
   );
 
@@ -392,7 +392,7 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
 
         // Replace Ep 3 + Ep 4 with a single Ep 3 Double Duo council voting out Owen & Tessa:
         // Maya & Devon cast non-nullified pair ballots for Owen & Tessa (+1 VA to Owen and Tessa each);
-        // Owen casts a nullified pair ballot for Maya & Devon (0 VA to Maya and Devon);
+        // Owen casts a nullified pair ballot for Maya & Devon (+1 VA to Maya and Devon each);
         // Tessa plays Shot in the Dark (no_vote).
         const makeDoubleDuoInput = (votesAgainstOverrides?: Readonly<Record<string, number>>) => {
           const cast = base.tables.cast.map((row) => {
@@ -430,16 +430,14 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
             if (row.page === "Devon Park") {
               return CastRow.make({
                 ...row,
-                // Owen's Ep 3 pair ballot against Maya & Devon is nullified -> 0 VA
-                votesAgainst: votesAgainstOverrides?.["Devon Park"] ?? 0,
+                votesAgainst: votesAgainstOverrides?.["Devon Park"] ?? 1,
               });
             }
 
             if (row.page === "Maya Lin") {
               return CastRow.make({
                 ...row,
-                // Owen's Ep 3 pair ballot against Maya & Devon is nullified -> 0 VA
-                votesAgainst: votesAgainstOverrides?.["Maya Lin"] ?? 0,
+                votesAgainst: votesAgainstOverrides?.["Maya Lin"] ?? 1,
               });
             }
 
@@ -612,7 +610,7 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
           const ep3Council = cleanResult.derivedSeason.tribalCouncils[1]!;
 
           // Reusable convention helpers: 3 ballots in the council expand to 6 scalar per-target
-          // entries (2 per pair ballot), and non-nullified Votes Against credits each partner +1.
+          // entries (2 per pair ballot), and Votes Against credits each partner +1.
           expect(ep3Council.votes).toHaveLength(3);
           expect(expandVotesPerTarget(ep3Council.votes)).toHaveLength(6);
 
@@ -620,14 +618,12 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
             cleanResult.derivedSeason.appearances.map((a) => [a.billedName, a.id] as const),
           );
 
-          const votesAgainst = countNonNullifiedVotesAgainst(
-            cleanResult.derivedSeason.tribalCouncils,
-          );
+          const votesAgainst = countVotesAgainst(cleanResult.derivedSeason.tribalCouncils);
 
           expect(votesAgainst.get(appByName.get("Owen")!)).toBe(3);
           expect(votesAgainst.get(appByName.get("Tessa")!)).toBe(2);
-          expect(votesAgainst.get(appByName.get("Maya")!)).toBeUndefined();
-          expect(votesAgainst.get(appByName.get("Devon")!)).toBeUndefined();
+          expect(votesAgainst.get(appByName.get("Maya")!)).toBe(1);
+          expect(votesAgainst.get(appByName.get("Devon")!)).toBe(1);
         }
 
         // 2. Disagreement on either pair partner emits a votes_against_vs_votes finding citing
@@ -636,7 +632,7 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
           makeDoubleDuoInput({
             "Owen Brooks": 1,
             "Tessa Cole": 0,
-            "Devon Park": 1,
+            "Devon Park": 0,
           }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
@@ -679,9 +675,9 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
             f.subject.wikiPageId === 105,
         );
 
-        expect(devon?.ours).toBe(0);
-        expect(devon?.other).toBe(1);
-        expect(devon?.oursSource).toMatchObject({ cell: "no non-nullified ballots in vote table" });
+        expect(devon?.ours).toBe(1);
+        expect(devon?.other).toBe(0);
+        expect(devon?.oursSource).toMatchObject({ cell: "row 7 (Owen) col 4 (ep 3)" });
       }),
   );
 
@@ -1880,6 +1876,10 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
         // terminal tally and Owen's status cell both say "Fire-making", while cast Finish says "Quit".
         // Tessa, Devon, and Maya reach FTC (3-person FTC on Day 16).
         const fireMakingCast = base.tables.cast.map((row) => {
+          if (row.page === "Maya Lin") {
+            return CastRow.make({ ...row, votesAgainst: 0 });
+          }
+
           if (row.page === "Owen Brooks") {
             return CastRow.make({
               ...row,
