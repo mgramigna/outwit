@@ -1,0 +1,29 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_council_ballots",
+      "subject": {
+        "kind": "tribalCouncil",
+        "episode": 6,
+        "ordinal": 2
+      },
+      "ours": [
+        "Amanda Kimmel -> James Clement (round 1)",
+        "Candice Cody -> James Clement (round 1)",
+        "Colby Donaldson -> James Clement (round 1)",
+        "J.T. Thomas -> James Clement (round 1)",
+        "James Clement -> Colby Donaldson (round 1)",
+        "Rupert Boneham -> James Clement (round 1)"
+      ],
+      "other": [
+        "Candice Cody -> James Clement (round 1)",
+        "Colby Donaldson -> James Clement (round 1)",
+        "J.T. Thomas -> James Clement (round 1)",
+        "James Clement -> Colby Donaldson (round 1)",
+        "Rupert Boneham -> James Clement (round 1)"
+      ],
+      "revision": 864678,
+      "reason": "survivoR vote_history @ 4e571ca has no row for Amanda Kimmel at this council, though its tribe_mapping still has her on the Heroes in Episode 6, so it counts 4-1. Template:S20votetable @ rev 864678 has Amanda voting for James and prints 5-1; Template:S20epguide @ rev 864677 also prints 5-1. True Dork Times' Episode 6 boxscore (truedorktimes.com/s20/boxscores/e6.htm) lists Amanda among James's five votes."
+    }
+  ]
+}

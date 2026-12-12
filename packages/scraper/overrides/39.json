@@ -1,0 +1,28 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_council_ballots",
+      "subject": {
+        "kind": "tribalCouncil",
+        "episode": 13,
+        "ordinal": 1
+      },
+      "ours": [
+        "Dean Kowalski -> Janet Carbin (round 1)",
+        "Janet Carbin -> Lauren Beck (round 1)",
+        "Lauren Beck -> Janet Carbin (round 1)",
+        "Noura Salman -> Janet Carbin (round 1)",
+        "Tommy Sheehan -> Janet Carbin (round 1)"
+      ],
+      "other": [
+        "Dean Kowalski -> Janet Carbin (round 1) [nullified]",
+        "Janet Carbin -> Lauren Beck (round 1)",
+        "Lauren Beck -> Janet Carbin (round 1) [nullified]",
+        "Noura Salman -> Janet Carbin (round 1) [nullified]",
+        "Tommy Sheehan -> Janet Carbin (round 1) [nullified]"
+      ],
+      "revision": 861069,
+      "reason": "Janet Carbin played a Hidden Immunity Idol, but Dean Kowalski's Idol Nullifier cancelled it, so the four ballots against her counted. Template:S39votetable @ rev 861069 leaves them unstruck, prints 4-1 and explains the nullifier in its note 7; Template:S39epguide @ rev 863309 also prints 4-1. True Dork Times' Episode 14 boxscore (truedorktimes.com/s39/boxscores/e14.htm, its number for this Episode) agrees. survivoR vote_history @ 4e571ca marks the ballots nullified as if the idol had worked, yet still has Janet voted out."
+    }
+  ]
+}

@@ -278,6 +278,19 @@ export const normalizeSurvivoRSeason = (tables: SurvivoRTables, season: number):
       };
     });
 
+  // `vote_history` and `boot_order` can number the same boot differently (Season 49's `boot_order`
+  // skips 10), so a row is matched to the boot it names. Episode tells a castaway's boots apart.
+  const bootOrderByCastaway = new Map<string, number>();
+
+  for (const { value: boot } of tables.bootOrder) {
+    if (boot.season === season) {
+      bootOrderByCastaway.set(`${boot.castaway_id}:${boot.episode}`, boot.order);
+    }
+  }
+
+  const bootOrderOf = (vote: SurvivoRVoteHistoryRow): number =>
+    bootOrderByCastaway.get(`${vote.voted_out_id}:${vote.episode}`) ?? vote.order;
+
   const eliminationEventByBoot = new Map<string, string>();
 
   for (const entry of tables.voteHistory) {
@@ -288,7 +301,7 @@ export const normalizeSurvivoRSeason = (tables: SurvivoRTables, season: number):
       vote.vote_event !== undefined &&
       ELIMINATION_OUTCOMES.has(vote.vote_event_outcome ?? "")
     ) {
-      eliminationEventByBoot.set(`${vote.castaway_id}:${vote.order}`, vote.vote_event);
+      eliminationEventByBoot.set(`${vote.castaway_id}:${bootOrderOf(vote)}`, vote.vote_event);
     }
   }
 
@@ -349,7 +362,7 @@ export const normalizeSurvivoRSeason = (tables: SurvivoRTables, season: number):
         targetId,
         round: vote.vote_order,
         nullified: vote.nullified,
-        order: vote.order,
+        order: bootOrderOf(vote),
         episode: vote.episode,
         row: entry.row,
       });
