@@ -1050,6 +1050,13 @@ export const checkAgainstSurvivoR = (input: SurvivoRCheckInput): SurvivoRCheckRe
 
     for (const { key, index } of snapshotPhaseKeys) {
       const snapshot = survivor.tribeSnapshots[index]!;
+
+      // At Earn the Merge, survivoR can print "Mergatory" in place of a Tribe
+      // name. The Phase has started, but only a named Tribe gives a membership.
+      if (key === "Merged" && snapshot.tribe === "Mergatory") {
+        continue;
+      }
+
       const phaseIndex = phaseIndexByOtherKey.get(key) ?? 0;
       const byPhase = otherTribesById.get(snapshot.castawayId) ?? new Map<number, Set<string>>();
       const tribes = byPhase.get(phaseIndex) ?? new Set<string>();

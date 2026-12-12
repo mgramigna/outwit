@@ -703,7 +703,7 @@ const makePlainSeasonInput = (overrides?: {
     },
     cast,
     episodes,
-    hasReunionRow: false,
+    postGameBroadcasts: 0,
     unairedEpisodes: [],
     voteTable,
   });

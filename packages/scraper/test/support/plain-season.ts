@@ -85,7 +85,7 @@ export const makePlainSeasonInput = (overrides?: {
   readonly seasonRevId?: number | undefined;
   readonly cast?: ReadonlyArray<CastRow> | undefined;
   readonly episodes?: ReadonlyArray<EpisodeRow> | undefined;
-  readonly hasReunionRow?: boolean | undefined;
+  readonly postGameBroadcasts?: number | undefined;
   readonly unairedEpisodes?: ReadonlyArray<number> | undefined;
   readonly voteTable?: VoteTable | undefined;
   readonly seasonInfobox?: SeasonInfobox | undefined;
@@ -613,7 +613,7 @@ export const makePlainSeasonInput = (overrides?: {
     },
     cast,
     episodes,
-    hasReunionRow: overrides?.hasReunionRow ?? false,
+    postGameBroadcasts: overrides?.postGameBroadcasts ?? 0,
     unairedEpisodes: overrides?.unairedEpisodes ?? [],
     voteTable,
   });
@@ -674,7 +674,7 @@ export const makeAiringSeasonInput = (overrides?: {
   return makePlainSeasonInput({
     cast: overrides?.cast?.(cast) ?? cast,
     episodes: complete.tables.episodes.filter((episode) => episode.number <= 3),
-    hasReunionRow: true,
+    postGameBroadcasts: 1,
     unairedEpisodes: overrides?.unairedEpisodes ?? [4],
     voteTable: overrides?.voteTable?.(voteTable) ?? voteTable,
     seasonInfobox: overrides?.seasonInfobox?.(seasonInfobox) ?? seasonInfobox,

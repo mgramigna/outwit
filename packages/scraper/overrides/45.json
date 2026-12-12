@@ -1,0 +1,15 @@
+{
+  "acknowledgements": [
+    {
+      "check": "votes_against_vs_votes",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 203220
+      },
+      "ours": 3,
+      "other": 4,
+      "revision": 861100,
+      "reason": "Template:S45votetable notes 1 and 2 explain that Hannah quit before the formal vote, cancelling Kendra's advance ballot against Brandon. Survivor 45 @ rev 859191 counts that struck ballot in Votes Against alongside Emily, Kaleb and Sean's three Episode 2 ballots. Only those three belong to a Tribal Council."
+    }
+  ]
+}

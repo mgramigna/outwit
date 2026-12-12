@@ -1168,11 +1168,20 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
     let hasResolutionError = false;
 
     for (const departure of episodeRow.departures) {
-      const suffix = departure.finish.some((block) =>
-        block.events.some((event) => event.kind === "returned"),
-      )
-        ? RETURN_SUFFIX
-        : "";
+      // The guide also lists the loss of a jury seat in Eliminated. It isn't another
+      // Exit from the game (ADR 0003), even when the row gives it a tally.
+      const events = departure.finish.flatMap((block) => block.events);
+
+      if (
+        events.length > 0 &&
+        events.every(
+          (event) => event.kind === "removed_from_jury" || event.kind === "withdrew_from_jury",
+        )
+      ) {
+        continue;
+      }
+
+      const suffix = events.some((event) => event.kind === "returned") ? RETURN_SUFFIX : "";
 
       for (let nameIdx = 0; nameIdx < departure.names.length; nameIdx++) {
         const rawName = departure.names[nameIdx]!;
@@ -1605,8 +1614,7 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
   // the episode guide extract drops because a Reunion is not an Episode. Skipped while airing: the
   // Episode list is still growing (its unaired rows are dropped), and the infobox may already state
   // the planned count.
-  const reunionBroadcasts = tables.hasReunionRow ? 1 : 0;
-  const countedBroadcasts = derivedSeason.episodes.length + reunionBroadcasts;
+  const countedBroadcasts = derivedSeason.episodes.length + tables.postGameBroadcasts;
 
   if (
     !isAiring &&
@@ -1617,9 +1625,10 @@ const runCheckSeason = (input: CheckSeasonInput): CheckSeasonResult => {
       makeFinding({
         check: "infobox_episodes_vs_episode_count",
         subject: AcknowledgementSubject.cases.season.make({}),
-        fact: tables.hasReunionRow
-          ? "Episode count plus the Reunion vs infobox episodes"
-          : "Episode count vs infobox episodes",
+        fact:
+          tables.postGameBroadcasts > 0
+            ? "Episode count plus post-game broadcasts vs infobox episodes"
+            : "Episode count vs infobox episodes",
         ours: countedBroadcasts,
         other: seasonInfobox.episodes,
         oursSource: wikiOrigin(epguideSource, "episode guide rows"),

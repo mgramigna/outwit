@@ -1,0 +1,52 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_council_ballots",
+      "subject": {
+        "kind": "tribalCouncil",
+        "episode": 13,
+        "ordinal": 1
+      },
+      "ours": [
+        "Angela Perkins -> Sebastian Noel (round 1)",
+        "Domenick Abbate -> Sebastian Noel (round 1)",
+        "Donathan Hurley -> Domenick Abbate (round 1)",
+        "Laurel Johnson -> Sebastian Noel (round 1)",
+        "Sebastian Noel -> Donathan Hurley (round 1)",
+        "Wendell Holland -> Sebastian Noel (round 1)"
+      ],
+      "other": [
+        "Angela Perkins -> Sebastian Noel (round 1)",
+        "Domenick Abbate -> Sebastian Noel (round 1)",
+        "Donathan Hurley -> Domenick Abbate (round 1) [nullified]",
+        "Laurel Johnson -> Sebastian Noel (round 1)",
+        "Sebastian Noel -> Donathan Hurley (round 1)",
+        "Wendell Holland -> Sebastian Noel (round 1)"
+      ],
+      "revision": 861052,
+      "reason": "Template:S36votetable leaves Donathan's vote against Domenick unstruck at Sebastian's Exit and prints 4-1-1. Template:S36epguide @ rev 863306 also gives 4-1-1. Nullifying that vote as in survivoR vote_history @ 4e571ca would give 4-1-0."
+    },
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 158946
+      },
+      "ours": "1987-08-06",
+      "other": "1987-08-07",
+      "revision": 838410,
+      "reason": "Morgan Ricke's infobox gives August 6, one day earlier than survivoR castaway_details @ 4e571ca row 518. Her billed age of 29 on June 5, 2017 (Survivor: Ghost Island @ rev 859180) fits both dates. Keep the wiki date."
+    },
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 158930
+      },
+      "ours": "1986-11-20",
+      "other": "1986-11-01",
+      "revision": 864828,
+      "reason": "Kellyn Bechtold's infobox gives November 20, while survivoR castaway_details @ 4e571ca row 529 gives November 1. Her billed age of 30 on June 5, 2017 (Survivor: Ghost Island @ rev 859180) fits both dates. Keep the wiki date."
+    }
+  ]
+}

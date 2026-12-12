@@ -1,0 +1,21 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_episodes",
+      "subject": {
+        "kind": "episode",
+        "episode": 9
+      },
+      "ours": {
+        "title": "A Closer Look",
+        "airDate": "2004-03-24"
+      },
+      "other": {
+        "title": "A Closer Look (All Star Redux)",
+        "airDate": "2004-03-24"
+      },
+      "revision": 863284,
+      "reason": "Template:S8epguide identifies the March 24 recap as A Closer Look. survivoR episodes @ 4e571ca row 623 adds the subtitle (All Star Redux) for the same date. Keep the guide's title."
+    }
+  ]
+}

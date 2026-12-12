@@ -259,6 +259,102 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
       }),
   );
 
+  it.effect("a jury removal with a no-vote row adds neither an Exit nor a Jury Vote", () =>
+    Effect.gen(function* () {
+      const { episodes, voteTable } = makePlainSeasonInput().tables;
+
+      const removal = EpisodeDeparture.make({
+        names: ["Nadia"],
+        pages: [null],
+        rounds: ["1-0"],
+        tribeKey: "jury",
+        finish: [
+          FinishBlock.make({
+            events: [FinishEvent.cases.removed_from_jury.make({})],
+            juryOrdinal: null,
+            day: 15,
+            raw: "Removed from Jury / Day 15",
+          }),
+        ],
+      });
+
+      const input = makePlainSeasonInput({
+        episodes: episodes.map((episode) =>
+          episode.number === 4
+            ? EpisodeRow.make({ ...episode, departures: [...episode.departures, removal] })
+            : episode,
+        ),
+        voteTable: VoteTable.make({
+          ...voteTable,
+          voters: voteTable.voters.map((row) =>
+            row.name === "Nadia"
+              ? VoterRow.make({ ...row, cells: [...row.cells.slice(0, 4), [noVote()], [noVote()]] })
+              : row,
+          ),
+        }),
+      });
+
+      const result = yield* runSeasonPipeline(input).pipe(
+        Effect.provide(SecureRandom.layerWebCrypto),
+      );
+
+      expect(result.status).toBe("published");
+
+      if (result.status === "published") {
+        expect(result.season.exits).toHaveLength(4);
+        expect(result.season.finalTribalCouncil?.juryVotes).toHaveLength(2);
+      }
+    }),
+  );
+
+  it.effect(
+    "a cancelled vote with a struck advance ballot creates no Tribal Council and still rejects live ballots",
+    () =>
+      Effect.gen(function* () {
+        const { voteTable } = makePlainSeasonInput().tables;
+
+        const withAdvanceBallot = (nullified: boolean) =>
+          makePlainSeasonInput({
+            voteTable: VoteTable.make({
+              ...voteTable,
+              voters: voteTable.voters.map((row) =>
+                row.name === "Devon"
+                  ? VoterRow.make({
+                      ...row,
+                      cells: row.cells.with(1, [vote("Owen", "osprey", nullified)]),
+                    })
+                  : row,
+              ),
+            }),
+          });
+
+        const result = yield* runSeasonPipeline(withAdvanceBallot(true)).pipe(
+          Effect.provide(SecureRandom.layerWebCrypto),
+        );
+
+        expect(result.status).toBe("published");
+
+        if (result.status === "published") {
+          expect(result.season.tribalCouncils).toHaveLength(3);
+          expect(result.season.exits[1]).toMatchObject({ kind: "medevac", tribalCouncilId: null });
+        }
+
+        const live = yield* runSeasonPipeline(withAdvanceBallot(false)).pipe(
+          Effect.provide(SecureRandom.layerWebCrypto),
+        );
+
+        expect(live).toMatchObject({
+          status: "blocked",
+          issues: expect.arrayContaining([
+            expect.objectContaining({
+              stage: "assemble",
+              detail: 'Column has tally "No vote" but contains 1 ballot(s)',
+            }),
+          ]),
+        });
+      }),
+  );
+
   it.effect(
     "Check 2 (epguide_vs_votetable_departures): blocks per Episode when episode guide departures disagree with vote table",
     () =>
@@ -801,7 +897,7 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
               row.page === "Owen Brooks" ? CastRow.make({ ...row, page: "Unmapped Ghost" }) : row,
             ),
             episodes: base.tables.episodes,
-            hasReunionRow: base.tables.hasReunionRow,
+            postGameBroadcasts: base.tables.postGameBroadcasts,
             unairedEpisodes: base.tables.unairedEpisodes,
             voteTable: base.tables.voteTable,
           });
@@ -1573,25 +1669,25 @@ describe("Internal cross-checks at the Season pipeline seam (Seam 2, #68)", () =
       Effect.gen(function* () {
         const base = makePlainSeasonInput();
 
-        // The infobox counts the Reunion broadcast; the four Episodes plus the dropped Reunion make 5.
+        // The infobox counts both the Reunion and a follow-up special.
         const published = yield* runSeasonPipeline(
           makePlainSeasonInput({
-            hasReunionRow: true,
-            seasonInfobox: withInfobox(base.seasonInfobox, { episodes: 5 }),
+            postGameBroadcasts: 2,
+            seasonInfobox: withInfobox(base.seasonInfobox, { episodes: 6 }),
           }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
         expect(published.status).toBe("published");
 
         const blocked = yield* runSeasonPipeline(
-          makePlainSeasonInput({ hasReunionRow: true }),
+          makePlainSeasonInput({ postGameBroadcasts: 1 }),
         ).pipe(Effect.provide(SecureRandom.layerWebCrypto));
 
         expect(blocked.status).toBe("blocked");
         expect(findingsOf(blocked)).toMatchObject([
           {
             check: "infobox_episodes_vs_episode_count",
-            fact: "Episode count plus the Reunion vs infobox episodes",
+            fact: "Episode count plus post-game broadcasts vs infobox episodes",
             ours: 5,
             other: 4,
           },

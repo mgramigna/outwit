@@ -1,0 +1,17 @@
+{
+  "overrides": [
+    {
+      "kind": "correction",
+      "patch": {
+        "table": "votetable",
+        "episode": 10,
+        "ordinal": 1,
+        "field": "episode",
+        "expected": 10,
+        "value": 11
+      },
+      "revision": 864619,
+      "reason": "Corinne's 4-3 column prints 10 but links to The Good Things in Life Aren't Easy. Template:S17epguide @ rev 864615 lists that title and Corinne's Day 33 Exit in Episode 11. Episode 10 is the recap."
+    }
+  ]
+}

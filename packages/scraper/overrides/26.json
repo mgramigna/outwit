@@ -1,0 +1,81 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_exits",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 2562
+      },
+      "ours": [
+        {
+          "kind": "medevac",
+          "episode": 14,
+          "day": 36
+        }
+      ],
+      "other": [
+        {
+          "kind": "medevac",
+          "episode": 13,
+          "day": 36
+        }
+      ],
+      "revision": 861005,
+      "reason": "Template:S26votetable places Erik's evacuation under Last Push (Episode 14), as does Template:S26epguide @ rev 863299. survivoR boot_order @ 4e571ca row 490 assigns him to Episode 13. Both sources give Day 36."
+    },
+    {
+      "check": "survivor_departure_order",
+      "subject": {
+        "kind": "season"
+      },
+      "ours": [
+        ["Francesca Hogi"],
+        ["Allie Pohevitz"],
+        ["Hope Driskill"],
+        ["Laura Alexander", "Shamar Thomas"],
+        ["Brandon Hantz"],
+        ["Matt Bischoff"],
+        ["Julia Landauer"],
+        ["Corinne Kaplan"],
+        ["Michael Snow"],
+        ["Phillip Sheppard"],
+        ["Malcolm Freberg"],
+        ["Reynold Toepfer"],
+        ["Andrea Boehlke"],
+        ["Brenda Lowe"],
+        ["Erik Reichenbach"],
+        ["Eddie Fox"]
+      ],
+      "other": [
+        ["Francesca Hogi"],
+        ["Allie Pohevitz"],
+        ["Hope Driskill"],
+        ["Laura Alexander", "Shamar Thomas"],
+        ["Brandon Hantz"],
+        ["Matt Bischoff"],
+        ["Julia Landauer"],
+        ["Corinne Kaplan"],
+        ["Michael Snow"],
+        ["Phillip Sheppard"],
+        ["Malcolm Freberg"],
+        ["Reynold Toepfer"],
+        ["Andrea Boehlke"],
+        ["Brenda Lowe", "Erik Reichenbach"],
+        ["Eddie Fox"]
+      ],
+      "revision": 863299,
+      "reason": "Template:S26epguide puts Brenda's vote-out at the end of Episode 13 and Erik's evacuation at the start of Episode 14. Both are Day 36, but survivoR groups them because it assigns both to Episode 13. Template:S26votetable @ rev 861005 confirms the guide's order."
+    },
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 3376
+      },
+      "ours": "1974-11-03",
+      "other": "1973-11-03",
+      "revision": 862240,
+      "reason": "Francesca Hogi's pinned infobox gives November 3, 1974, the same pin used for Season 22. Her billed age of 38 in Survivor: Caramoan @ rev 852257 at filming start (May 21, 2012) supports survivoR castaway_details @ 4e571ca row 321 instead. Keep the shared wiki birth date pending a wiki fix, as in Season 22."
+    }
+  ]
+}

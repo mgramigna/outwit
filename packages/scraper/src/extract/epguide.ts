@@ -436,7 +436,7 @@ const parseDepartureCell = Effect.fn("Extract.parseDepartureCell")(function* (
   }
 
   const rounds = roundsPart
-    .split(/;\s*/)
+    .split(/[;,]\s*/)
     .map((round) => round.trim())
     .filter((round) => round.length > 0);
 
@@ -821,6 +821,7 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
 
   let current: MutableEpisodeBuilder | null = null;
   let droppedReunion: DroppedReunion | null = null;
+  let postGameBroadcasts = 0;
 
   for (let rowIndex = 2; rowIndex < expanded.rows.length; rowIndex++) {
     const row = expanded.rows[rowIndex]!;
@@ -830,9 +831,31 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
       continue;
     }
 
-    // Reunion rows are dropped and allowed only as the last entry in the episode guide (#50, #72).
+    const numCell = row[cols.numberCol];
+    const titleCell = row[cols.titleCol];
+
     if (droppedReunion !== null) {
-      if (row[cols.titleCol]?.origin.row === droppedReunion.rowIndex) {
+      if (titleCell?.origin.row === droppedReunion.rowIndex) {
+        continue;
+      }
+
+      // A separately numbered special (America's Tribal Council) shares the Reunion's
+      // empty "out" cell across every game column. A new game row must still fail.
+      const body = row[cols.bodyCols[0]!];
+
+      if (
+        body?.origin.row === droppedReunion.rowIndex &&
+        body.template?.name === "tribebox2" &&
+        body.template.args[0] === "out" &&
+        body.text === "" &&
+        cols.bodyCols.every((col) => row[col] === body) &&
+        numCell?.origin.row === rowIndex &&
+        /^[1-9]\d*$/.test(numCell.text) &&
+        titleCell?.origin.row === rowIndex &&
+        titleCell.links.length > 0 &&
+        !titleCell.links.some(isReunionLink)
+      ) {
+        postGameBroadcasts++;
         continue;
       }
 
@@ -845,9 +868,6 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
         detail: `Reunion row (${droppedReunion.label}) must be the last row in the episode guide, but row ${rowIndex} follows it`,
       });
     }
-
-    const numCell = row[cols.numberCol];
-    const titleCell = row[cols.titleCol];
 
     // Reunion rows are identified strictly by their title link ("Reunion (<Season>)" or
     // "Survivor: The Reunion" for Season 1); titles are never used to guess (#50, #72).
@@ -868,6 +888,7 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
         ? `ep ${Number.parseInt(numCell.text, 10)}`
         : `row ${rowIndex}`;
 
+      postGameBroadcasts++;
       droppedReunion = {
         rowIndex,
         cell: `row ${rowIndex} (${episodeLabel}) col ${cols.titleCol}`,
@@ -1132,5 +1153,5 @@ export const extractEpisodeGuideTable = Effect.fn("Extract.extractEpisodeGuideTa
     yield* finalizeEpisode(current);
   }
 
-  return EpisodeGuide.make({ episodes, unairedEpisodes, hasReunionRow: droppedReunion !== null });
+  return EpisodeGuide.make({ episodes, unairedEpisodes, postGameBroadcasts });
 });

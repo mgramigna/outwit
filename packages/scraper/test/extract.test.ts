@@ -735,7 +735,7 @@ describe("extract: episode guide", () => {
         epguideSource,
       ).pipe(Effect.provide(TestLayer));
 
-      expect(withReunion.hasReunionRow).toBe(true);
+      expect(withReunion.postGameBroadcasts).toBe(1);
       expect(withReunion.episodes).toHaveLength(2);
 
       const withoutReunion = yield* extractEpisodeGuideTable(
@@ -743,11 +743,35 @@ describe("extract: episode guide", () => {
         epguideSource,
       ).pipe(Effect.provide(TestLayer));
 
-      expect(withoutReunion.hasReunionRow).toBe(false);
+      expect(withoutReunion.postGameBroadcasts).toBe(0);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("fails with page, revision and cell when a Reunion row is not last", () =>
+  it.effect("counts a follow-up special sharing the Reunion's empty game columns", () =>
+    Effect.gen(function* () {
+      const html = (yield* readFixture("epguide", "reunion-season-link.html"))
+        .replace(
+          '<td colspan="4">None</td>',
+          `<td rowspan="2" colspan="4" data-mw='{"parts":[{"template":{"target":{"wt":"tribebox2"},"params":{"1":{"wt":"out"}}}}]}'></td>`,
+        )
+        .replace(
+          '<td colspan="100%">Notes:',
+          `<td>4</td>
+          <td><a rel="mw:WikiLink" href="./Special" title="Special">Special</a></td>
+          <td>May 15, 2025</td><td>N/A</td><td>N/A</td>
+          </tr><tr><td colspan="100%">Notes:`,
+        );
+
+      const guide = yield* extractEpisodeGuideTable(html, epguideSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(guide.postGameBroadcasts).toBe(2);
+      expect(guide.episodes.map((ep) => ep.number)).toEqual([1, 2]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("rejects an Episode or a second Reunion after the Reunion", () =>
     Effect.gen(function* () {
       const seasonReunionHtml = yield* readFixture("epguide", "reunion-season-link.html");
 
@@ -995,6 +1019,13 @@ describe("extract: episode guide", () => {
       );
 
       expect(deadlockEpisodes[0]?.departures[0]?.rounds).toEqual(["3-3", "2-2", "Tiebreaker"]);
+
+      const commaRevote = yield* extractEpisodeGuide(
+        html.replaceAll("2-2; 2-1", "3-3-3,<br>6-0-0"),
+        epguideSource,
+      ).pipe(Effect.provide(TestLayer));
+
+      expect(commaRevote[0]?.departures[0]?.rounds).toEqual(["3-3-3", "6-0-0"]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -1549,6 +1580,13 @@ describe("extract: vote table", () => {
           },
         ],
       ]);
+
+      const exiled = yield* extractVoteTable(
+        html.replace('"wt":"status"', '"wt":"none"'),
+        votetableSource,
+      ).pipe(Effect.provide(TestLayer));
+
+      expect(exiled.voters[0]?.cells[0]).toEqual([{ kind: "status", status: "Exiled" }]);
       expect(voteTable.voters[1]?.cells).toEqual([
         [
           {
@@ -1607,6 +1645,33 @@ describe("extract: vote table", () => {
             },
           ],
         ]);
+
+        const templated = html
+          .replace(
+            '<td style="background: rgb(166, 166, 166);"></td>',
+            `<td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox2"},"params":{"1":{"wt":"outbottom"}}}}]}'></td>`,
+          )
+          .replace(
+            "<td></td>",
+            `<td data-mw='{"parts":[{"template":{"target":{"wt":"tribebox2"},"params":{"1":{"wt":"none"}}}}]}'></td>`,
+          );
+
+        const parsed = yield* extractVoteTable(templated, votetableSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(parsed.voters[2]?.cells).toEqual(voteTable.voters[2]?.cells);
+        yield* expectExtractError(
+          extractVoteTable(templated.replace("outbottom", "none"), votetableSource).pipe(
+            Effect.provide(TestLayer),
+          ),
+          {
+            kind: "invalid_cell",
+            table: "votetable",
+            source: votetableSource,
+            cellIncludes: "Caleb",
+          },
+        );
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -2607,7 +2672,7 @@ describe("extract: the airing Season", () => {
         ]);
 
         expect(guide.unairedEpisodes).toEqual([3]);
-        expect(guide.hasReunionRow).toBe(true);
+        expect(guide.postGameBroadcasts).toBe(1);
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
