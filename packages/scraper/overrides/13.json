@@ -1,0 +1,35 @@
+{
+  "overrides": [
+    {
+      "kind": "correction",
+      "patch": {
+        "table": "votetable",
+        "episode": 3,
+        "ordinal": 1,
+        "voterWikiPageId": 1610,
+        "field": "cell",
+        "expected": {
+          "kind": "status",
+          "status": "Exiled"
+        },
+        "value": {
+          "kind": "absent"
+        }
+      },
+      "revision": 864270,
+      "reason": "An \"Exiled\" cell at a Phase's first council reads as a late join, but Candice Woodcock was already on Aitutaki. The footnote on this cell in Template:S13votetable @ rev 864270 says the winning Tribe, Rarotonga, exiled Candice from Aitutaki after the Immunity Challenge. True Dork Times' Episode 3 recap (truedorktimes.com/s13/recaps/e3.htm) has the schoolyard pick first and the exile after the challenge. So Candice only missed the council, and joined Aitutaki when the Swap began in Episode 3."
+    }
+  ],
+  "acknowledgements": [
+    {
+      "check": "survivor_phases",
+      "subject": {
+        "kind": "season"
+      },
+      "ours": ["original", "swap", "merged"],
+      "other": ["original", "swap", "swap", "merged"],
+      "revision": 864573,
+      "reason": "survivoR tribe_mapping @ 4e571ca labels Episodes 9-10 \"Swapped_2\", after Candice Woodcock and Jonathan Penner left Aitutaki for Rarotonga in the mutiny. A mutiny is a move within a Phase, not a Swap (ADR 0002), so both have a second Tribe Membership in the swap Phase, from Episode 9, under the \"Post-Mutiny\" columns of Survivor: Cook Islands @ rev 864573 and Template:S13votetable @ rev 864270. While the Phases differ the check doesn't compare Tribe Memberships; compared by hand, every castaway's Tribe agrees in every Episode survivoR lists."
+    }
+  ]
+}

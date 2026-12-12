@@ -1,4 +1,25 @@
 {
+  "overrides": [
+    {
+      "kind": "correction",
+      "patch": {
+        "table": "votetable",
+        "episode": 2,
+        "ordinal": 1,
+        "voterWikiPageId": 158928,
+        "field": "cell",
+        "expected": {
+          "kind": "status",
+          "status": "Exiled"
+        },
+        "value": {
+          "kind": "absent"
+        }
+      },
+      "revision": 861052,
+      "reason": "An \"Exiled\" cell at a Phase's first council reads as a late join, but Chris Noble was already on Naviti. The footnote on this cell in Template:S36votetable @ rev 861052 says Malolo, having won the Immunity Challenge, could send a member of the losing Tribe to Ghost Island. So Chris only missed the council, and was on Naviti from when the Swap began in Episode 2."
+    }
+  ],
   "acknowledgements": [
     {
       "check": "survivor_council_ballots",

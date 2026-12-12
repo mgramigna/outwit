@@ -1058,6 +1058,11 @@ export const checkAgainstSurvivoR = (input: SurvivoRCheckInput): SurvivoRCheckRe
         continue;
       }
 
+      // survivoR's word for a castaway on no Tribe yet (Season 10's unpicked castaways).
+      if (snapshot.tribe === "None") {
+        continue;
+      }
+
       const phaseIndex = phaseIndexByOtherKey.get(key) ?? 0;
       const byPhase = otherTribesById.get(snapshot.castawayId) ?? new Map<number, Set<string>>();
       const tribes = byPhase.get(phaseIndex) ?? new Set<string>();

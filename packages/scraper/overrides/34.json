@@ -1,0 +1,454 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 2035
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "revision": 855843,
+      "reason": "survivoR tribe_mapping @ 4e571ca starts the second swap (\"Swapped_2\", Episodes 5-6) but repeats the three Tribes from before it, so Ozzy Lusth is still on Tavua. That swap dissolved Tavua and left two Tribes: Survivor: Game Changers @ rev 855843 has Ozzy Lusth on Nuku in the \"Absorbed Tribe\" column. survivoR's own vote_history contradicts its mapping: Ozzy, Andrea, Sarah, Zeke (mapped to Tavua) and Tai (mapped to Mana) vote with Nuku's Sandra and Jeff at the Episode 5 council."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 141603
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "revision": 855843,
+      "reason": "survivoR tribe_mapping @ 4e571ca starts the second swap (\"Swapped_2\", Episodes 5-6) but repeats the three Tribes from before it, so Debbie Wanner is still on Mana. That swap dissolved Tavua and left two Tribes: Survivor: Game Changers @ rev 855843 has Debbie Wanner on Nuku in the \"Absorbed Tribe\" column. survivoR's own vote_history contradicts its mapping: Ozzy, Andrea, Sarah, Zeke (mapped to Tavua) and Tai (mapped to Mana) vote with Nuku's Sandra and Jeff at the Episode 5 council."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 147631
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "revision": 855843,
+      "reason": "survivoR tribe_mapping @ 4e571ca starts the second swap (\"Swapped_2\", Episodes 5-6) but repeats the three Tribes from before it, so Zeke Smith is still on Tavua. That swap dissolved Tavua and left two Tribes: Survivor: Game Changers @ rev 855843 has Zeke Smith on Nuku in the \"Absorbed Tribe\" column. survivoR's own vote_history contradicts its mapping: Ozzy, Andrea, Sarah, Zeke (mapped to Tavua) and Tai (mapped to Mana) vote with Nuku's Sandra and Jeff at the Episode 5 council."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 3563
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "revision": 855843,
+      "reason": "survivoR tribe_mapping @ 4e571ca starts the second swap (\"Swapped_2\", Episodes 5-6) but repeats the three Tribes from before it, so Andrea Boehlke is still on Tavua. That swap dissolved Tavua and left two Tribes: Survivor: Game Changers @ rev 855843 has Andrea Boehlke on Nuku in the \"Absorbed Tribe\" column. survivoR's own vote_history contradicts its mapping: Ozzy, Andrea, Sarah, Zeke (mapped to Tavua) and Tai (mapped to Mana) vote with Nuku's Sandra and Jeff at the Episode 5 council."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 147635
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "revision": 855843,
+      "reason": "survivoR tribe_mapping @ 4e571ca starts the second swap (\"Swapped_2\", Episodes 5-6) but repeats the three Tribes from before it, so Michaela Bradshaw is still on Nuku. That swap dissolved Tavua and left two Tribes: Survivor: Game Changers @ rev 855843 has Michaela Bradshaw on Mana in the \"Absorbed Tribe\" column. survivoR's own vote_history contradicts its mapping: Ozzy, Andrea, Sarah, Zeke (mapped to Tavua) and Tai (mapped to Mana) vote with Nuku's Sandra and Jeff at the Episode 5 council."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 1714
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "revision": 855843,
+      "reason": "survivoR tribe_mapping @ 4e571ca starts the second swap (\"Swapped_2\", Episodes 5-6) but repeats the three Tribes from before it, so Cirie Fields is still on Tavua. That swap dissolved Tavua and left two Tribes: Survivor: Game Changers @ rev 855843 has Cirie Fields on Mana in the \"Absorbed Tribe\" column. survivoR's own vote_history contradicts its mapping: Ozzy, Andrea, Sarah, Zeke (mapped to Tavua) and Tai (mapped to Mana) vote with Nuku's Sandra and Jeff at the Episode 5 council."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 141581
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "revision": 855843,
+      "reason": "survivoR tribe_mapping @ 4e571ca starts the second swap (\"Swapped_2\", Episodes 5-6) but repeats the three Tribes from before it, so Aubry Bracco is still on Nuku. That swap dissolved Tavua and left two Tribes: Survivor: Game Changers @ rev 855843 has Aubry Bracco on Mana in the \"Absorbed Tribe\" column. survivoR's own vote_history contradicts its mapping: Ozzy, Andrea, Sarah, Zeke (mapped to Tavua) and Tai (mapped to Mana) vote with Nuku's Sandra and Jeff at the Episode 5 council."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 141618
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "revision": 855843,
+      "reason": "survivoR tribe_mapping @ 4e571ca starts the second swap (\"Swapped_2\", Episodes 5-6) but repeats the three Tribes from before it, so Tai Trang is still on Mana. That swap dissolved Tavua and left two Tribes: Survivor: Game Changers @ rev 855843 has Tai Trang on Nuku in the \"Absorbed Tribe\" column. survivoR's own vote_history contradicts its mapping: Ozzy, Andrea, Sarah, Zeke (mapped to Tavua) and Tai (mapped to Mana) vote with Nuku's Sandra and Jeff at the Episode 5 council."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 8611
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Mana"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "revision": 855843,
+      "reason": "survivoR tribe_mapping @ 4e571ca starts the second swap (\"Swapped_2\", Episodes 5-6) but repeats the three Tribes from before it, so Troyzan Robertson is still on Tavua. That swap dissolved Tavua and left two Tribes: Survivor: Game Changers @ rev 855843 has Troyzan Robertson on Mana in the \"Absorbed Tribe\" column. survivoR's own vote_history contradicts its mapping: Ozzy, Andrea, Sarah, Zeke (mapped to Tavua) and Tai (mapped to Mana) vote with Nuku's Sandra and Jeff at the Episode 5 council."
+    },
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 98069
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Nuku"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 3,
+          "tribes": ["Tavua"]
+        },
+        {
+          "phase": 4,
+          "tribes": ["Maku Maku"]
+        }
+      ],
+      "revision": 855843,
+      "reason": "survivoR tribe_mapping @ 4e571ca starts the second swap (\"Swapped_2\", Episodes 5-6) but repeats the three Tribes from before it, so Sarah Lacina is still on Tavua. That swap dissolved Tavua and left two Tribes: Survivor: Game Changers @ rev 855843 has Sarah Lacina on Nuku in the \"Absorbed Tribe\" column. survivoR's own vote_history contradicts its mapping: Ozzy, Andrea, Sarah, Zeke (mapped to Tavua) and Tai (mapped to Mana) vote with Nuku's Sandra and Jeff at the Episode 5 council."
+    }
+  ]
+}
