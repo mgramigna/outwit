@@ -12,30 +12,25 @@ A read-only HTTP API for US _Survivor_ data — seasons, castaways, appearances,
 Fetch a season by number:
 
 ```bash
-curl "https://outwit.dev/api/v1/seasons?number=1"
+curl "https://outwit.dev/api/v1/seasons/1"
 ```
 
 ```json
 {
-  "data": [
-    {
-      "id": "szn_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-      "number": 1,
-      "title": "Borneo",
-      "location": "Pulau Tiga, Malaysia",
-      "filmingStart": "2000-03-13",
-      "filmingEnd": "2000-04-20",
-      "premiereDate": "2000-05-31",
-      "finaleDate": "2000-08-23",
-      "dayCount": 39,
-      "winner": {
-        "id": "apr_01ARZ3NDEKTSV4RRFFQ69G5FAW",
-        "castawayId": "cst_01ARZ3NDEKTSV4RRFFQ69G5FAX",
-        "billedName": "Richard Hatch"
-      }
-    }
-  ],
-  "nextCursor": null
+  "id": "szn_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "number": 1,
+  "title": "Borneo",
+  "location": "Pulau Tiga, Malaysia",
+  "filmingStart": "2000-03-13",
+  "filmingEnd": "2000-04-20",
+  "premiereDate": "2000-05-31",
+  "finaleDate": "2000-08-23",
+  "dayCount": 39,
+  "winner": {
+    "id": "apr_01ARZ3NDEKTSV4RRFFQ69G5FAW",
+    "castawayId": "cst_01ARZ3NDEKTSV4RRFFQ69G5FAX",
+    "billedName": "Richard Hatch"
+  }
 }
 ```
 
@@ -45,33 +40,43 @@ Search castaways by name:
 curl "https://outwit.dev/api/v1/castaways?name=hatch"
 ```
 
-List a season's tribal councils (or filter to one episode):
+List the tribal councils in one episode:
 
 ```bash
-curl "https://outwit.dev/api/v1/seasons/szn_01ARZ3NDEKTSV4RRFFQ69G5FAV/tribal-councils?episode=1"
+curl "https://outwit.dev/api/v1/seasons/1/tribal-councils?episode=1"
+```
+
+Ask about every season at once, such as everyone who quit or was medically evacuated:
+
+```bash
+curl "https://outwit.dev/api/v1/appearances?exitKind=quit,medevac"
 ```
 
 ## Endpoints
 
 All endpoints are `GET` (and `HEAD`) under `https://outwit.dev/api/v1`. Full request and response schemas are documented in the [interactive API reference](https://outwit.dev/api/docs) and [OpenAPI specification](https://outwit.dev/api/openapi.json).
 
-| Endpoint                                   | Query Parameters             | Description                                                           |
-| ------------------------------------------ | ---------------------------- | --------------------------------------------------------------------- |
-| `GET /v1/seasons`                          | `limit`, `cursor`, `number`  | List seasons, or filter by season number                              |
-| `GET /v1/seasons/:id`                      |                              | Get a season by ID                                                    |
-| `GET /v1/castaways`                        | `limit`, `cursor`, `name`    | List castaways, or filter by case-insensitive name substring          |
-| `GET /v1/castaways/:id`                    |                              | Get a castaway and their appearances                                  |
-| `GET /v1/castaways/:id/appearances`        | `limit`, `cursor`            | List a castaway's appearances across seasons                          |
-| `GET /v1/seasons/:id/appearances`          | `limit`, `cursor`            | List all castaway appearances in a season                             |
-| `GET /v1/appearances/:id`                  |                              | Get an appearance with placement, exit, and tribe memberships         |
-| `GET /v1/seasons/:id/episodes`             | `limit`, `cursor`            | List a season's episodes                                              |
-| `GET /v1/episodes/:id`                     |                              | Get an episode with its tribal councils and exits                     |
-| `GET /v1/seasons/:id/tribes`               | `limit`, `cursor`            | List a season's tribes                                                |
-| `GET /v1/tribes/:id`                       |                              | Get a tribe by ID                                                     |
-| `GET /v1/seasons/:id/phases`               | `limit`, `cursor`            | List a season's tribe phases (original, swaps, merge) and memberships |
-| `GET /v1/seasons/:id/tribal-councils`      | `limit`, `cursor`, `episode` | List a season's tribal councils, votes, and exits                     |
-| `GET /v1/tribal-councils/:id`              |                              | Get a tribal council by ID                                            |
-| `GET /v1/seasons/:id/final-tribal-council` |                              | Get a season's final tribal council, winner, and jury votes           |
+| Endpoint                                   | Filters                                                                              | Description                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `GET /v1/seasons`                          | `number`, `title`                                                                    | List seasons                                                          |
+| `GET /v1/seasons/:id`                      |                                                                                      | Get a season                                                          |
+| `GET /v1/castaways`                        | `name`, `isReturnee`                                                                 | List castaways                                                        |
+| `GET /v1/castaways/:id`                    |                                                                                      | Get a castaway and their appearances                                  |
+| `GET /v1/castaways/:id/appearances`        |                                                                                      | List a castaway's appearances across seasons                          |
+| `GET /v1/appearances`                      | `season`, `isWinner`, `isFinalist`, `isJuror`, `isReturnee`, `placement`, `exitKind` | List appearances across every season                                  |
+| `GET /v1/seasons/:id/appearances`          | `isWinner`, `isFinalist`, `isJuror`, `isReturnee`, `placement`, `exitKind`           | List all castaway appearances in a season                             |
+| `GET /v1/appearances/:id`                  |                                                                                      | Get an appearance with placement, exit, and tribe memberships         |
+| `GET /v1/seasons/:id/episodes`             |                                                                                      | List a season's episodes                                              |
+| `GET /v1/episodes/:id`                     |                                                                                      | Get an episode with its tribal councils and exits                     |
+| `GET /v1/seasons/:id/tribes`               |                                                                                      | List a season's tribes                                                |
+| `GET /v1/tribes/:id`                       |                                                                                      | Get a tribe by ID                                                     |
+| `GET /v1/seasons/:id/phases`               |                                                                                      | List a season's tribe phases (original, swaps, merge) and memberships |
+| `GET /v1/tribal-councils`                  | `season`, `episode`, `voter`, `target`, `hasNullifiedVote`, `hasRevote`              | List tribal councils, votes, and exits across every season            |
+| `GET /v1/seasons/:id/tribal-councils`      | `episode`, `voter`, `target`, `hasNullifiedVote`, `hasRevote`                        | List a season's tribal councils, votes, and exits                     |
+| `GET /v1/tribal-councils/:id`              |                                                                                      | Get a tribal council by ID                                            |
+| `GET /v1/seasons/:id/final-tribal-council` |                                                                                      | Get a season's final tribal council, winner, and jury votes           |
+
+Every list also takes `limit`, `cursor` and `order` (see [Filtering and order](#filtering-and-order) and [Pagination](#pagination)). Wherever a path takes a Season's `:id`, it also takes the Season's number.
 
 ## Data Model
 
@@ -87,12 +92,20 @@ A few concepts to keep in mind when navigating the API (see [GLOSSARY.md](./GLOS
 
 Resources use prefixed ULIDs: `szn_` (Season), `cst_` (Castaway), `apr_` (Appearance), `epi_` (Episode), `trb_` (Tribe), `phs_` (Phase), `mbr_` (Tribe Membership), `tc_` (Tribal Council), `vot_` (Vote), `ext_` (Exit), `ftc_` (Final Tribal Council), and `jvt_` (Jury Vote).
 
+### Filtering and order
+
+- Comma-separated values match any of them: `season=41,42,43`. Separate parameters must all match: `isReturnee=true&isFinalist=true`.
+- `name` and `title` match any part of the text, ignoring case and accents.
+- `voter` and `target` take Appearance IDs (`apr_…`). Together they match one Vote: councils where that voter voted for that target.
+- Each list has one fixed order. `order=desc` reverses it, so `/v1/seasons?order=desc&limit=1` is the latest season.
+- Unknown parameters are a `400` on every endpoint, so a mistyped filter never returns an unfiltered list.
+
 ### Pagination
 
 List endpoints return `{ "data": [...], "nextCursor": string | null }`:
 
 - `limit` — Items per page (`1`–`100`, default `50`).
-- `cursor` — Opaque token from the previous response's `nextCursor`. `nextCursor` is `null` on the final page.
+- `cursor` — Opaque token from the previous response's `nextCursor`. `nextCursor` is `null` on the final page. Keep the same filters and `order` while paging; a cursor used with different ones is a `400`.
 
 ### Caching
 

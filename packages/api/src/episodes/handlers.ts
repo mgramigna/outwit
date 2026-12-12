@@ -9,18 +9,22 @@ import { EpisodeRepository } from "./repository.ts";
 export const EpisodesHandlers = HttpApiBuilder.group(OutwitApi, "episodes", (handlers) =>
   Effect.gen(function* () {
     const episodes = yield* EpisodeRepository;
+    const seasonPathId = yield* SeasonPathId;
 
     return handlers
       .handle("listBySeason", ({ params, query }) =>
-        fetchPage(
-          EpisodesCursor,
-          query.limit,
-          (limit) =>
-            SeasonPathId.find(params.id, (seasonId) =>
-              episodes.listBySeason({ seasonId, limit, after: query.cursor }),
+        seasonPathId.decode(params.id).pipe(
+          Effect.flatMap((seasonId) =>
+            fetchPage(
+              EpisodesCursor,
+              { ...query, seasonId },
+              (window) =>
+                seasonPathId.orNotFound(params.id, episodes.listBySeason({ ...window, seasonId })),
+              (episode) => [episode.number, episode.id] as const,
             ),
-          (episode) => [episode.number, episode.id] as const,
-        ).pipe(Effect.map((page) => EpisodeList.make(page))),
+          ),
+          Effect.map((page) => EpisodeList.make(page)),
+        ),
       )
       .handle("get", ({ params }) => EpisodePathId.find(params.id, episodes.findById));
   }),

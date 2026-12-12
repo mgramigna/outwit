@@ -16,6 +16,8 @@ export * from "./ids.ts";
 
 export * from "./primitives.ts";
 
+export * from "./search.ts";
+
 export * from "./season.ts";
 
 export * from "./tribal-council.ts";

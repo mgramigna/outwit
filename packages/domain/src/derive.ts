@@ -5,6 +5,7 @@ import type { Dataset } from "./dataset.ts";
 import { SeasonDataset } from "./dataset.ts";
 import type { AppearanceId, CastawayId, PhaseId, TribeId } from "./ids.ts";
 import { PositiveInt } from "./primitives.ts";
+import { foldForSearch } from "./search.ts";
 import type { Exit, Return } from "./tribal-council.ts";
 import { Tribe } from "./tribes.ts";
 
@@ -28,6 +29,18 @@ import { Tribe } from "./tribes.ts";
 //
 // Tribe:
 // - firstPhaseOrdinal: the lowest ordinal of a Phase in which the Tribe has a Tribe Membership.
+//
+// Castaway and Season:
+// - searchName, searchTitle: the name and title folded for search. A numbered-only Season has no
+//   title to search → `null`.
+export const DerivedCastaway = Castaway.pipe(
+  Schema.fieldsAssign({
+    searchName: Schema.String,
+  }),
+);
+
+export interface DerivedCastaway extends Schema.Schema.Type<typeof DerivedCastaway> {}
+
 export const DerivedAppearance = Appearance.pipe(
   Schema.fieldsAssign({
     placement: Schema.NullOr(PositiveInt),
@@ -51,6 +64,7 @@ export interface DerivedTribe extends Schema.Schema.Type<typeof DerivedTribe> {}
 
 export const DerivedSeasonDataset = SeasonDataset.pipe(
   Schema.fieldsAssign({
+    searchTitle: Schema.NullOr(Schema.String),
     tribes: Schema.Array(DerivedTribe),
     appearances: Schema.Array(DerivedAppearance),
   }),
@@ -59,7 +73,7 @@ export const DerivedSeasonDataset = SeasonDataset.pipe(
 export interface DerivedSeasonDataset extends Schema.Schema.Type<typeof DerivedSeasonDataset> {}
 
 export const DerivedDataset = Schema.Struct({
-  castaways: Schema.Array(Castaway),
+  castaways: Schema.Array(DerivedCastaway),
   seasons: Schema.Array(DerivedSeasonDataset),
 });
 
@@ -280,18 +294,21 @@ function deriveSeason(
 
   return {
     ...season,
+    searchTitle: season.title === null ? null : foldForSearch(season.title),
     tribes,
     appearances,
   };
 }
 
 export function deriveDataset(dataset: Dataset): DerivedDataset {
-  const castaways = dataset.castaways.toSorted(
-    Order.combine(
-      Order.mapInput(Order.String, (castaway: Castaway) => castaway.name),
-      byId,
-    ),
-  );
+  const castaways: Array<DerivedCastaway> = dataset.castaways
+    .toSorted(
+      Order.combine(
+        Order.mapInput(Order.String, (castaway: Castaway) => castaway.name),
+        byId,
+      ),
+    )
+    .map((castaway) => ({ ...castaway, searchName: foldForSearch(castaway.name) }));
 
   const sortedSeasons = dataset.seasons.toSorted(
     Order.mapInput(Order.Number, (season: SeasonDataset) => season.number),

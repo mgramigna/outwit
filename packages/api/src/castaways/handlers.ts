@@ -15,9 +15,11 @@ export const CastawaysHandlers = HttpApiBuilder.group(OutwitApi, "castaways", (h
       .handle("list", ({ query }) =>
         fetchPage(
           CastawaysCursor,
-          query.limit,
-          (limit) =>
-            orInternalProblem(castaways.list({ limit, after: query.cursor, name: query.name })),
+          query,
+          (window) =>
+            orInternalProblem(
+              castaways.list({ ...window, name: query.name, isReturnee: query.isReturnee }),
+            ),
           (castaway) => [castaway.name, castaway.id] as const,
         ).pipe(Effect.map((page) => CastawayList.make(page))),
       )

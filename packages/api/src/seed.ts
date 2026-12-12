@@ -1,7 +1,7 @@
 import { Order } from "effect";
 import type {
-  Castaway,
   DerivedAppearance,
+  DerivedCastaway,
   DerivedDataset,
   DerivedSeasonDataset,
   DerivedTribe,
@@ -11,7 +11,6 @@ import type {
   JuryVote,
   Phase,
   Return,
-  Season,
   SeasonId,
   TribalCouncil,
   TribalCouncilId,
@@ -65,7 +64,7 @@ function sqlBool(value: boolean): string {
   return value ? "1" : "0";
 }
 
-function seasonInsert(season: Season): string {
+function seasonInsert(season: DerivedSeasonDataset): string {
   const values = [
     sqlString(season.id),
     String(season.number),
@@ -76,19 +75,21 @@ function seasonInsert(season: Season): string {
     sqlNullableString(season.premiereDate),
     sqlNullableString(season.finaleDate),
     sqlNullableInt(season.dayCount),
+    sqlNullableString(season.searchTitle),
   ];
 
-  return `INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count) VALUES (${values.join(", ")});`;
+  return `INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count, search_title) VALUES (${values.join(", ")});`;
 }
 
-function castawayInsert(castaway: Castaway): string {
+function castawayInsert(castaway: DerivedCastaway): string {
   const values = [
     sqlString(castaway.id),
     sqlString(castaway.name),
     sqlNullableString(castaway.birthDate),
+    sqlString(castaway.searchName),
   ];
 
-  return `INSERT INTO castaway (id, name, birth_date) VALUES (${values.join(", ")});`;
+  return `INSERT INTO castaway (id, name, birth_date, search_name) VALUES (${values.join(", ")});`;
 }
 
 function episodeInsert(seasonId: SeasonId, episode: Episode): string {
@@ -322,7 +323,7 @@ export function seedSql(dataset: DerivedDataset): string {
 
   const orderedCastaways = dataset.castaways.toSorted(
     Order.combine(
-      Order.mapInput(Order.String, (castaway: Castaway) => castaway.name),
+      Order.mapInput(Order.String, (castaway: DerivedCastaway) => castaway.name),
       byId,
     ),
   );

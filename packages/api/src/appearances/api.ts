@@ -10,7 +10,16 @@ import {
 } from "@outwit/domain";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
+import {
+  booleanQueryParam,
+  listQueryParam,
+  noQueryParams,
+  positiveIntListQueryParam,
+  queryParams,
+  seasonNumbersQueryParam,
+  SeasonPathParam,
+} from "../http/params.ts";
+import { type CursorKey, listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
 import {
   InternalProblemSchema,
   InvalidRequestProblemSchema,
@@ -84,34 +93,71 @@ export const AppearanceList = listResponse("AppearanceList", AppearanceDetail);
 
 export interface AppearanceList extends Schema.Schema.Type<typeof AppearanceList> {}
 
-export const CastawayAppearancesCursor = listCursor("castaway-appearances", [PositiveInt]);
+// The Appearance lists (all, a Season's, a Castaway's) share one order: Season number, then Boot Order.
+export const AppearancesCursor = listCursor("appearances", [PositiveInt, PositiveInt]);
 
-export type CastawayAppearancesCursorKey = Schema.Schema.Type<
-  typeof CastawayAppearancesCursor.schema
->;
+export type AppearancesCursorKey = CursorKey<typeof AppearancesCursor>;
 
-export const SeasonAppearancesCursor = listCursor("season-appearances", [PositiveInt]);
+const EXIT_KINDS = ExitKind.literals.join(", ");
 
-export type SeasonAppearancesCursorKey = Schema.Schema.Type<typeof SeasonAppearancesCursor.schema>;
+const appearanceFilters = {
+  isWinner: Schema.optionalKey(
+    booleanQueryParam("Only Appearances that won (`true`) or didn't win (`false`) their Season."),
+  ),
+  isFinalist: Schema.optionalKey(
+    booleanQueryParam(
+      "Only Appearances that were (`true`) or weren't (`false`) still in the game at the Final Tribal Council.",
+    ),
+  ),
+  isJuror: Schema.optionalKey(
+    booleanQueryParam("Only Appearances that cast (`true`) or didn't cast (`false`) a Jury Vote."),
+  ),
+  isReturnee: Schema.optionalKey(
+    booleanQueryParam(
+      "Only Appearances by a Castaway who had (`true`) or hadn't (`false`) played an earlier Season.",
+    ),
+  ),
+  placement: Schema.optionalKey(
+    positiveIntListQueryParam(
+      "Only Appearances with these Placements, separated by commas (e.g. `1` or `2,3`).",
+    ),
+  ),
+  exitKind: Schema.optionalKey(
+    listQueryParam(ExitKind, {
+      description: `Only Appearances with an Exit of these kinds, separated by commas (e.g. \`quit,medevac\`). Any of an Appearance's Exits can match, not only its last. Kinds: ${EXIT_KINDS}.`,
+      message: `Must be one or more Exit kinds separated by commas: ${EXIT_KINDS}.`,
+    }),
+  ),
+};
 
 export const AppearancesApi = HttpApiGroup.make("appearances")
   .add(
+    HttpApiEndpoint.get("list", "/appearances", {
+      query: queryParams({
+        ...listQueryParams(AppearancesCursor),
+        season: Schema.optionalKey(seasonNumbersQueryParam("Appearances")),
+        ...appearanceFilters,
+      }),
+      success: AppearanceList,
+      error: [InvalidRequestProblemSchema, InternalProblemSchema],
+    }),
     HttpApiEndpoint.get("listByCastaway", "/castaways/:id/appearances", {
       params: { id: Schema.String },
-      query: { ...listQueryParams(CastawayAppearancesCursor) },
+      query: queryParams(listQueryParams(AppearancesCursor)),
       success: AppearanceList,
       error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("listBySeason", "/seasons/:id/appearances", {
-      params: { id: Schema.String },
-      query: { ...listQueryParams(SeasonAppearancesCursor) },
+      params: { id: SeasonPathParam },
+      query: queryParams({ ...listQueryParams(AppearancesCursor), ...appearanceFilters }),
       success: AppearanceList,
       error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("get", "/appearances/:id", {
       params: { id: Schema.String },
+      query: noQueryParams,
       success: AppearanceDetail,
-      error: [NotFoundProblemSchema, InternalProblemSchema],
+      error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
   )
   .prefix("/v1");
