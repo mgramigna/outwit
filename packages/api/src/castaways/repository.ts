@@ -118,6 +118,8 @@ export const CastawayRepositoryLive = Layer.effect(
     });
 
     // One child query for the whole page, reusing the page's keyset/filter window (never IN (?, ...)).
+    // CROSS JOIN pins SQLite's join order to start from the page. With a bound LIMIT it can't tell the page is
+    // small, and starts from every Season and Appearance instead, reading about 7x the rows.
     const listAppearancesForPage = SqlSchema.findAll({
       Request: CastawayListRequest,
       Result: CastawayAppearanceRow,
@@ -130,8 +132,8 @@ export const CastawayRepositoryLive = Layer.effect(
           ORDER BY name, id
           LIMIT ${request.limit}
         ) AS page
-        JOIN appearance a ON a.castaway_id = page.id
-        JOIN season s ON s.id = a.season_id
+        CROSS JOIN appearance a ON a.castaway_id = page.id
+        CROSS JOIN season s ON s.id = a.season_id
         ORDER BY s.number, a.id
       `,
     });

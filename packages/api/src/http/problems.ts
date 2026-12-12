@@ -8,6 +8,7 @@ const PROBLEM_BASE_URI = "https://outwit.dev/api/docs#";
 export const PROBLEM_TYPES = {
   invalidRequest: `${PROBLEM_BASE_URI}problem-invalid-request`,
   notFound: `${PROBLEM_BASE_URI}problem-not-found`,
+  tooManyRequests: `${PROBLEM_BASE_URI}problem-too-many-requests`,
   internal: `${PROBLEM_BASE_URI}problem-internal`,
 } as const;
 
@@ -60,6 +61,14 @@ export const methodNotAllowedProblem = (detail: string): Problem =>
     detail,
   });
 
+export const tooManyRequestsProblem = (detail: string): Problem =>
+  Problem.make({
+    type: PROBLEM_TYPES.tooManyRequests,
+    title: "Too Many Requests",
+    status: 429,
+    detail,
+  });
+
 export const internalProblem = (): Problem =>
   Problem.make({
     type: PROBLEM_TYPES.internal,
@@ -80,6 +89,13 @@ export class NotFoundProblem extends Schema.TaggedError<
   NotFoundProblem,
   { readonly brand: unique symbol }
 >()("NotFoundProblem", {
+  detail: Schema.String,
+}) {}
+
+export class TooManyRequestsProblem extends Schema.TaggedError<
+  TooManyRequestsProblem,
+  { readonly brand: unique symbol }
+>()("TooManyRequestsProblem", {
   detail: Schema.String,
 }) {}
 
@@ -117,6 +133,18 @@ export const NotFoundProblemSchema = Problem.pipe(
   HttpApiSchema.status(404),
   HttpApiSchema.asJson({ contentType: ProblemDetails.contentType }),
 ).annotate({ description: "Not Found" });
+
+export const TooManyRequestsProblemSchema = Problem.pipe(
+  Schema.decodeTo(
+    Schema.toType(TooManyRequestsProblem),
+    SchemaTransformation.transform({
+      decode: (problem) => new TooManyRequestsProblem({ detail: problem.detail }),
+      encode: (error) => tooManyRequestsProblem(error.detail),
+    }),
+  ),
+  HttpApiSchema.status(429),
+  HttpApiSchema.asJson({ contentType: ProblemDetails.contentType }),
+).annotate({ description: "Too Many Requests" });
 
 export const InternalProblemSchema = Problem.pipe(
   Schema.decodeTo(

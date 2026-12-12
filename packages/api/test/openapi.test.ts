@@ -16,12 +16,12 @@ afterAll(async () => {
 interface ExpectedRoute {
   readonly path: string;
   readonly method: "get";
-  readonly problems: ReadonlyArray<400 | 404 | 500>;
+  readonly problems: ReadonlyArray<400 | 404 | 429 | 500>;
 }
 
-const topLevelList = [400, 500] as const;
-const nestedList = [400, 404, 500] as const;
-const item = [404, 500] as const;
+const topLevelList = [400, 429, 500] as const;
+const nestedList = [400, 404, 429, 500] as const;
+const item = [404, 429, 500] as const;
 
 // Every v1 route (#16) and exactly the problems each can return.
 const EXPECTED_ROUTES: ReadonlyArray<ExpectedRoute> = [
@@ -113,22 +113,21 @@ describe("GET /api/openapi.json", () => {
       }),
   );
 
-  it.effect(
-    "documents all three problem sections with anchors matching the problem type URIs",
-    () =>
-      Effect.gen(function* () {
-        const spec = yield* fetchOpenApiSpec;
-        const description = spec.info.description ?? "";
-        const slugs = extractHeadingSlugs(description);
+  it.effect("documents every problem section with anchors matching the problem type URIs", () =>
+    Effect.gen(function* () {
+      const spec = yield* fetchOpenApiSpec;
+      const description = spec.info.description ?? "";
+      const slugs = extractHeadingSlugs(description);
 
-        for (const fragment of [
-          "problem-not-found",
-          "problem-invalid-request",
-          "problem-internal",
-        ]) {
-          expect(slugs).toContain(fragment);
-        }
-      }),
+      for (const fragment of [
+        "problem-not-found",
+        "problem-invalid-request",
+        "problem-too-many-requests",
+        "problem-internal",
+      ]) {
+        expect(slugs).toContain(fragment);
+      }
+    }),
   );
 
   it.effect(
@@ -353,7 +352,7 @@ describe("GET /api/docs", () => {
       expect(html).toContain("Outwit API");
       expect(html).toContain("#description/");
       // The page maps each problem `type` fragment to Scalar's `#description/<heading slug>` anchor.
-      expect(html).toContain("problem-(not-found|invalid-request|internal)");
+      expect(html).toContain("problem-(not-found|invalid-request|too-many-requests|internal)");
     }),
   );
 });

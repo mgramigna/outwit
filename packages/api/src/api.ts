@@ -3,6 +3,7 @@ import { AppearancesApi } from "./appearances/api.ts";
 import { CastawaysApi } from "./castaways/api.ts";
 import { EpisodesApi } from "./episodes/api.ts";
 import { FinalTribalCouncilsApi } from "./final-tribal-councils/api.ts";
+import { RateLimit } from "./http/rate-limit.ts";
 import { PhasesApi } from "./phases/api.ts";
 import { SeasonsApi } from "./seasons/api.ts";
 import { TribalCouncilsApi } from "./tribal-councils/api.ts";
@@ -22,6 +23,10 @@ const API_DESCRIPTION = [
   "### Problem: Invalid Request",
   "",
   "Returned with HTTP `400` when request query parameters are invalid (such as an out-of-range `limit`, an undecodable or mismatched `cursor`, or a malformed filter). Includes an `invalidParams` array of `{ name, reason }` entries.",
+  "",
+  "### Problem: Too Many Requests",
+  "",
+  "Returned with HTTP `429` when one client address sends more than about 60 requests per minute. Wait the number of seconds in the `Retry-After` header, then try again. Requests that revalidate a current `ETag` with `If-None-Match` don't count.",
   "",
   "### Problem: Internal",
   "",
@@ -48,6 +53,7 @@ export const OutwitApi = HttpApi.make("outwit")
   .add(TribesApi)
   .add(PhasesApi)
   .add(FinalTribalCouncilsApi)
+  .middleware(RateLimit)
   .prefix("/api")
   .annotate(HttpApi.QueryParseOptions, { errors: "all" })
   .annotateMerge(

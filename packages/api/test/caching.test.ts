@@ -11,6 +11,11 @@ import {
   responseVersion,
   weakEtag,
 } from "../src/index.ts";
+import {
+  EDGE_CACHE_CONTROL_HEADER,
+  EDGE_CACHE_CONTROL_NOT_MODIFIED,
+  EDGE_CACHE_CONTROL_OK,
+} from "../src/http/caching.ts";
 import { SeasonRepository } from "../src/seasons/repository.ts";
 import { seedSql } from "../src/seed.ts";
 import {
@@ -47,6 +52,7 @@ describe("200 caching headers", () => {
       expect(response.status).toBe(200);
       expect(response.headers.get("etag")).toBe(expectedEtag);
       expect(response.headers.get("cache-control")).toBe(CACHE_CONTROL_OK);
+      expect(response.headers.get(EDGE_CACHE_CONTROL_HEADER)).toBe(EDGE_CACHE_CONTROL_OK);
     }),
   );
 
@@ -178,6 +184,9 @@ describe("If-None-Match conditional requests", () => {
 
       for (const response of [headResponse, openapiResponse, docsResponse]) {
         expect(response.status).toBe(304);
+        expect(response.headers.get(EDGE_CACHE_CONTROL_HEADER)).toBe(
+          EDGE_CACHE_CONTROL_NOT_MODIFIED,
+        );
         expect(response.headers.get("etag")).toBe(expectedEtag);
         expect(response.headers.get("cache-control")).toBe(CACHE_CONTROL_OK);
         expect(yield* Effect.promise(() => response.text())).toBe("");
