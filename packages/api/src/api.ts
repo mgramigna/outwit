@@ -27,6 +27,10 @@ const API_DESCRIPTION = [
   "",
   "Returned with HTTP `500` when an unexpected server error occurs. The failure is logged server-side and no internal details are exposed in `detail`.",
   "",
+  "## Report a data problem",
+  "",
+  "Spotted a wrong vote, a missing Exit, a misspelled name, or anything else that doesn't match what aired? Please [open a GitHub issue](https://github.com/mgramigna/outwit/issues/new). Include the Season, the Castaway or Episode involved, what the API returns (the request URL or resource ID helps), what you expected, and a source if you have one.",
+  "",
   "## Data sources and license",
   "",
   "Outwit's Seasons are compiled from the [Survivor Wiki](https://survivor.fandom.com/) at Fandom, whose text is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Each wiki-derived Season has a revision manifest in [data/sources/](https://github.com/mgramigna/outwit/tree/main/data/sources) listing the exact revisions it was built from; a Season without one is synthetic test data and contains nothing from the wiki. The dataset is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See [THIRD_PARTY_NOTICES.md](https://github.com/mgramigna/outwit/blob/main/THIRD_PARTY_NOTICES.md) for the full attribution notice. _Survivor_ is a trademark of CBS. Outwit is an unofficial fan project, not affiliated with or endorsed by CBS, Fandom, or the Survivor Wiki.",
@@ -56,5 +60,13 @@ export const OutwitApi = HttpApi.make("outwit")
         url: "https://creativecommons.org/licenses/by-sa/4.0/",
       },
       servers: [{ url: "/" }],
+      // Scalar shows this as a link next to the page title. It goes through `override` because
+      // Effect only applies its own `externalDocs` annotation to groups and endpoints.
+      override: {
+        externalDocs: {
+          description: "GitHub",
+          url: "https://github.com/mgramigna/outwit",
+        },
+      },
     }),
   );

@@ -156,6 +156,17 @@ describe("GET /api/openapi.json", () => {
       }),
   );
 
+  it.effect("links to the GitHub repository and documents how to report a data problem", () =>
+    Effect.gen(function* () {
+      const spec = yield* fetchOpenApiSpec;
+
+      expect(spec).toMatchObject({
+        externalDocs: { description: "GitHub", url: "https://github.com/mgramigna/outwit" },
+      });
+      expect(extractHeadingSlugs(spec.info.description ?? "")).toContain("report-a-data-problem");
+    }),
+  );
+
   it.effect("omits dataset-only wikiPageId from the OpenAPI schemas", () =>
     Effect.gen(function* () {
       const spec = yield* fetchOpenApiSpec;
