@@ -1052,9 +1052,9 @@ export const checkAgainstSurvivoR = (input: SurvivoRCheckInput): SurvivoRCheckRe
     for (const { key, index } of snapshotPhaseKeys) {
       const snapshot = survivor.tribeSnapshots[index]!;
 
-      // At Earn the Merge, survivoR can print "Mergatory" in place of a Tribe
-      // name. The Phase has started, but only a named Tribe gives a membership.
-      if (key === "Merged" && snapshot.tribe === "Mergatory") {
+      // Before the merged Tribe has a name, survivoR can print "Mergatory" or, in Season 41,
+      // "Merged". The Phase has started, but only a named Tribe gives a membership.
+      if (key === "Merged" && (snapshot.tribe === "Mergatory" || snapshot.tribe === "Merged")) {
         continue;
       }
 
@@ -1084,7 +1084,10 @@ export const checkAgainstSurvivoR = (input: SurvivoRCheckInput): SurvivoRCheckRe
     const normalizedList = (list: ReturnType<typeof toList>) =>
       list.map((entry) => ({
         phase: entry.phase,
-        tribes: sortedStrings(entry.tribes.map(normalizeSpelling)),
+        // Spacing doesn't distinguish Tribes either (Season 41's "Viakana" and "Via Kana").
+        tribes: sortedStrings(
+          entry.tribes.map((tribe) => normalizeSpelling(tribe).replaceAll(" ", "")),
+        ),
       }));
 
     for (const { appearance, castaway, other } of matchedEntries) {

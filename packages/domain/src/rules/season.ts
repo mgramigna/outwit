@@ -68,6 +68,13 @@ function compareTimelineEvents(a: TimelineEvent, b: TimelineEvent): number {
   return a.index - b.index;
 }
 
+// Exits that settle a tied vote after it, by a draw or a challenge.
+const TIE_SETTLING_EXIT_KINDS: ReadonlySet<ExitKind> = new Set([
+  "rock_draw",
+  "fire_making",
+  "tiebreaker_challenge",
+]);
+
 // An Exit at a Tribal Council happens on that council's Day, so a council-linked Exit with no Day of
 // its own still has a known Day for chronology.
 function knownExitDay(exit: Exit, index: SeasonIndex): number | null {
@@ -1495,7 +1502,24 @@ function validateExitsAndReturns(
     if (exit.tribalCouncilId !== null) {
       const council = index.councilById.get(exit.tribalCouncilId);
 
-      if (council !== undefined && council.episodeId !== exit.episodeId) {
+      const councilEpisode =
+        council === undefined ? undefined : index.episodeById.get(council.episodeId);
+
+      const exitEpisode = index.episodeById.get(exit.episodeId);
+
+      // An Episode can end on a council's tie and leave its Exit to the next one (Season 12's final
+      // four: the vote in Episode 14, the fire-making in Episode 15).
+      const settlesTieInNextEpisode =
+        TIE_SETTLING_EXIT_KINDS.has(exit.kind) &&
+        councilEpisode !== undefined &&
+        exitEpisode !== undefined &&
+        exitEpisode.number === councilEpisode.number + 1;
+
+      if (
+        council !== undefined &&
+        council.episodeId !== exit.episodeId &&
+        !settlesTieInNextEpisode
+      ) {
         violations.push({
           path: formatViolationPath(path, `exits[${i}].tribalCouncilId`),
           message: `Exit "${exit.id}" is in Episode "${exit.episodeId}" but linked Tribal Council ${council.number} ("${council.id}") is in Episode "${council.episodeId}"`,

@@ -1,0 +1,27 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_exits",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 1714
+      },
+      "ours": [
+        {
+          "kind": "fire_making",
+          "episode": 15,
+          "day": 36
+        }
+      ],
+      "other": [
+        {
+          "kind": "fire_making",
+          "episode": 14,
+          "day": 36
+        }
+      ],
+      "revision": 864251,
+      "reason": "Episode 14 ended on the 2-2 final-four tie, and the fire-making Cirie Fields lost was shown in Episode 15. Survivor: Panama @ rev 864571 says it is the first Season with an Episode that ends on a Tribal Council vote but no elimination, with the result \"not featured until the finale\". Template:S12epguide @ rev 864181 prints \"TBD (2-2)\" in Episode 14 and \"Cirie (tiebreaker)\" in Episode 15, and Template:S12votetable @ rev 864251 splits the Tie and Cirie columns the same way. survivoR boot_order @ 4e571ca row 752 gives the Exit the Tribal Council's Episode, 14. Ours keeps the council in Episode 14 and the Exit in Episode 15; kind and Day agree."
+    }
+  ]
+}

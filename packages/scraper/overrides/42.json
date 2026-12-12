@@ -1,0 +1,40 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_tribe_memberships",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 182741
+      },
+      "ours": [
+        {
+          "phase": 1,
+          "tribes": ["Vati"]
+        }
+      ],
+      "other": [
+        {
+          "phase": 1,
+          "tribes": ["Vati"]
+        },
+        {
+          "phase": 2,
+          "tribes": ["Kula Kula"]
+        }
+      ],
+      "revision": 859188,
+      "reason": "Lydia Meredith was voted out at the Earn the Merge council, before joining the merged Tribe. Survivor 42 @ rev 859188 gives Lydia no Merged Tribe cell and points to \"Earn the Merge\" instead. True Dork Times' Episode 7 recap (truedorktimes.com/s42/recaps/e7.htm) says Lydia \"technically did not make the merge tribe\". survivoR tribe_mapping @ 4e571ca prints Kula Kula for Lydia in Episodes 6 and 7, without the \"Mergatory\" it uses for later Seasons (#107, like Season 43's Elie Scott)."
+    },
+    {
+      "check": "survivor_birth_date",
+      "subject": {
+        "kind": "castaway",
+        "wikiPageId": 182736
+      },
+      "ours": "1992-10-09",
+      "other": "1992-12-31",
+      "revision": 865143,
+      "reason": "Hai Giang's infobox gives October 9, 1992, citing a tweet (twitter.com/giangyhai/status/1562248000365281280), while survivoR castaway_details @ 4e571ca row 611 gives December 31. The billed age of 28 (Survivor 42 @ rev 859188) fits both dates. Keep the wiki date, which cites a source."
+    }
+  ]
+}

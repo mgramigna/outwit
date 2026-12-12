@@ -67,7 +67,7 @@ _Avoid_: Tribe assignment, affiliation, roster spot
 ### Tribal Council and leaving the game
 
 **Tribal Council**:
-A convened meeting, within one Episode, at which members of one or more Tribes vote someone out of the game. It need not seat a whole Tribe: a split council seats part of one. A council that was called off is not a Tribal Council.
+A convened meeting, within one Episode, at which members of one or more Tribes vote someone out of the game. It need not seat a whole Tribe: a split council seats part of one. A council that was called off is not a Tribal Council. It belongs to the Episode it convened in, even when that Episode ends on a tie and its Exit airs in the next one (Season 12's final four).
 _Avoid_: Council, tribal, vote-off
 
 **Vote**:

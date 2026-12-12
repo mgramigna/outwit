@@ -771,6 +771,8 @@ describe("survivoR cross-check at the Season pipeline seam (Seam 2, #69)", () =>
               // One leaves before receiving a buff, the other subsequently joins Vespera.
               snapshot(NADIA, 3, "Mergatory", "Mergatory"),
               snapshot(MAYA, 3, "Mergatory", "Mergatory"),
+              // Season 41 says "Merged" until the Tribe is named.
+              snapshot(MAYA, 3, "Merged", "Merged"),
             ],
           }),
         ),
@@ -798,6 +800,19 @@ describe("survivoR cross-check at the Season pipeline seam (Seam 2, #69)", () =>
           other: [{ phase: 1 }],
         },
       ]);
+
+      // Season 41's merged Tribe is "Viakana" on the wiki and "Via Kana" in survivoR.
+      const spacing = yield* runPipeline(
+        withSurvivoR(
+          makeSurvivoR({
+            tribeSnapshots: full.tribeSnapshots.map((entry) =>
+              entry.tribe === "Vespera" ? { ...entry, tribe: "Ves Pera" } : entry,
+            ),
+          }),
+        ),
+      );
+
+      expect(issueKindsOf(spacing)).toEqual([]);
 
       const unknown = yield* runPipeline(
         withSurvivoR(

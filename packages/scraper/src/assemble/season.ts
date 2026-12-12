@@ -320,6 +320,9 @@ interface RoundColumnGroup {
 
 interface DepartureEvent {
   readonly episode: number;
+  // The Episode the council convened in. It is the one before `episode` when that Episode ended on a
+  // tie settled in the next (S12's final four: the 2-2 vote in Episode 14, the fire-making in 15).
+  readonly councilEpisode: number;
   readonly rounds: ReadonlyArray<RoundColumnGroup>;
 }
 
@@ -1353,6 +1356,10 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
   const phaseIndexByCastLabel = new Map<string, number>();
   const phaseStartEpisodeNumberByPhaseId = new Map<PhaseId, number>();
 
+  const cliffhangerEpisodes = new Set(
+    tables.episodes.flatMap((row) => (row.endsOnCliffhanger === true ? [row.number] : [])),
+  );
+
   const rolesMatch =
     realVoteGroups.length === orderedCastPhaseCols.length &&
     realVoteGroups.every((group, idx) => group.role === orderedCastPhaseCols[idx]?.role);
@@ -1376,7 +1383,19 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     for (let idx = 0; idx < realVoteGroups.length; idx++) {
       const voteGroup = realVoteGroups[idx]!;
       const castCol = orderedCastPhaseCols[idx]!;
-      const startEpisode = episodeByNumber.get(voteGroup.firstEpisode);
+
+      // A Phase is dated by its first council. When that council is the outcome the Episode before
+      // left open, the Phase began there: S41 and S42 dropped their buffs in Episode 6 and held the
+      // Earn the Merge council in Episode 7.
+      const previousEpisode = voteGroup.firstEpisode - 1;
+
+      const beganOnCliffhanger =
+        cliffhangerEpisodes.has(previousEpisode) &&
+        tables.voteTable.columns.every((column) => column.episode !== previousEpisode);
+
+      const startEpisode = episodeByNumber.get(
+        beganOnCliffhanger ? previousEpisode : voteGroup.firstEpisode,
+      );
 
       if (startEpisode === undefined) {
         issues.push(
@@ -2214,7 +2233,18 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
     const pendingEpisode = pendingMarkerRounds[0]?.episode;
 
-    if (pendingEpisode !== undefined && pendingEpisode !== round.episode) {
+    // Only a tie's resolution can air in the next Episode. Ballots there are another council's.
+    const resolvesPreviousEpisode =
+      pendingEpisode !== undefined &&
+      cliffhangerEpisodes.has(pendingEpisode) &&
+      round.episode === pendingEpisode + 1 &&
+      DEADLOCK_RESOLUTION_TALLY_RE.test(firstCol.tally.trim());
+
+    if (
+      pendingEpisode !== undefined &&
+      pendingEpisode !== round.episode &&
+      !resolvesPreviousEpisode
+    ) {
       issues.push(
         makeIssue(
           votetableSource,
@@ -2229,6 +2259,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
 
     departureEvents.push({
       episode: round.episode,
+      councilEpisode: pendingMarkerRounds[0]?.episode ?? round.episode,
       rounds: [...pendingMarkerRounds, round],
     });
     pendingMarkerRounds = [];
@@ -2668,6 +2699,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
     const firstTerminalCol = terminalRound.columns[0]!.column;
     const eventCell = `col ${firstTerminalCol.col} (ep ${event.episode})`;
     const episode = episodeByNumber.get(event.episode);
+    const councilEpisode = episodeByNumber.get(event.councilEpisode);
 
     if (episode === undefined) {
       issues.push(
@@ -2956,7 +2988,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       });
     }
 
-    if (episode === undefined || resolvedExits.length === 0) {
+    if (episode === undefined || councilEpisode === undefined || resolvedExits.length === 0) {
       continue;
     }
 
@@ -3103,7 +3135,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       }
     }
 
-    const activePhase = findPhaseForEpisodeNumber(episode.number);
+    const activePhase = findPhaseForEpisodeNumber(councilEpisode.number);
     const tribeIds: Array<TribeId> = [];
 
     if (activePhase?.kind === "merged" && mergedTribe !== null) {
@@ -3139,7 +3171,7 @@ const assembleSeasonCore = Effect.fn("Assemble.assembleSeasonCore")(function* (
       TribalCouncil.make({
         id: councilId,
         number: councilNumber,
-        episodeId: episode.id,
+        episodeId: councilEpisode.id,
         day: councilDay,
         tribeIds,
         votes,

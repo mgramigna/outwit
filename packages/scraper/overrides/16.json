@@ -1,0 +1,43 @@
+{
+  "acknowledgements": [
+    {
+      "check": "survivor_council_ballots",
+      "subject": {
+        "kind": "tribalCouncil",
+        "episode": 4,
+        "ordinal": 1
+      },
+      "ours": [
+        "Alexis Jones -> Chet Welch (round 1)",
+        "Alexis Jones -> Chet Welch (round 2)",
+        "Chet Welch -> Mikey Bortone (round 1)",
+        "Erik Reichenbach -> Chet Welch (round 1)",
+        "Erik Reichenbach -> Mikey Bortone (round 2)",
+        "Jason Siska -> Chet Welch (round 1)",
+        "Jason Siska -> Chet Welch (round 2)",
+        "Joel Anderson -> Jason Siska (round 1)",
+        "Joel Anderson -> Mikey Bortone (round 2)",
+        "Kathy Sleckman -> Mikey Bortone (round 1)",
+        "Kathy Sleckman -> Mikey Bortone (round 2)",
+        "Mikey Bortone -> Chet Welch (round 1)",
+        "Natalie Bolton -> Mikey Bortone (round 1)",
+        "Natalie Bolton -> Mikey Bortone (round 2)",
+        "Tracy Hughes-Wolf -> Mikey Bortone (round 1)",
+        "Tracy Hughes-Wolf -> Mikey Bortone (round 2)"
+      ],
+      "other": [
+        "Alexis Jones -> Chet Welch (round 1)",
+        "Chet Welch -> Mikey Bortone (round 1)",
+        "Erik Reichenbach -> Mikey Bortone (round 1)",
+        "Jason Siska -> Chet Welch (round 1)",
+        "Joel Anderson -> Mikey Bortone (round 1)",
+        "Kathy Sleckman -> Mikey Bortone (round 1)",
+        "Mikey Bortone -> Chet Welch (round 1)",
+        "Natalie Bolton -> Mikey Bortone (round 1)",
+        "Tracy Hughes-Wolf -> Mikey Bortone (round 1)"
+      ],
+      "revision": 864659,
+      "reason": "The show aired this council as a single 6-3 vote, which survivoR vote_history @ 4e571ca and True Dork Times' Episode 4 boxscore (truedorktimes.com/s16/boxscores/e4.htm) record. The wiki's Episode page (\"That's Baked, Barbecued and Fried!\" @ rev 847390) says, citing Kathy Sleckman and Mikey Bortone, that the vote was really a 4-4-1 tie (Joel voted for Jason, Erik for Chet) and then a 5-2 revote that never aired. Template:S16votetable @ rev 864659 and Template:S16epguide @ rev 864558 both print 4-4-1 and 5-2. The data records the vote as it happened, not the aired edit."
+    }
+  ]
+}

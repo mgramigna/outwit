@@ -481,6 +481,7 @@ describe("extract: episode guide", () => {
               },
             ],
             sideDepartures: [],
+            endsOnCliffhanger: false,
           },
           {
             number: 2,
@@ -504,6 +505,7 @@ describe("extract: episode guide", () => {
               },
             ],
             sideDepartures: [],
+            endsOnCliffhanger: false,
           },
           {
             number: 3,
@@ -527,6 +529,7 @@ describe("extract: episode guide", () => {
               },
             ],
             sideDepartures: [],
+            endsOnCliffhanger: false,
           },
           {
             number: 4,
@@ -550,6 +553,7 @@ describe("extract: episode guide", () => {
               },
             ],
             sideDepartures: [],
+            endsOnCliffhanger: false,
           },
         ]);
       }).pipe(Effect.provide(NodeServices.layer)),
@@ -589,6 +593,7 @@ describe("extract: episode guide", () => {
             kind: "recap",
             departures: [],
             sideDepartures: [],
+            endsOnCliffhanger: false,
           },
         ]);
 
@@ -2689,6 +2694,55 @@ describe("extract: the airing Season", () => {
       );
 
       expect(error.detail).toContain("follows Episode 1");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect.each(["TBD", "TBD (2-2)"])(
+    'keeps an aired Episode whose outcome is in the next one ("%s" under the "status" key)',
+    (outcome) =>
+      Effect.gen(function* () {
+        const html = (yield* readFixture("epguide", "airing-season.html"))
+          .replace('{"wt":"kestrel"},"2":{"wt":"Caleb (2-1)"}', '{"wt":"status"},"2":{"wt":"TBD"}')
+          .replace("Caleb (2-1)", outcome);
+
+        const guide = yield* extractEpisodeGuideTable(html, epguideSource).pipe(
+          Effect.provide(TestLayer),
+        );
+
+        expect(
+          guide.episodes.map((episode) => [
+            episode.number,
+            episode.endsOnCliffhanger ?? false,
+            episode.departures.map((departure) => departure.names),
+          ]),
+        ).toEqual([
+          [1, true, []],
+          [2, false, [["Nadia"]]],
+        ]);
+
+        expect(guide.unairedEpisodes).toEqual([3]);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect('ignores a stray "}}" after a Finish line', () =>
+    Effect.gen(function* () {
+      const html = (yield* readFixture("epguide", "airing-season.html")).replace(
+        "1st Voted Out<br />Day 3</td>",
+        "1st Voted Out<br />Day 3}}</td>",
+      );
+
+      const guide = yield* extractEpisodeGuideTable(html, epguideSource).pipe(
+        Effect.provide(TestLayer),
+      );
+
+      expect(guide.episodes[0]?.departures[0]?.finish).toEqual([
+        {
+          events: [{ kind: "voted_out", ordinal: 1 }],
+          juryOrdinal: null,
+          day: 3,
+          raw: "1st Voted Out / Day 3",
+        },
+      ]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
