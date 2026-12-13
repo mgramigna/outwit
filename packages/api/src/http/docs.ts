@@ -21,7 +21,7 @@ export const SCALAR_VERSION = "1.81.0" as const;
 // `<docSlug>/description/<slug>`). Rewriting `#problem-*` fragments before Scalar boots lets
 // RFC 9457 problem `type` URIs (`https://outwit.dev/api/docs#problem-*`) jump directly to
 // their section in both Scalar's sidebar and page body.
-const PROBLEM_ANCHOR_SCRIPT = `<script>(function(){var r=/^#problem-(not-found|invalid-request|internal)$/;if(r.test(location.hash)){history.replaceState(null,"","#description/"+location.hash.slice(1))}addEventListener("hashchange",function(){if(r.test(location.hash)){location.hash="#description/"+location.hash.slice(1)}})})();</script>`;
+const PROBLEM_ANCHOR_SCRIPT = `<script>(function(){var r=/^#problem-(not-found|invalid-request|too-many-requests|internal)$/;if(r.test(location.hash)){history.replaceState(null,"","#description/"+location.hash.slice(1))}addEventListener("hashchange",function(){if(r.test(location.hash)){location.hash="#description/"+location.hash.slice(1)}})})();</script>`;
 
 const injectProblemAnchorScript = (
   response: HttpServerResponse.HttpServerResponse,

@@ -1,14 +1,13 @@
 import { DerivedTribe, PositiveInt, SeasonId, Tribe, TribeId } from "@outwit/domain";
 import { Context, Effect, Layer, Option, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
-import { persistenceError, type PersistenceError } from "../persistence.ts";
+import { SqlClient, SqlSchema, type Statement } from "effect/sql";
+import type { ListWindow } from "../http/pagination.ts";
+import { keyset, persistenceError, type PersistenceError, SortOrder } from "../persistence.ts";
 import { SeasonSummary } from "../summaries.ts";
 import { TribeDetail, type TribesCursorKey } from "./api.ts";
 
-export interface TribeListQuery {
+export interface TribeListQuery extends ListWindow<TribesCursorKey> {
   readonly seasonId: SeasonId;
-  readonly limit: number;
-  readonly after?: TribesCursorKey | undefined;
 }
 
 export interface TribePageEntry {
@@ -30,6 +29,7 @@ export class TribeRepository extends Context.Service<TribeRepository, TribeRepos
 const TribeListRequest = Schema.Struct({
   seasonId: SeasonId,
   limit: PositiveInt,
+  order: SortOrder,
   after: Schema.optional(Schema.Tuple([PositiveInt, Schema.NonEmptyString, Schema.NonEmptyString])),
 });
 
@@ -75,15 +75,12 @@ export const TribeRepositoryLive = Layer.effect(
     const listTribes = SqlSchema.findAll({
       Request: TribeListRequest,
       Result: DerivedTribe,
-      execute: ({ after, limit, seasonId }) => {
-        const filters = [sql`season_id = ${seasonId}`];
+      execute: ({ after, limit, order, seasonId }) => {
+        const page = keyset(sql, ["first_phase_ordinal", "name", "id"], order);
+        const filters: Array<Statement.Fragment> = [sql`season_id = ${seasonId}`];
 
         if (after !== undefined) {
-          const [afterOrdinal, afterName, afterId] = after;
-
-          filters.push(
-            sql`(first_phase_ordinal, name, id) > (${afterOrdinal}, ${afterName}, ${afterId})`,
-          );
+          filters.push(page.after(after));
         }
 
         return sql`
@@ -94,7 +91,7 @@ export const TribeRepositoryLive = Layer.effect(
             first_phase_ordinal AS firstPhaseOrdinal
           FROM tribe
           WHERE ${sql.and(filters)}
-          ORDER BY first_phase_ordinal, name, id
+          ORDER BY ${page.orderBy}
           LIMIT ${limit}
         `;
       },

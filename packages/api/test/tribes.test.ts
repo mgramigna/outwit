@@ -148,7 +148,10 @@ describe("GET /api/v1/seasons/{id}/tribes", () => {
 
   it.effect("returns a 400 invalid-request problem for a cursor with another list's tag", () =>
     Effect.gen(function* () {
-      const wrongTagCursor = listCursor("seasons", [Schema.Int]).encode([1, borneo.id]);
+      const wrongTagCursor = listCursor("seasons", [Schema.Int]).encode({
+        fingerprint: 0,
+        key: [1, borneo.id],
+      });
 
       const response = yield* get(
         web,

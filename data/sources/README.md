@@ -27,7 +27,7 @@ attribution for that Season's data; the full notice is in [THIRD_PARTY_NOTICES.m
     records any other link it had to resolve on the wiki (a vote table or episode guide can link a name the cast
     table doesn't), so a rebuild from the cache never asks the wiki where a link goes.
 
-No Season has been scraped yet, so there are no manifests. Adding a Season via
+Adding a Season via
 `bun run scraper add-season <n> "<title>"` writes `seasons/<n>.json` (pinning survivoR's current commit, checked
 through Episode 0) and updates `shared.json` without moving existing pins. `bun run scraper fetch` caches every pinned
 revision's wikitext and Parsoid HTML (season and castaway infobox values are read from that HTML) and every pinned survivoR commit's tables

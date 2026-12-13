@@ -1,14 +1,22 @@
 import { AppearanceId, CastawayId, PositiveInt, Season, SeasonId } from "@outwit/domain";
 import { Context, Effect, Layer, Option, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
-import { persistenceError, type PersistenceError } from "../persistence.ts";
+import { SqlClient, SqlSchema, type Statement } from "effect/sql";
+import type { ListWindow } from "../http/pagination.ts";
+import {
+  containsText,
+  inValues,
+  keyset,
+  persistenceError,
+  type PersistenceError,
+  SortOrder,
+} from "../persistence.ts";
 import { AppearanceSummary } from "../summaries.ts";
 import { SeasonDetail, type SeasonsCursorKey } from "./api.ts";
 
-export interface SeasonListQuery {
-  readonly limit: number;
-  readonly after?: SeasonsCursorKey | undefined;
-  readonly number?: number | undefined;
+export interface SeasonListQuery extends ListWindow<SeasonsCursorKey> {
+  readonly number?: ReadonlyArray<number> | undefined;
+  // Already folded for search.
+  readonly title?: string | undefined;
 }
 
 export interface SeasonRepositoryInterface {
@@ -16,6 +24,9 @@ export interface SeasonRepositoryInterface {
     query: SeasonListQuery,
   ) => Effect.Effect<ReadonlyArray<SeasonDetail>, PersistenceError>;
   readonly findById: (id: SeasonId) => Effect.Effect<Option.Option<SeasonDetail>, PersistenceError>;
+  readonly findIdByNumber: (
+    number: number,
+  ) => Effect.Effect<Option.Option<SeasonId>, PersistenceError>;
 }
 
 export class SeasonRepository extends Context.Service<
@@ -77,8 +88,10 @@ const toSeasonDetail = (row: SeasonRow): SeasonDetail =>
 
 const SeasonListRequest = Schema.Struct({
   limit: PositiveInt,
+  order: SortOrder,
   after: Schema.optional(Schema.Tuple([PositiveInt, Schema.NonEmptyString])),
-  number: Schema.optional(PositiveInt),
+  number: Schema.optional(Schema.Array(PositiveInt)),
+  title: Schema.optional(Schema.NonEmptyString),
 });
 
 export const SeasonRepositoryLive = Layer.effect(
@@ -90,24 +103,27 @@ export const SeasonRepositoryLive = Layer.effect(
     const listSeasons = SqlSchema.findAll({
       Request: SeasonListRequest,
       Result: SeasonRow,
-      execute: ({ after, limit, number }) => {
-        const filters = [];
+      execute: ({ after, limit, number, order, title }) => {
+        const page = keyset(sql, ["s.number", "s.id"], order);
+        const filters: Array<Statement.Fragment> = [];
 
         if (number !== undefined) {
-          filters.push(sql`s.number = ${number}`);
+          filters.push(inValues(sql, "s.number", number));
+        }
+
+        if (title !== undefined) {
+          filters.push(containsText(sql, "s.search_title", title));
         }
 
         if (after !== undefined) {
-          const [afterNumber, afterId] = after;
-
-          filters.push(sql`(s.number, s.id) > (${afterNumber}, ${afterId})`);
+          filters.push(page.after(after));
         }
 
         return sql`
           SELECT ${sql.literal(SEASON_COLUMNS)}
           FROM ${sql.literal(SEASON_FROM)}
           ${filters.length > 0 ? sql`WHERE ${sql.and(filters)}` : sql``}
-          ORDER BY s.number, s.id
+          ORDER BY ${page.orderBy}
           LIMIT ${limit}
         `;
       },
@@ -124,6 +140,12 @@ export const SeasonRepositoryLive = Layer.effect(
         `,
     });
 
+    const findSeasonIdByNumber = SqlSchema.findOneOption({
+      Request: PositiveInt,
+      Result: Schema.Struct({ id: SeasonId }),
+      execute: (number) => sql`SELECT id FROM season WHERE number = ${number}`,
+    });
+
     const list = Effect.fn("SeasonRepository.list")(function* (query: SeasonListQuery) {
       const rows = yield* listSeasons(query).pipe(persistenceError("SeasonRepository.list"));
 
@@ -136,6 +158,14 @@ export const SeasonRepositoryLive = Layer.effect(
       return Option.map(row, toSeasonDetail);
     });
 
-    return SeasonRepository.of({ list, findById });
+    const findIdByNumber = Effect.fn("SeasonRepository.findIdByNumber")(function* (number: number) {
+      const row = yield* findSeasonIdByNumber(number).pipe(
+        persistenceError("SeasonRepository.findIdByNumber"),
+      );
+
+      return Option.map(row, (season) => season.id);
+    });
+
+    return SeasonRepository.of({ list, findById, findIdByNumber });
   }),
 );

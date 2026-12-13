@@ -143,7 +143,7 @@ describe("GET /api/v1/seasons/{id}/episodes", () => {
     ["an empty cursor", ""],
     [
       "a cursor with another list's tag",
-      listCursor("seasons", [Schema.Int]).encode([1, borneo.id]),
+      listCursor("seasons", [Schema.Int]).encode({ fingerprint: 0, key: [1, borneo.id] }),
     ],
   ] as const)("returns a 400 invalid-request problem for %s", ([, cursor]) =>
     Effect.gen(function* () {

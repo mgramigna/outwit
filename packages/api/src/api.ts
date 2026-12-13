@@ -3,6 +3,7 @@ import { AppearancesApi } from "./appearances/api.ts";
 import { CastawaysApi } from "./castaways/api.ts";
 import { EpisodesApi } from "./episodes/api.ts";
 import { FinalTribalCouncilsApi } from "./final-tribal-councils/api.ts";
+import { RATE_LIMIT, RateLimit } from "./http/rate-limit.ts";
 import { PhasesApi } from "./phases/api.ts";
 import { SeasonsApi } from "./seasons/api.ts";
 import { TribalCouncilsApi } from "./tribal-councils/api.ts";
@@ -10,6 +11,19 @@ import { TribesApi } from "./tribes/api.ts";
 
 const API_DESCRIPTION = [
   "Read-only HTTP API for US _Survivor_ data: seasons, castaways, appearances, episodes, tribes, phases, tribal councils, and final tribal councils.",
+  "",
+  "## Season numbers",
+  "",
+  "Wherever a path takes a Season's ID, it also takes the Season's number: `/api/v1/seasons/45/episodes`.",
+  "",
+  "## Lists",
+  "",
+  "List endpoints return `{ data, nextCursor }` and share these rules:",
+  "",
+  "- **Filters:** comma-separated values match any of them (`exitKind=quit,medevac`); separate parameters must all match.",
+  "- **Order:** each list has one fixed order. `order=desc` reverses it, so `/api/v1/seasons?order=desc&limit=1` is the latest Season.",
+  "- **Pages:** pass `nextCursor` back as `cursor` with the same filters and `order` to get the next page; only `limit` may change.",
+  "- **Unknown parameters** are an error on every endpoint, so a mistyped filter never returns an unfiltered list.",
   "",
   "## Errors",
   "",
@@ -21,11 +35,19 @@ const API_DESCRIPTION = [
   "",
   "### Problem: Invalid Request",
   "",
-  "Returned with HTTP `400` when request query parameters are invalid (such as an out-of-range `limit`, an undecodable or mismatched `cursor`, or a malformed filter). Includes an `invalidParams` array of `{ name, reason }` entries.",
+  "Returned with HTTP `400` when request query parameters are invalid (such as an unknown parameter, an out-of-range `limit`, a malformed filter, or a `cursor` from a list with other filters or another order). Includes an `invalidParams` array of `{ name, reason }` entries.",
+  "",
+  "### Problem: Too Many Requests",
+  "",
+  `Returned with HTTP \`429\` when one client address sends more than about ${RATE_LIMIT} requests per minute. Wait the number of seconds in the \`Retry-After\` header, then try again. Requests that revalidate a current \`ETag\` with \`If-None-Match\` don't count.`,
   "",
   "### Problem: Internal",
   "",
   "Returned with HTTP `500` when an unexpected server error occurs. The failure is logged server-side and no internal details are exposed in `detail`.",
+  "",
+  "## Report a data problem",
+  "",
+  "Spotted a wrong vote, a missing Exit, a misspelled name, or anything else that doesn't match what aired? Please [open a GitHub issue](https://github.com/mgramigna/outwit/issues/new). Include the Season, the Castaway or Episode involved, what the API returns (the request URL or resource ID helps), what you expected, and a source if you have one.",
   "",
   "## Data sources and license",
   "",
@@ -44,8 +66,9 @@ export const OutwitApi = HttpApi.make("outwit")
   .add(TribesApi)
   .add(PhasesApi)
   .add(FinalTribalCouncilsApi)
+  .middleware(RateLimit)
   .prefix("/api")
-  .annotate(HttpApi.QueryParseOptions, { errors: "all" })
+  .annotate(HttpApi.QueryParseOptions, { errors: "all", onExcessProperty: "error" })
   .annotateMerge(
     OpenApi.annotations({
       title: "Outwit API",
@@ -56,5 +79,13 @@ export const OutwitApi = HttpApi.make("outwit")
         url: "https://creativecommons.org/licenses/by-sa/4.0/",
       },
       servers: [{ url: "/" }],
+      // Scalar shows this as a link next to the page title. It goes through `override` because
+      // Effect only applies its own `externalDocs` annotation to groups and endpoints.
+      override: {
+        externalDocs: {
+          description: "GitHub",
+          url: "https://github.com/mgramigna/outwit",
+        },
+      },
     }),
   );

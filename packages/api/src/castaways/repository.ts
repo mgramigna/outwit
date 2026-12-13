@@ -1,14 +1,21 @@
 import { AppearanceId, Castaway, CastawayId, PositiveInt, SeasonId } from "@outwit/domain";
 import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
-import { SqlClient, SqlSchema } from "effect/sql";
-import { persistenceError, type PersistenceError } from "../persistence.ts";
+import { SqlClient, SqlSchema, type Statement } from "effect/sql";
+import type { ListWindow } from "../http/pagination.ts";
+import {
+  containsText,
+  keyset,
+  persistenceError,
+  type PersistenceError,
+  SortOrder,
+} from "../persistence.ts";
 import { SeasonSummary } from "../summaries.ts";
 import { CastawayAppearance, CastawayDetail, type CastawaysCursorKey } from "./api.ts";
 
-export interface CastawayListQuery {
-  readonly limit: number;
-  readonly after?: CastawaysCursorKey | undefined;
+export interface CastawayListQuery extends ListWindow<CastawaysCursorKey> {
+  // Already folded for search.
   readonly name?: string | undefined;
+  readonly isReturnee?: boolean | undefined;
 }
 
 export interface CastawayRepositoryInterface {
@@ -49,8 +56,10 @@ const CastawayRow = Schema.Struct({
 
 const CastawayListRequest = Schema.Struct({
   limit: PositiveInt,
+  order: SortOrder,
   after: Schema.optional(Schema.Tuple([Schema.NonEmptyString, Schema.NonEmptyString])),
   name: Schema.optional(Schema.NonEmptyString),
+  isReturnee: Schema.optional(Schema.Boolean),
 });
 
 const CastawayAppearanceRow = Schema.Struct({
@@ -64,9 +73,6 @@ const CastawayAppearanceRow = Schema.Struct({
 });
 
 interface CastawayAppearanceRow extends Schema.Schema.Type<typeof CastawayAppearanceRow> {}
-
-const escapeLikePattern = (value: string): string =>
-  value.replace(/[\\%_]/g, (character) => `\\${character}`);
 
 const toCastawayAppearance = (row: CastawayAppearanceRow): CastawayAppearance =>
   CastawayAppearance.make({
@@ -86,52 +92,56 @@ export const CastawayRepositoryLive = Layer.effect(
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
 
-    const buildCastawayWhere = ({ after, name }: Pick<CastawayListQuery, "after" | "name">) => {
-      const filters = [];
+    // The order is backed by the castaway_name_id index.
+    const castawayPage = (
+      columns: string,
+      { after, isReturnee, limit, name, order }: CastawayListQuery,
+    ) => {
+      const page = keyset(sql, ["name", "id"], order);
+      const filters: Array<Statement.Fragment> = [];
 
       if (name !== undefined) {
-        const pattern = `%${escapeLikePattern(name)}%`;
+        filters.push(containsText(sql, "search_name", name));
+      }
 
-        filters.push(sql`name LIKE ${pattern} ESCAPE '\\'`);
+      if (isReturnee !== undefined) {
+        // Only a Castaway's second and later Appearances carry the flag.
+        filters.push(sql`
+          ${sql.literal(isReturnee ? "EXISTS" : "NOT EXISTS")} (
+            SELECT 1 FROM appearance r WHERE r.castaway_id = castaway.id AND r.is_returnee = 1
+          )
+        `);
       }
 
       if (after !== undefined) {
-        const [afterName, afterId] = after;
-
-        filters.push(sql`(name, id) > (${afterName}, ${afterId})`);
+        filters.push(page.after(after));
       }
 
-      return filters.length > 0 ? sql`WHERE ${sql.and(filters)}` : sql``;
+      return sql`
+        SELECT ${sql.literal(columns)}
+        FROM castaway
+        ${filters.length > 0 ? sql`WHERE ${sql.and(filters)}` : sql``}
+        ORDER BY ${page.orderBy}
+        LIMIT ${limit}
+      `;
     };
 
-    // Ordered by (name, id), backed by the castaway_name_id index.
     const listCastaways = SqlSchema.findAll({
       Request: CastawayListRequest,
       Result: CastawayRow,
-      execute: (request) => sql`
-        SELECT ${sql.literal(CASTAWAY_COLUMNS)}
-        FROM castaway
-        ${buildCastawayWhere(request)}
-        ORDER BY name, id
-        LIMIT ${request.limit}
-      `,
+      execute: (request) => castawayPage(CASTAWAY_COLUMNS, request),
     });
 
     // One child query for the whole page, reusing the page's keyset/filter window (never IN (?, ...)).
+    // CROSS JOIN pins the join order: with a bound LIMIT, SQLite otherwise starts by scanning every Season.
     const listAppearancesForPage = SqlSchema.findAll({
       Request: CastawayListRequest,
       Result: CastawayAppearanceRow,
       execute: (request) => sql`
         SELECT ${sql.literal(CASTAWAY_APPEARANCE_COLUMNS)}
-        FROM (
-          SELECT id
-          FROM castaway
-          ${buildCastawayWhere(request)}
-          ORDER BY name, id
-          LIMIT ${request.limit}
-        ) AS page
-        JOIN appearance a ON a.castaway_id = page.id
-        JOIN season s ON s.id = a.season_id
+        FROM (${castawayPage("id", request)}) AS page
+        CROSS JOIN appearance a ON a.castaway_id = page.id
+        CROSS JOIN season s ON s.id = a.season_id
         ORDER BY s.number, a.id
       `,
     });

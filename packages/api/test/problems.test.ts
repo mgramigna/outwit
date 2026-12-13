@@ -131,6 +131,28 @@ describe("malformed path IDs", () => {
   );
 });
 
+describe("unknown query parameters", () => {
+  // Every repository is a stub that dies when called, so a 400 here means no query ran.
+  const noRepositories = serveRepositories(Layer.empty);
+
+  afterAll(async () => {
+    await noRepositories.dispose();
+  });
+
+  const paths = Object.keys(OpenApi.fromApi(OutwitApi).paths);
+
+  it.effect.each(paths)("returns a 400 naming the parameter for GET %s", (path) =>
+    Effect.gen(function* () {
+      const response = yield* get(noRepositories, `${path.replace("{id}", "x")}?nope=1`);
+
+      expect(response.status).toBe(400);
+      expect(yield* json(response)).toMatchObject({
+        invalidParams: [{ name: "nope", reason: expect.stringContaining("Unknown parameter.") }],
+      });
+    }),
+  );
+});
+
 describe("unexpected failures", () => {
   const requestSeason = (failing: WebHandler) =>
     get(failing, "/api/v1/seasons/szn_01M9K3HSXMP80ACSF44MX5GPV0").pipe(
@@ -189,7 +211,7 @@ describe("OpenAPI problem contract", () => {
     expect(listResponses?.[404]).toBeUndefined();
     expect(listResponses?.[500]?.content?.[ProblemDetails.contentType]?.schema).toEqual(problemRef);
 
-    expect(itemResponses?.[400]).toBeUndefined();
+    expect(itemResponses?.[400]?.content?.[ProblemDetails.contentType]?.schema).toEqual(problemRef);
     expect(itemResponses?.[404]?.content?.[ProblemDetails.contentType]?.schema).toEqual(problemRef);
     expect(itemResponses?.[500]?.content?.[ProblemDetails.contentType]?.schema).toEqual(problemRef);
   });

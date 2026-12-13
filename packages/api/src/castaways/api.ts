@@ -1,7 +1,8 @@
 import { Castaway, PositiveInt } from "@outwit/domain";
-import { Schema, SchemaTransformation } from "effect";
+import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
+import { booleanQueryParam, noQueryParams, queryParams, searchQueryParam } from "../http/params.ts";
+import { type CursorKey, listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
 import {
   InternalProblemSchema,
   InvalidRequestProblemSchema,
@@ -34,39 +35,32 @@ export interface CastawayList extends Schema.Schema.Type<typeof CastawayList> {}
 
 export const CastawaysCursor = listCursor("castaways", [Schema.NonEmptyString]);
 
-export type CastawaysCursorKey = Schema.Schema.Type<typeof CastawaysCursor.schema>;
-
-export const NameFilterQueryParam = Schema.String.annotate({
-  description: "Case-insensitive substring of the Castaway's name (ASCII case folding).",
-}).pipe(
-  Schema.decodeTo(
-    Schema.String,
-    SchemaTransformation.transform({
-      decode: (value) => value.trim(),
-      encode: (value) => value,
-    }),
-  ),
-  Schema.check(
-    Schema.isMinLength(1, {
-      message: "Must be a non-empty string.",
-    }),
-  ),
-);
+export type CastawaysCursorKey = CursorKey<typeof CastawaysCursor>;
 
 export const CastawaysApi = HttpApiGroup.make("castaways")
   .add(
     HttpApiEndpoint.get("list", "/", {
-      query: {
+      query: queryParams({
         ...listQueryParams(CastawaysCursor),
-        name: Schema.optionalKey(NameFilterQueryParam),
-      },
+        name: Schema.optionalKey(
+          searchQueryParam(
+            "Only Castaways whose name contains this text, ignoring case and accents.",
+          ),
+        ),
+        isReturnee: Schema.optionalKey(
+          booleanQueryParam(
+            "Only Castaways who have (`true`) or haven't (`false`) played more than one Season.",
+          ),
+        ),
+      }),
       success: CastawayList,
       error: [InvalidRequestProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("get", "/:id", {
       params: { id: Schema.String },
+      query: noQueryParams,
       success: CastawayDetail,
-      error: [NotFoundProblemSchema, InternalProblemSchema],
+      error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
   )
   .prefix("/v1/castaways");

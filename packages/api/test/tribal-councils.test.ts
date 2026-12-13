@@ -7,6 +7,7 @@ import { TribalCouncilDetail, TribalCouncilList } from "../src/tribal-councils/a
 import { get, json, serveD1, startDatabases } from "./support/app.ts";
 import {
   appearance,
+  australianOutback,
   bloodVsWater,
   borneo,
   cookIslands,
@@ -73,6 +74,78 @@ const walkSeasonTribalCouncils = (seasonId: string, limit: number) =>
 
     return pages;
   });
+
+const rudy = appearance(borneo, "Rudy");
+const kelly = appearance(borneo, "Kelly");
+const coach = appearance(season50, "Coach");
+const kristina = appearance(redemptionIsland, "Kristina");
+
+const listCouncils = (path: string) =>
+  Effect.gen(function* () {
+    const response = yield* get(web, path);
+
+    expect(response.status).toBe(200);
+
+    const body = yield* decodeTribalCouncilList(yield* json(response));
+
+    return body.data.map((council) => `S${council.season.number} #${council.number}`);
+  });
+
+describe("GET /api/v1/tribal-councils", () => {
+  it.effect("lists filtered Tribal Councils by Season number then council number", () =>
+    Effect.gen(function* () {
+      const seasons = yield* Effect.forEach([borneo.id, australianOutback.id], (id) =>
+        walkSeasonTribalCouncils(id, 50),
+      );
+
+      const body = yield* decodeTribalCouncilList(
+        yield* json(yield* get(web, "/api/v1/tribal-councils?season=1,2&limit=100")),
+      );
+
+      expect(body.data).toEqual(seasons.flat().flatMap((page) => page.data));
+    }),
+  );
+
+  it.effect.each([
+    ["season=1&episode=1,4", ["S1 #1", "S1 #4"]],
+    ["season=1,2&episode=1", ["S1 #1", "S2 #1"]],
+    ["hasRevote=true&season=1", ["S1 #13"]],
+    ["hasRevote=false&season=1&episode=1,2", ["S1 #1", "S1 #2"]],
+    ["hasNullifiedVote=true&season=22", ["S22 #2", "S22 #16"]],
+    ["hasNullifiedVote=false&season=22&episode=1,2", ["S22 #1"]],
+    [`target=${rudy.id}`, ["S1 #1", "S1 #3", "S1 #5", "S1 #7", "S1 #14"]],
+    [`target=${kristina.id}&hasNullifiedVote=true&season=22`, ["S22 #2"]],
+    [`voter=${kelly.id}&target=${rudy.id}`, ["S1 #1", "S1 #3", "S1 #14"]],
+    [`season=50&episode=8&target=${coach.id}`, ["S50 #11"]],
+    ["voter=apr_01M9C1Z5BMQKG58253Y59JV5ZZ", []],
+  ] as const)("filters by ?%s", ([query, expected]) =>
+    Effect.gen(function* () {
+      expect(yield* listCouncils(`/api/v1/tribal-councils?${query}`)).toEqual(expected);
+    }),
+  );
+
+  it.effect("takes the same filters on a Season's Tribal Councils", () =>
+    Effect.gen(function* () {
+      expect(yield* listCouncils("/api/v1/seasons/1/tribal-councils?hasRevote=true")).toEqual([
+        "S1 #13",
+      ]);
+    }),
+  );
+
+  it.effect.each([
+    ["voter", "cst_01M9C1Z442TEFBMHVYA62Z1KFH"],
+    ["target", "Tessa"],
+    ["hasRevote", "maybe"],
+    ["hasNullifiedVote", ""],
+    ["season", "x"],
+  ] as const)("returns a 400 invalid-request problem for %s=%s", ([name, value]) =>
+    Effect.gen(function* () {
+      yield* expectInvalidRequest(yield* get(web, `/api/v1/tribal-councils?${name}=${value}`), [
+        name,
+      ]);
+    }),
+  );
+});
 
 describe("GET /api/v1/seasons/{id}/tribal-councils", () => {
   it.effect(
@@ -193,7 +266,10 @@ describe("GET /api/v1/seasons/{id}/tribal-councils", () => {
     ["an empty cursor", ""],
     [
       "a cursor with another list's tag",
-      listCursor("episodes", [Schema.Int]).encode([1, episode(borneo, 1).id]),
+      listCursor("episodes", [Schema.Int]).encode({
+        fingerprint: 0,
+        key: [1, episode(borneo, 1).id],
+      }),
     ],
   ] as const)("returns a 400 invalid-request problem for %s", ([, cursor]) =>
     Effect.gen(function* () {

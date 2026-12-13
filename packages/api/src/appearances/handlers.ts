@@ -1,43 +1,66 @@
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { OutwitApi } from "../api.ts";
-import { fetchPage } from "../http/pagination.ts";
+import { fetchPage, type Page } from "../http/pagination.ts";
 import { AppearancePathId, CastawayPathId, SeasonPathId } from "../http/path-ids.ts";
-import { AppearanceList, CastawayAppearancesCursor, SeasonAppearancesCursor } from "./api.ts";
-import { AppearanceRepository } from "./repository.ts";
+import { orInternalProblem } from "../http/problems.ts";
+import { AppearanceList, AppearancesCursor } from "./api.ts";
+import { type AppearanceListItem, AppearanceRepository } from "./repository.ts";
+
+const keyOf = (item: AppearanceListItem) => item.key;
+
+const toAppearanceList = (page: Page<AppearanceListItem>) =>
+  AppearanceList.make({
+    data: page.data.map((item) => item.appearance),
+    nextCursor: page.nextCursor,
+  });
 
 export const AppearancesHandlers = HttpApiBuilder.group(OutwitApi, "appearances", (handlers) =>
   Effect.gen(function* () {
     const appearances = yield* AppearanceRepository;
+    const seasonPathId = yield* SeasonPathId;
 
     return handlers
-      .handle("listByCastaway", ({ params, query }) =>
+      .handle("list", ({ query }) =>
         fetchPage(
-          CastawayAppearancesCursor,
-          query.limit,
-          (limit) =>
-            CastawayPathId.find(params.id, (castawayId) =>
-              appearances.listByCastaway({ castawayId, limit, after: query.cursor }),
+          AppearancesCursor,
+          query,
+          (window) => orInternalProblem(appearances.list({ ...query, ...window })),
+          keyOf,
+        ).pipe(Effect.map(toAppearanceList)),
+      )
+      .handle("listByCastaway", ({ params, query }) =>
+        CastawayPathId.decode(params.id).pipe(
+          Effect.flatMap((castawayId) =>
+            fetchPage(
+              AppearancesCursor,
+              { ...query, castawayId },
+              (window) =>
+                CastawayPathId.orNotFound(
+                  params.id,
+                  appearances.listByCastaway({ ...window, castawayId }),
+                ),
+              keyOf,
             ),
-          (appearance) => [appearance.season.number, appearance.id] as const,
-        ).pipe(Effect.map((page) => AppearanceList.make(page))),
+          ),
+          Effect.map(toAppearanceList),
+        ),
       )
       .handle("listBySeason", ({ params, query }) =>
-        fetchPage(
-          SeasonAppearancesCursor,
-          query.limit,
-          (limit) =>
-            SeasonPathId.find(params.id, (seasonId) =>
-              appearances.listBySeason({ seasonId, limit, after: query.cursor }),
+        seasonPathId.decode(params.id).pipe(
+          Effect.flatMap((seasonId) =>
+            fetchPage(
+              AppearancesCursor,
+              { ...query, seasonId },
+              (window) =>
+                seasonPathId.orNotFound(
+                  params.id,
+                  appearances.listBySeason({ ...query, ...window, seasonId }),
+                ),
+              keyOf,
             ),
-          (item) => [item.sortKey, item.appearance.id] as const,
-        ).pipe(
-          Effect.map((page) =>
-            AppearanceList.make({
-              data: page.data.map((item) => item.appearance),
-              nextCursor: page.nextCursor,
-            }),
           ),
+          Effect.map(toAppearanceList),
         ),
       )
       .handle("get", ({ params }) => AppearancePathId.find(params.id, appearances.findById));

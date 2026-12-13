@@ -134,6 +134,33 @@ describe("GET /api/v1/castaways", () => {
     }),
   );
 
+  it.effect("ignores accents in a name search", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/castaways?name=Franc%C3%A9sca%20Hogi");
+      expect(yield* json(response)).toEqual({ data: [FRANCESCA], nextCursor: null });
+    }),
+  );
+
+  it.effect("accepts a name search longer than any name", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/castaways?name=${"x".repeat(200)}`);
+      expect(response.status).toBe(200);
+      expect(yield* json(response)).toEqual({ data: [], nextCursor: null });
+    }),
+  );
+
+  it.effect.each([true, false])("filters by isReturnee=%s", (value) =>
+    Effect.gen(function* () {
+      const response = yield* get(
+        web,
+        `/api/v1/castaways?name=francesca%20hogi&isReturnee=${value}`,
+      );
+
+      expect(response.status).toBe(200);
+      expect(yield* json(response)).toEqual({ data: value ? [FRANCESCA] : [], nextCursor: null });
+    }),
+  );
+
   it.effect("filters Castaways by a case-insensitive name fragment", () =>
     Effect.gen(function* () {
       const response = yield* get(web, "/api/v1/castaways?name=cesca%20ho");
@@ -215,7 +242,7 @@ describe("GET /api/v1/castaways", () => {
     ["an empty cursor", ""],
     [
       "a cursor with another list's tag",
-      listCursor("seasons", [Schema.Int]).encode([1, "szn_123"]),
+      listCursor("seasons", [Schema.Int]).encode({ fingerprint: 0, key: [1, "szn_123"] }),
     ],
   ] as const)("returns a 400 invalid-request problem for %s", ([, cursor]) =>
     Effect.gen(function* () {
@@ -270,6 +297,44 @@ describe("GET /api/v1/castaways/{id}", () => {
       expect(response.status).toBe(404);
       expect(response.headers.get("content-type")).toBe(ProblemDetails.contentType);
       expect(yield* json(response)).toEqual(notFound(`No Castaway with ID "${id}".`));
+    }),
+  );
+});
+
+describe("GET /api/v1/castaways query cost", () => {
+  it.effect("looks up appearances from the page instead of scanning every Season", () =>
+    Effect.gen(function* () {
+      const statements: Array<string> = [];
+
+      // `vi.spyOn` has no effect on Miniflare's proxied database.
+      const recording: typeof seeded = {
+        prepare: (sql) => {
+          statements.push(sql);
+
+          return seeded.prepare(sql);
+        },
+        batch: (prepared) => seeded.batch(prepared),
+        exec: (sql) => seeded.exec(sql),
+        withSession: (constraint) => seeded.withSession(constraint),
+        dump: () => seeded.dump(),
+      };
+
+      const recorded = serveD1(recording);
+
+      yield* get(recorded, "/api/v1/castaways").pipe(
+        Effect.ensuring(Effect.promise(() => recorded.dispose())),
+      );
+
+      const appearances = statements.find((sql) => sql.includes("appearance a")) ?? "";
+
+      const plan = yield* Effect.promise(() =>
+        seeded.prepare(`EXPLAIN QUERY PLAN ${appearances}`).bind(51).all<{ detail: string }>(),
+      );
+
+      const steps = plan.results.map((step) => step.detail);
+
+      expect(steps).toContain("SEARCH a USING INDEX appearance_castaway (castaway_id=?)");
+      expect(steps.filter((step) => /^SCAN (a|s)\b/.test(step))).toEqual([]);
     }),
   );
 });

@@ -62,6 +62,8 @@ export default class Api extends Cloudflare.Worker<Api>()(
   "Api",
   buildWorkerProps,
   Effect.gen(function* () {
+    yield* Cloudflare.cache();
+
     const database = yield* Cloudflare.D1.QueryDatabase(Database);
     const env = yield* Cloudflare.WorkerEnvironment;
     const rawVersion = env["RESPONSE_VERSION"];

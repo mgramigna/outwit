@@ -9,18 +9,20 @@ import { TribeRepository } from "./repository.ts";
 export const TribesHandlers = HttpApiBuilder.group(OutwitApi, "tribes", (handlers) =>
   Effect.gen(function* () {
     const tribes = yield* TribeRepository;
+    const seasonPathId = yield* SeasonPathId;
 
     return handlers
       .handle("listBySeason", ({ params, query }) =>
-        fetchPage(
-          TribesCursor,
-          query.limit,
-          (limit) =>
-            SeasonPathId.find(params.id, (seasonId) =>
-              tribes.listBySeason({ seasonId, limit, after: query.cursor }),
+        seasonPathId.decode(params.id).pipe(
+          Effect.flatMap((seasonId) =>
+            fetchPage(
+              TribesCursor,
+              { ...query, seasonId },
+              (window) =>
+                seasonPathId.orNotFound(params.id, tribes.listBySeason({ ...window, seasonId })),
+              (entry) => [entry.firstPhaseOrdinal, entry.tribe.name, entry.tribe.id] as const,
             ),
-          (entry) => [entry.firstPhaseOrdinal, entry.tribe.name, entry.tribe.id] as const,
-        ).pipe(
+          ),
           Effect.map((page) =>
             TribeList.make({
               data: page.data.map((entry) => entry.tribe),

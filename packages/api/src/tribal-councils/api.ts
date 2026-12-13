@@ -1,12 +1,16 @@
-import { PositiveInt, TribalCouncilId, VoteId } from "@outwit/domain";
+import { AppearanceId, PositiveInt, TribalCouncilId, VoteId } from "@outwit/domain";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import {
-  listCursor,
-  listQueryParams,
-  listResponse,
-  positiveIntQueryParam,
-} from "../http/pagination.ts";
+  booleanQueryParam,
+  listQueryParam,
+  noQueryParams,
+  positiveIntListQueryParam,
+  queryParams,
+  seasonNumbersQueryParam,
+  SeasonPathParam,
+} from "../http/params.ts";
+import { type CursorKey, listCursor, listQueryParams, listResponse } from "../http/pagination.ts";
 import {
   InternalProblemSchema,
   InvalidRequestProblemSchema,
@@ -47,27 +51,65 @@ export const TribalCouncilList = listResponse("TribalCouncilList", TribalCouncil
 
 export interface TribalCouncilList extends Schema.Schema.Type<typeof TribalCouncilList> {}
 
-export const TribalCouncilsCursor = listCursor("tribal-councils", [PositiveInt]);
+// Season number, then council number.
+export const TribalCouncilsCursor = listCursor("tribal-councils", [PositiveInt, PositiveInt]);
 
-export type TribalCouncilsCursorKey = Schema.Schema.Type<typeof TribalCouncilsCursor.schema>;
+export type TribalCouncilsCursorKey = CursorKey<typeof TribalCouncilsCursor>;
+
+const appearanceIdsQueryParam = (description: string) =>
+  listQueryParam(AppearanceId, {
+    description,
+    message: "Must be one or more Appearance IDs (`apr_…`) separated by commas.",
+  });
+
+const tribalCouncilFilters = {
+  episode: Schema.optionalKey(
+    positiveIntListQueryParam(
+      "Only Tribal Councils held in the Episodes with these numbers, separated by commas (e.g. `1` or `13,14`).",
+    ),
+  ),
+  voter: Schema.optionalKey(
+    appearanceIdsQueryParam(
+      "Only Tribal Councils with a Vote cast by one of these Appearances (`apr_…` IDs, separated by commas). Combined with `target`, the same Vote must match both.",
+    ),
+  ),
+  target: Schema.optionalKey(
+    appearanceIdsQueryParam(
+      "Only Tribal Councils with a Vote, nullified or not, against one of these Appearances (`apr_…` IDs, separated by commas). Combined with `voter`, the same Vote must match both.",
+    ),
+  ),
+  hasNullifiedVote: Schema.optionalKey(
+    booleanQueryParam("Only Tribal Councils with (`true`) or without (`false`) a nullified Vote."),
+  ),
+  hasRevote: Schema.optionalKey(
+    booleanQueryParam(
+      "Only Tribal Councils that went (`true`) or didn't go (`false`) to a Revote.",
+    ),
+  ),
+};
 
 export const TribalCouncilsApi = HttpApiGroup.make("tribal-councils")
   .add(
-    HttpApiEndpoint.get("listBySeason", "/seasons/:id/tribal-councils", {
-      params: { id: Schema.String },
-      query: {
+    HttpApiEndpoint.get("list", "/tribal-councils", {
+      query: queryParams({
         ...listQueryParams(TribalCouncilsCursor),
-        episode: Schema.optionalKey(
-          positiveIntQueryParam("Only the Tribal Councils held in the Episode with this number."),
-        ),
-      },
+        season: Schema.optionalKey(seasonNumbersQueryParam("Tribal Councils")),
+        ...tribalCouncilFilters,
+      }),
+      success: TribalCouncilList,
+      error: [InvalidRequestProblemSchema, InternalProblemSchema],
+    }),
+    HttpApiEndpoint.get("listBySeason", "/seasons/:id/tribal-councils", {
+      params: { id: SeasonPathParam },
+      query: queryParams({ ...listQueryParams(TribalCouncilsCursor), ...tribalCouncilFilters }),
       success: TribalCouncilList,
       error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
     HttpApiEndpoint.get("get", "/tribal-councils/:id", {
       params: { id: Schema.String },
+      query: noQueryParams,
       success: TribalCouncilDetail,
-      error: [NotFoundProblemSchema, InternalProblemSchema],
+      error: [InvalidRequestProblemSchema, NotFoundProblemSchema, InternalProblemSchema],
     }),
   )
   .prefix("/v1");
