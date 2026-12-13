@@ -5,6 +5,15 @@ import { CastawayDetail, CastawayList } from "../src/castaways/api.ts";
 import { listCursor } from "../src/http/pagination.ts";
 import { Problem } from "../src/http/problems.ts";
 import { get, json, serveD1, startDatabases } from "./support/app.ts";
+import {
+  appearance,
+  caramoan,
+  castaway,
+  castaways,
+  redemptionIsland,
+  seasonSummary,
+  worldsApart,
+} from "./support/data.ts";
 
 const { mf, seeded } = await startDatabases();
 const web = serveD1(seeded);
@@ -14,90 +23,21 @@ afterAll(async () => {
   await mf.dispose();
 });
 
-const PRIYA_NAIR_ID = "cst_01M9C1Z436S62Z54VVNZ2CG7J4";
-const TALIA_OCONNOR_ID = "cst_01M9C1Z543H26H5T3S4SBS9SVN";
-
-const EXPECTED_PRIYA_NAIR = {
-  id: PRIYA_NAIR_ID,
-  name: "Priya Nair",
-  birthDate: "1996-02-05",
+const FRANCESCA = {
+  id: castaway("Francesca Hogi").id,
+  name: "Francesca Hogi",
+  birthDate: "1974-11-03",
   appearances: [
     {
-      id: "apr_01M9C1Z5563X4ZJB1W3A985T4F",
-      castawayId: PRIYA_NAIR_ID,
-      billedName: "Priya Nair",
-      season: {
-        id: "szn_01M9BT4N54Y11B9EKFDRC461MT",
-        number: 1,
-        title: "Coral Shoals",
-      },
-      placement: 5,
+      ...appearance(redemptionIsland, "Francesca"),
+      season: seasonSummary(redemptionIsland),
+      placement: 18,
     },
-    {
-      id: "apr_01M9C1Z5MEYFS90PEPD5XRQD8X",
-      castawayId: PRIYA_NAIR_ID,
-      billedName: "Priya Nair",
-      season: {
-        id: "szn_01M9BT4N6HYTPMQXV0PV6DN1W2",
-        number: 2,
-        title: "Tempest",
-      },
-      placement: 1,
-    },
+    { ...appearance(caramoan, "Francesca"), season: seasonSummary(caramoan), placement: 20 },
   ],
-} as const;
+};
 
-const EXPECTED_TALIA_OCONNOR = {
-  id: TALIA_OCONNOR_ID,
-  name: "Talia O'Connor",
-  birthDate: null,
-  appearances: [
-    {
-      id: "apr_01M9C1Z6A6CHJ6KK5ZJBH86F70",
-      castawayId: TALIA_OCONNOR_ID,
-      billedName: "Talia O'Connor",
-      season: {
-        id: "szn_01M9BT4N80K58AGX1BBTRWXCB8",
-        number: 3,
-        title: null,
-      },
-      placement: null,
-    },
-  ],
-} as const;
-
-const EXPECTED_CASTAWAY_NAMES = [
-  "Amara Mensah",
-  "Brielle Foster",
-  "Camila Reyes",
-  "Clara Lindqvist",
-  "Cole Whitaker",
-  "Dante Romano",
-  "Devon Brooks",
-  "Elena Vance",
-  "Freya Lindholm",
-  "Gavin Mercer",
-  "Hector Alvarez",
-  "Jalen Carter",
-  "Kieran O'Malley",
-  "Liam Henderson",
-  "Marcus Delgado",
-  "Mateo Silva",
-  "Mei-Ling Zhou",
-  "Milo Grant",
-  "Nadia Okafor",
-  "Noah Sterling",
-  "Owen Gallagher",
-  "Priya Nair",
-  "Rina Patel",
-  "Simone Baptiste",
-  "Sora Takahashi",
-  "Talia O'Connor",
-  "Tariq Hassan",
-  "Tessa Caldwell",
-  "Victor Kowalski",
-  "Zoe Beaumont",
-] as const;
+const CASTAWAY_NAMES = castaways.map(({ name }) => name).toSorted();
 
 const notFound = (detail: string) => ({
   type: "https://outwit.dev/api/docs#problem-not-found",
@@ -156,142 +96,106 @@ const walkCastawayPages = (limit: number, extraQuery?: string) =>
   });
 
 describe("GET /api/v1/castaways", () => {
-  it.effect(
-    "lists all Castaways ordered by (name, id) with embedded Appearances matching GET /castaways/{id}",
-    () =>
-      Effect.gen(function* () {
-        const response = yield* get(web, "/api/v1/castaways");
-
-        expect(response.status).toBe(200);
-        expect(response.headers.get("content-type")).toBe("application/json");
-
-        const body = yield* decodeCastawayList(yield* json(response));
-
-        expect(body.nextCursor).toBeNull();
-        expect(body.data.map((castaway) => castaway.name)).toEqual(EXPECTED_CASTAWAY_NAMES);
-
-        const priya = body.data.find((castaway) => castaway.id === PRIYA_NAIR_ID);
-        const talia = body.data.find((castaway) => castaway.id === TALIA_OCONNOR_ID);
-
-        expect(priya).toEqual(EXPECTED_PRIYA_NAIR);
-        expect(talia).toEqual(EXPECTED_TALIA_OCONNOR);
-      }),
-  );
-
-  it.effect("never exposes wikiPageId in Castaway list responses", () =>
+  it.effect("lists Castaways by name and ID with the same representation as detail", () =>
     Effect.gen(function* () {
-      const response = yield* get(web, "/api/v1/castaways");
-
+      const pages = yield* walkCastawayPages(100);
+      const items = pages.flatMap((page) => page.data);
+      expect(items.map(({ name }) => name)).toEqual(CASTAWAY_NAMES);
+      expect(items.map(({ id }) => id)).toEqual(
+        castaways
+          .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : 1))
+          .map(({ id }) => id),
+      );
+      expect(items.find(({ id }) => id === FRANCESCA.id)).toEqual(FRANCESCA);
+      const response = yield* get(web, `/api/v1/castaways/${FRANCESCA.id}`);
       expect(response.status).toBe(200);
-
-      const rawText = yield* Effect.promise(() => response.text());
-
-      expect(rawText).not.toContain("wikiPageId");
-      expect(rawText).not.toContain("wiki_page_id");
+      expect(yield* json(response)).toEqual(FRANCESCA);
     }),
   );
 
-  it.effect(
-    "walks all Castaways across multiple pages without overlap until nextCursor is null",
-    () =>
-      Effect.gen(function* () {
-        const fullResponse = yield* get(web, "/api/v1/castaways");
-        const fullList = yield* decodeCastawayList(yield* json(fullResponse));
-        const pages = yield* walkCastawayPages(7);
-
-        expect(pages.map((page) => page.data.length)).toEqual([7, 7, 7, 7, 2]);
-        expect(pages.slice(0, -1).every((page) => page.nextCursor !== null)).toBe(true);
-        expect(pages.at(-1)?.nextCursor).toBeNull();
-
-        const combined = pages.flatMap((page) => page.data);
-        const uniqueIds = new Set(combined.map((castaway) => castaway.id));
-
-        expect(uniqueIds.size).toBe(fullList.data.length);
-        expect(combined).toEqual(fullList.data);
-      }),
+  it.effect("omits wikiPageId from Castaway list responses", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/castaways?name=Francesca");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* json(response);
+      expect(body).toEqual({ data: [FRANCESCA], nextCursor: null });
+    }),
   );
 
-  it.effect(
-    "filters by ?name= case-insensitively on a lower-case fragment of a mixed-case name",
-    () =>
-      Effect.gen(function* () {
-        const response = yield* get(web, "/api/v1/castaways?name=priya");
-
-        expect(response.status).toBe(200);
-        expect(yield* json(response)).toEqual({
-          data: [EXPECTED_PRIYA_NAIR],
-          nextCursor: null,
-        });
-      }),
+  it.effect("walks all Castaways across multiple pages without overlap", () =>
+    Effect.gen(function* () {
+      const pages = yield* walkCastawayPages(73);
+      const combined = pages.flatMap((page) => page.data);
+      expect(pages.length).toBeGreaterThan(1);
+      expect(pages.at(-1)?.nextCursor).toBeNull();
+      expect(combined.map(({ name }) => name)).toEqual(CASTAWAY_NAMES);
+      expect(new Set(combined.map(({ id }) => id)).size).toBe(castaways.length);
+    }),
   );
 
-  it.effect.each(["FREYA", "fr\u00e9ya", "Lindh\u00f3lm"])(
-    "ignores case and accents in ?name=%s",
-    (name) =>
-      Effect.gen(function* () {
-        const response = yield* get(web, `/api/v1/castaways?name=${encodeURIComponent(name)}`);
-        const body = yield* decodeCastawayList(yield* json(response));
-
-        expect(body.data.map((castaway) => castaway.name)).toEqual(["Freya Lindholm"]);
-      }),
+  it.effect("ignores accents in a name search", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/castaways?name=Franc%C3%A9sca%20Hogi");
+      expect(yield* json(response)).toEqual({ data: [FRANCESCA], nextCursor: null });
+    }),
   );
 
-  // D1 rejects LIKE patterns over 50 bytes.
-  it.effect("accepts a ?name= longer than any name", () =>
+  it.effect("accepts a name search longer than any name", () =>
     Effect.gen(function* () {
       const response = yield* get(web, `/api/v1/castaways?name=${"x".repeat(200)}`);
-
       expect(response.status).toBe(200);
       expect(yield* json(response)).toEqual({ data: [], nextCursor: null });
     }),
   );
 
-  it.effect("filters by ?isReturnee=, splitting every Castaway between true and false", () =>
+  it.effect.each([true, false])("filters by isReturnee=%s", (value) =>
     Effect.gen(function* () {
-      const names = (value: boolean) =>
-        Effect.map(
-          get(web, `/api/v1/castaways?isReturnee=${value}`).pipe(
-            Effect.flatMap(json),
-            Effect.flatMap(decodeCastawayList),
-          ),
-          (body) => body.data.map((castaway) => castaway.name),
-        );
-
-      const returnees = yield* names(true);
-
-      expect(returnees).toEqual(["Priya Nair", "Sora Takahashi", "Tessa Caldwell"]);
-      expect([...returnees, ...(yield* names(false))].toSorted()).toEqual(EXPECTED_CASTAWAY_NAMES);
-    }),
-  );
-
-  it.effect("filters by ?name= returning multiple matching Castaways in (name, id) order", () =>
-    Effect.gen(function* () {
-      const response = yield* get(web, "/api/v1/castaways?name=lind");
+      const response = yield* get(
+        web,
+        `/api/v1/castaways?name=francesca%20hogi&isReturnee=${value}`,
+      );
 
       expect(response.status).toBe(200);
-
-      const body = yield* decodeCastawayList(yield* json(response));
-
-      expect(body.nextCursor).toBeNull();
-      expect(body.data.map((castaway) => castaway.name)).toEqual([
-        "Clara Lindqvist",
-        "Freya Lindholm",
-      ]);
-      expect(body.data.every((castaway) => castaway.appearances.length === 1)).toBe(true);
+      expect(yield* json(response)).toEqual({ data: value ? [FRANCESCA] : [], nextCursor: null });
     }),
   );
 
-  it.effect(
-    "paginates a multi-match ?name= filter across pages preserving embedded Appearances",
-    () =>
-      Effect.gen(function* () {
-        const fullResponse = yield* get(web, "/api/v1/castaways?name=er");
-        const fullList = yield* decodeCastawayList(yield* json(fullResponse));
-        const pages = yield* walkCastawayPages(2, "name=er");
+  it.effect("filters Castaways by a case-insensitive name fragment", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/castaways?name=cesca%20ho");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeCastawayList(yield* json(response));
+      expect(body).toEqual({ data: [FRANCESCA], nextCursor: null });
+    }),
+  );
 
-        expect(pages.length).toBeGreaterThan(1);
-        expect(pages.flatMap((page) => page.data)).toEqual(fullList.data);
-      }),
+  it.effect("filters multiple matches in name order", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/castaways?name=fran");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeCastawayList(yield* json(response));
+      expect(body.data.map(({ name }) => name)).toEqual(
+        CASTAWAY_NAMES.filter((name) => name.toLowerCase().includes("fran")),
+      );
+      expect(body.data.length).toBeGreaterThan(1);
+      expect(body.nextCursor).toBeNull();
+    }),
+  );
+
+  it.effect("paginates name matches while preserving embedded Appearances", () =>
+    Effect.gen(function* () {
+      const full = yield* walkCastawayPages(100, "name=fran");
+      const pages = yield* walkCastawayPages(1, "name=fran");
+      expect(pages.length).toBeGreaterThan(1);
+      expect(pages.at(-1)?.nextCursor).toBeNull();
+      expect(pages.flatMap((page) => page.data)).toEqual(full.flatMap((page) => page.data));
+      expect(pages.flatMap((page) => page.data).find(({ id }) => id === FRANCESCA.id)).toEqual(
+        FRANCESCA,
+      );
+    }),
   );
 
   it.effect("returns 200 with an empty list for a ?name= miss", () =>
@@ -350,47 +254,42 @@ describe("GET /api/v1/castaways", () => {
 });
 
 describe("GET /api/v1/castaways/{id}", () => {
-  it.effect("returns a Returnee's detail with both Appearances ordered by Season number", () =>
+  it.effect("returns Francesca’s two Appearances in Season order", () =>
     Effect.gen(function* () {
-      const response = yield* get(web, `/api/v1/castaways/${PRIYA_NAIR_ID}`);
-
+      const response = yield* get(web, `/api/v1/castaways/${FRANCESCA.id}`);
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toBe("application/json");
-
       const body = yield* decodeCastawayDetail(yield* json(response));
-
-      expect(body).toEqual(EXPECTED_PRIYA_NAIR);
+      expect(body).toEqual(FRANCESCA);
     }),
   );
 
-  it.effect("never exposes wikiPageId in a Castaway detail response", () =>
+  it.effect("omits wikiPageId from Castaway detail", () =>
     Effect.gen(function* () {
-      const response = yield* get(web, `/api/v1/castaways/${PRIYA_NAIR_ID}`);
-
+      const response = yield* get(web, `/api/v1/castaways/${FRANCESCA.id}`);
       expect(response.status).toBe(200);
-
-      const raw = yield* json(response);
-
-      expect(raw).not.toHaveProperty("wikiPageId");
-      expect(raw).not.toHaveProperty("wiki_page_id");
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* json(response);
+      expect(body).toEqual(FRANCESCA);
     }),
   );
 
-  it.effect(
-    "returns null birthDate, null Season name, and null placement for an airing Season Castaway",
-    () =>
-      Effect.gen(function* () {
-        const response = yield* get(web, `/api/v1/castaways/${TALIA_OCONNOR_ID}`);
-
-        expect(response.status).toBe(200);
-        expect(yield* json(response)).toEqual(EXPECTED_TALIA_OCONNOR);
-      }),
+  it.effect("returns a null birthDate for Vince S.", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/castaways/${castaway("Vince S.").id}`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeCastawayDetail(yield* json(response));
+      expect(body.name).toBe("Vince S.");
+      expect(body.birthDate).toBeNull();
+      expect(body.appearances[0]?.season).toEqual(seasonSummary(worldsApart));
+    }),
   );
 
   it.effect.each([
-    ["an unknown ID", "cst_01M9C1Z436S62Z54VVNZ2CG7ZZ"],
+    ["an unknown ID", "cst_00000000000000000000000000"],
     ["a malformed ID", "not-a-valid-id"],
-    ["a wrong-prefix ID", "szn_01M9BT4N54Y11B9EKFDRC461MT"],
+    ["a wrong-prefix ID", redemptionIsland.id],
   ])("returns a 404 not-found problem for %s", ([, id]) =>
     Effect.gen(function* () {
       const response = yield* get(web, `/api/v1/castaways/${id}`);

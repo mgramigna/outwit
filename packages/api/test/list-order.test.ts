@@ -2,6 +2,8 @@ import { afterAll, describe, expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { get, json, serveD1, startDatabases } from "./support/app.ts";
 
+import { castaway } from "./support/data.ts";
+
 const { mf, seeded } = await startDatabases();
 const web = serveD1(seeded);
 
@@ -43,7 +45,7 @@ describe("?order=", () => {
     "/api/v1/castaways",
     "/api/v1/appearances",
     "/api/v1/tribal-councils",
-    "/api/v1/castaways/cst_01M9C1Z436S62Z54VVNZ2CG7J4/appearances",
+    `/api/v1/castaways/${castaway("Francesca Hogi").id}/appearances`,
     "/api/v1/seasons/2/appearances",
     "/api/v1/seasons/2/episodes",
     "/api/v1/seasons/2/tribes",
@@ -54,8 +56,12 @@ describe("?order=", () => {
       const ascending = yield* walkIds(path, "limit=100");
 
       expect(ascending.length).toBeGreaterThan(1);
-      expect(yield* walkIds(path, "limit=2&order=asc")).toEqual(ascending);
-      expect(yield* walkIds(path, "limit=2&order=desc")).toEqual(ascending.toReversed());
+      expect(
+        yield* walkIds(path, `${ascending.length > 100 ? "limit=73" : "limit=2"}&order=asc`),
+      ).toEqual(ascending);
+      expect(
+        yield* walkIds(path, `${ascending.length > 100 ? "limit=73" : "limit=2"}&order=desc`),
+      ).toEqual(ascending.toReversed());
     }),
   );
 });

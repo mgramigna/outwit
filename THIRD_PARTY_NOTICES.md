@@ -47,8 +47,7 @@ Outwit's Seasons in `data/` (and everything the API serves from them) are compil
 [Creative Commons Attribution-ShareAlike 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/) license
 (see [Fandom Licensing](https://www.fandom.com/licensing)), and its authors are credited in each article's page history.
 The exact article revisions each wiki-derived Season was built from are listed, with links, in
-[`data/sources/`](data/sources/). A Season with no revision manifest there is synthetic test data and contains
-nothing from the wiki.
+[`data/sources/`](data/sources/).
 
 Changes: facts were extracted from the articles' tables and infoboxes, normalized into Outwit's own data model,
 validated, and corrected where noted in `packages/scraper/overrides/`. No article text or images are included.

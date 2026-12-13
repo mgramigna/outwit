@@ -1,3 +1,4 @@
+import { SeasonDetail } from "../src/seasons/api.ts";
 import { afterAll, describe, expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { ProblemDetails } from "effect/http";
@@ -5,6 +6,7 @@ import { listCursor } from "../src/http/pagination.ts";
 import { Problem } from "../src/http/problems.ts";
 import { SeasonList } from "../src/seasons/api.ts";
 import { get, json, serveD1, startDatabases } from "./support/app.ts";
+import { appearance, borneo, australianOutback, castaway } from "./support/data.ts";
 
 const { mf, seeded } = await startDatabases();
 const web = serveD1(seeded);
@@ -14,52 +16,20 @@ afterAll(async () => {
   await mf.dispose();
 });
 
-const SEEDED_SEASONS = [
-  {
-    id: "szn_01M9BT4N54Y11B9EKFDRC461MT",
-    number: 1,
-    title: "Coral Shoals",
-    location: "Isla Corales, Panama",
-    filmingStart: "2024-03-04",
-    filmingEnd: "2024-04-11",
-    premiereDate: "2024-09-18",
-    finaleDate: "2024-12-11",
-    dayCount: 39,
-    winner: {
-      id: "apr_01M9C1Z5BMQKG58253Y59JV505",
-      castawayId: "cst_01M9C1Z442TEFBMHVYA62Z1KFH",
-      billedName: "Camila Reyes",
-    },
-  },
-  {
-    id: "szn_01M9BT4N6HYTPMQXV0PV6DN1W2",
-    number: 2,
-    title: "Tempest",
-    location: "Viti Levu, Fiji",
-    filmingStart: "2025-03-10",
-    filmingEnd: "2025-04-15",
-    premiereDate: "2025-09-17",
-    finaleDate: "2025-12-10",
-    dayCount: 37,
-    winner: {
-      id: "apr_01M9C1Z5MEYFS90PEPD5XRQD8X",
-      castawayId: "cst_01M9C1Z436S62Z54VVNZ2CG7J4",
-      billedName: "Priya Nair",
-    },
-  },
-  {
-    id: "szn_01M9BT4N80K58AGX1BBTRWXCB8",
-    number: 3,
-    title: null,
-    location: "Mamanuca Islands, Fiji",
-    filmingStart: "2026-03-09",
-    filmingEnd: "2026-04-03",
-    premiereDate: "2026-09-16",
-    finaleDate: null,
-    dayCount: null,
-    winner: null,
-  },
-] as const;
+const BORNEO = {
+  id: borneo.id,
+  number: 1,
+  title: "Borneo",
+  location: borneo.location,
+  filmingStart: borneo.filmingStart,
+  filmingEnd: borneo.filmingEnd,
+  premiereDate: "2000-05-31",
+  finaleDate: "2000-08-23",
+  dayCount: 39,
+  winner: appearance(borneo, "Richard"),
+};
+
+const decodeSeasonDetail = Schema.decodeUnknownEffect(SeasonDetail);
 
 const notFound = (detail: string) => ({
   type: "https://outwit.dev/api/docs#problem-not-found",
@@ -108,52 +78,78 @@ const walkAllPages = (limit: number) =>
   });
 
 describe("GET /api/v1/seasons", () => {
-  it.effect(
-    "lists Seasons ordered by number with the same representation as GET /seasons/{id}",
-    () =>
-      Effect.gen(function* () {
-        const response = yield* get(web, "/api/v1/seasons");
+  it.effect("lists Seasons ordered by number with the same representation as Season detail", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/seasons");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeSeasonList(yield* json(response));
+      expect(body.nextCursor).toBeNull();
+      expect(body.data.map((season) => season.number)).toEqual(
+        Array.from({ length: body.data.length }, (_, index) => index + 1),
+      );
+      expect(body.data.length).toBeGreaterThanOrEqual(50);
+      expect(body.data[0]).toEqual(BORNEO);
 
-        expect(response.status).toBe(200);
-        expect(response.headers.get("content-type")).toBe("application/json");
-        expect(yield* json(response)).toEqual({
-          data: SEEDED_SEASONS,
-          nextCursor: null,
-        });
-      }),
+      for (const season of body.data) {
+        const detail = yield* get(web, `/api/v1/seasons/${season.id}`);
+        expect(detail.status).toBe(200);
+        expect(yield* json(detail)).toEqual(season);
+      }
+    }),
   );
 
-  it.effect("paginates through all Seasons with limit=1 until nextCursor is null", () =>
+  it.effect("paginates all Seasons with limit=1", () =>
     Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/seasons");
+      const full = yield* decodeSeasonList(yield* json(response));
       const pages = yield* walkAllPages(1);
-
-      expect(pages.map((page) => page.data.length)).toEqual([1, 1, 1]);
-      expect(pages[0]?.nextCursor).not.toBeNull();
-      expect(pages[1]?.nextCursor).not.toBeNull();
-      expect(pages[2]?.nextCursor).toBeNull();
-      expect(pages.flatMap((page) => page.data)).toEqual(SEEDED_SEASONS);
+      expect(pages.map((page) => page.data.length)).toEqual(
+        Array.from({ length: Math.ceil(full.data.length / 1) }, (_, index) =>
+          Math.min(1, full.data.length - index * 1),
+        ),
+      );
+      expect(pages.length).toBeGreaterThan(1);
+      expect(pages.slice(0, -1).every((page) => page.nextCursor !== null)).toBe(true);
+      expect(pages.at(-1)?.nextCursor).toBeNull();
+      const combined = pages.flatMap((page) => page.data);
+      expect(new Set(combined.map((item) => item.id)).size).toBe(combined.length);
+      expect(combined).toEqual(full.data);
     }),
   );
 
-  it.effect("paginates through all Seasons with limit=2 until nextCursor is null", () =>
+  it.effect("paginates all Seasons with limit=2", () =>
     Effect.gen(function* () {
+      const response = yield* get(web, "/api/v1/seasons");
+      const full = yield* decodeSeasonList(yield* json(response));
       const pages = yield* walkAllPages(2);
-
-      expect(pages.map((page) => page.data.length)).toEqual([2, 1]);
-      expect(pages[0]?.nextCursor).not.toBeNull();
-      expect(pages[1]?.nextCursor).toBeNull();
-      expect(pages.flatMap((page) => page.data)).toEqual(SEEDED_SEASONS);
+      expect(pages.map((page) => page.data.length)).toEqual(
+        Array.from({ length: Math.ceil(full.data.length / 2) }, (_, index) =>
+          Math.min(2, full.data.length - index * 2),
+        ),
+      );
+      expect(pages.length).toBeGreaterThan(1);
+      expect(pages.slice(0, -1).every((page) => page.nextCursor !== null)).toBe(true);
+      expect(pages.at(-1)?.nextCursor).toBeNull();
+      const combined = pages.flatMap((page) => page.data);
+      expect(new Set(combined.map((item) => item.id)).size).toBe(combined.length);
+      expect(combined).toEqual(full.data);
     }),
   );
 
-  it.effect("filters by ?number= when matching", () =>
+  it.effect("filters by Season number", () =>
     Effect.gen(function* () {
       const response = yield* get(web, "/api/v1/seasons?number=2");
-
       expect(response.status).toBe(200);
-      expect(yield* json(response)).toEqual({
-        data: [SEEDED_SEASONS[1]],
-        nextCursor: null,
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeSeasonList(yield* json(response));
+      expect(body.nextCursor).toBeNull();
+      expect(body.data).toHaveLength(1);
+      expect(body.data[0]).toMatchObject({
+        id: australianOutback.id,
+        number: 2,
+        title: "The Australian Outback",
+        winner: appearance(australianOutback, "Tina"),
       });
     }),
   );
@@ -175,15 +171,15 @@ describe("GET /api/v1/seasons", () => {
       const response = yield* get(web, "/api/v1/seasons?number=3,1");
 
       expect(yield* json(response)).toEqual({
-        data: [SEEDED_SEASONS[0], SEEDED_SEASONS[2]],
+        data: [BORNEO, yield* json(yield* get(web, "/api/v1/seasons/3"))],
         nextCursor: null,
       });
     }),
   );
 
   it.effect.each([
-    ["coral", [1]],
-    ["T\u00c9MPEST", [2]],
+    ["BORNEÓ", [1]],
+    ["australian", [2]],
     ["nowhere", []],
   ] as const)(
     "filters by ?title=%s ignoring case and accents, never matching an untitled Season",
@@ -201,7 +197,7 @@ describe("GET /api/v1/seasons", () => {
       const response = yield* get(web, "/api/v1/seasons?order=desc&limit=1");
       const body = yield* decodeSeasonList(yield* json(response));
 
-      expect(body.data).toEqual([SEEDED_SEASONS[2]]);
+      expect(body.data).toEqual([yield* json(yield* get(web, "/api/v1/seasons/50"))]);
       expect(body.nextCursor).not.toBeNull();
     }),
   );
@@ -256,7 +252,7 @@ describe("GET /api/v1/seasons", () => {
       "a cursor with another list's tag",
       listCursor("castaways", [Schema.String]).encode({
         fingerprint: 0,
-        key: ["Amara Mensah", "cst_123"],
+        key: ["Francesca Hogi", "cst_123"],
       }),
     ],
   ] as const)("returns a 400 invalid-request problem for %s", ([, cursor]) =>
@@ -282,7 +278,9 @@ describe("GET /api/v1/seasons/{id}", () => {
       const response = yield* get(web, "/api/v1/seasons/2");
 
       expect(response.status).toBe(200);
-      expect(yield* json(response)).toEqual(SEEDED_SEASONS[1]);
+      expect(yield* json(response)).toEqual(
+        yield* json(yield* get(web, `/api/v1/seasons/${australianOutback.id}`)),
+      );
     }),
   );
 
@@ -295,39 +293,36 @@ describe("GET /api/v1/seasons/{id}", () => {
     }),
   );
 
-  it.effect("returns Season 1 facts with Camila Reyes as Winner summary", () =>
+  it.effect("returns Borneo Season facts and Richard’s Winner summary", () =>
     Effect.gen(function* () {
-      const response = yield* get(web, "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT");
-
+      const response = yield* get(web, `/api/v1/seasons/${borneo.id}`);
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toBe("application/json");
-      expect(yield* json(response)).toEqual(SEEDED_SEASONS[0]);
+      const body = yield* decodeSeasonDetail(yield* json(response));
+      expect(body).toEqual(BORNEO);
     }),
   );
 
-  it.effect("returns Season 2 facts with Priya Nair as Winner summary", () =>
+  it.effect("returns The Australian Outback Season facts and Tina’s Winner summary", () =>
     Effect.gen(function* () {
-      const response = yield* get(web, "/api/v1/seasons/szn_01M9BT4N6HYTPMQXV0PV6DN1W2");
-
+      const response = yield* get(web, `/api/v1/seasons/${australianOutback.id}`);
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toBe("application/json");
-      expect(yield* json(response)).toEqual(SEEDED_SEASONS[1]);
-    }),
-  );
-
-  it.effect("returns unknown facts and null winner for an airing Season", () =>
-    Effect.gen(function* () {
-      const response = yield* get(web, "/api/v1/seasons/szn_01M9BT4N80K58AGX1BBTRWXCB8");
-
-      expect(response.status).toBe(200);
-      expect(yield* json(response)).toEqual(SEEDED_SEASONS[2]);
+      const body = yield* decodeSeasonDetail(yield* json(response));
+      expect(body).toMatchObject({
+        id: australianOutback.id,
+        number: 2,
+        title: "The Australian Outback",
+        dayCount: 42,
+        winner: appearance(australianOutback, "Tina"),
+      });
     }),
   );
 
   it.effect.each([
-    ["an unknown ID", "szn_01M9BT4N54Y11B9EKFDRC461ZZ"],
+    ["an unknown ID", "szn_00000000000000000000000000"],
     ["a malformed ID", "not-a-valid-id"],
-    ["a wrong-prefix ID", "cst_01M9BT4N54Y11B9EKFDRC461MT"],
+    ["a wrong-prefix ID", castaway("Francesca Hogi").id],
   ])("returns a 404 not-found problem for %s", ([, id]) =>
     Effect.gen(function* () {
       const response = yield* get(web, `/api/v1/seasons/${id}`);

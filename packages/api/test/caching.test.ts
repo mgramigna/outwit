@@ -19,7 +19,7 @@ import {
 import { SeasonRepository } from "../src/seasons/repository.ts";
 import { seedSql } from "../src/seed.ts";
 import {
-  fixtureSeedSql,
+  scrapedSeedSql,
   get,
   json,
   request,
@@ -42,7 +42,7 @@ const expectedEtag = weakEtag(TEST_RESPONSE_VERSION);
 describe("200 caching headers", () => {
   it.effect.each([
     "/api/v1/seasons",
-    "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT",
+    "/api/v1/seasons/szn_01M9K3HSXMP80ACSF44MX5GPV0",
     OPENAPI_PATH,
     DOCS_PATH,
   ])("returns the shared weak ETag and public Cache-Control for %s", (path) =>
@@ -74,14 +74,13 @@ describe("200 caching headers", () => {
     "changes the HTTP ETag when the seed SQL changes from an empty dataset to populated data",
     () =>
       Effect.gen(function* () {
-        // Test-owned rather than the committed seed, which stops being empty once a Season is published.
         const emptySeed = seedSql(deriveDataset({ castaways: [], seasons: [] }));
 
         const buildId = "same-build-sha";
 
         const [emptyVersion, populatedVersion] = yield* Effect.all([
           responseVersion({ seedSql: emptySeed, buildId }),
-          responseVersion({ seedSql: fixtureSeedSql(), buildId }),
+          responseVersion({ seedSql: yield* Effect.promise(scrapedSeedSql), buildId }),
         ]).pipe(Effect.provide(Digest.layerWebCrypto));
 
         expect(emptyVersion).not.toBe(populatedVersion);
@@ -143,7 +142,7 @@ describe("If-None-Match conditional requests", () => {
 
       const [listResponse, itemResponse] = yield* Effect.all([
         get(spied, "/api/v1/seasons", { "if-none-match": header }),
-        get(spied, "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT", {
+        get(spied, "/api/v1/seasons/szn_01M9K3HSXMP80ACSF44MX5GPV0", {
           "if-none-match": header,
         }),
       ]).pipe(Effect.ensuring(Effect.promise(() => spied.dispose())));
@@ -163,7 +162,7 @@ describe("If-None-Match conditional requests", () => {
     Effect.gen(function* () {
       const brokenDb = serveD1(empty);
 
-      const response = yield* get(brokenDb, "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT", {
+      const response = yield* get(brokenDb, "/api/v1/seasons/szn_01M9K3HSXMP80ACSF44MX5GPV0", {
         "if-none-match": expectedEtag,
       }).pipe(Effect.ensuring(Effect.promise(() => brokenDb.dispose())));
 
@@ -201,14 +200,14 @@ describe("If-None-Match conditional requests", () => {
     ["unquoted token", TEST_RESPONSE_VERSION],
   ] as const)("returns 200 with body when If-None-Match does not match (%s)", ([, header]) =>
     Effect.gen(function* () {
-      const response = yield* get(web, "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT", {
+      const response = yield* get(web, "/api/v1/seasons/szn_01M9K3HSXMP80ACSF44MX5GPV0", {
         "if-none-match": header,
       });
 
       expect(response.status).toBe(200);
       expect(response.headers.get("etag")).toBe(expectedEtag);
       expect(response.headers.get("cache-control")).toBe(CACHE_CONTROL_OK);
-      expect(yield* json(response)).toMatchObject({ id: "szn_01M9BT4N54Y11B9EKFDRC461MT" });
+      expect(yield* json(response)).toMatchObject({ id: "szn_01M9K3HSXMP80ACSF44MX5GPV0" });
     }),
   );
 
@@ -226,7 +225,7 @@ describe("If-None-Match conditional requests", () => {
 
   it.effect("If-None-Match: * is a 304 for an existing resource and a 404 for an unknown one", () =>
     Effect.gen(function* () {
-      const existing = yield* get(web, "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT", {
+      const existing = yield* get(web, "/api/v1/seasons/szn_01M9K3HSXMP80ACSF44MX5GPV0", {
         "if-none-match": "*",
       });
 
@@ -299,7 +298,7 @@ describe("error responses carry Cache-Control: no-store", () => {
     Effect.gen(function* () {
       const brokenDb = serveD1(empty);
 
-      const response = yield* get(brokenDb, "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT").pipe(
+      const response = yield* get(brokenDb, "/api/v1/seasons/szn_01M9K3HSXMP80ACSF44MX5GPV0").pipe(
         Effect.ensuring(Effect.promise(() => brokenDb.dispose())),
       );
 
@@ -317,7 +316,7 @@ describe("error responses carry Cache-Control: no-store", () => {
         }),
       );
 
-      const response = yield* get(defecting, "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT").pipe(
+      const response = yield* get(defecting, "/api/v1/seasons/szn_01M9K3HSXMP80ACSF44MX5GPV0").pipe(
         Effect.ensuring(Effect.promise(() => defecting.dispose())),
       );
 
