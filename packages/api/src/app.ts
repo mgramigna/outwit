@@ -16,6 +16,7 @@ import { RateLimitLive } from "./http/rate-limit.ts";
 import { McpRoutes } from "./mcp/server.ts";
 import { PhasesHandlers } from "./phases/handlers.ts";
 import { PhaseRepositoryLive } from "./phases/repository.ts";
+import { RankingRepositoryLive } from "./rankings/repository.ts";
 import { SeasonsHandlers } from "./seasons/handlers.ts";
 import { SeasonRepositoryLive } from "./seasons/repository.ts";
 import { TribalCouncilsHandlers } from "./tribal-councils/handlers.ts";
@@ -53,6 +54,7 @@ export const RepositoriesLive = Layer.mergeAll(
   TribeRepositoryLive,
   PhaseRepositoryLive,
   FinalTribalCouncilRepositoryLive,
+  RankingRepositoryLive,
 );
 
 // The full app over a SqlClient: what the Worker serves and Seam A tests drive.

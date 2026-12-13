@@ -11,11 +11,18 @@ import {
 import { fetchPage } from "../http/pagination.ts";
 import type { PhaseDetail } from "../phases/api.ts";
 import { PhaseRepository } from "../phases/repository.ts";
+import { RankingRepository } from "../rankings/repository.ts";
 import type { SeasonDetail } from "../seasons/api.ts";
 import { SeasonRepository } from "../seasons/repository.ts";
 import type { AppearanceSummary } from "../summaries.ts";
 import { TribalCouncilRepository } from "../tribal-councils/repository.ts";
-import { DEFAULT_RESULTS, MAX_RESULTS, SurvivorTools, ToolInputError } from "./tools.ts";
+import {
+  DEFAULT_RANKING_RESULTS,
+  DEFAULT_RESULTS,
+  MAX_RESULTS,
+  SurvivorTools,
+  ToolInputError,
+} from "./tools.ts";
 
 // More rows than any one Season or Castaway has, so these lists never need a second page.
 const WHOLE_LIST = 1000;
@@ -86,6 +93,7 @@ export const SurvivorToolHandlers = SurvivorTools.toLayer(
     const phases = yield* PhaseRepository;
     const councils = yield* TribalCouncilRepository;
     const finals = yield* FinalTribalCouncilRepository;
+    const rankings = yield* RankingRepository;
 
     const findSeason = Effect.fn("SurvivorTools.findSeason")(function* (
       number: number | undefined,
@@ -311,6 +319,28 @@ export const SurvivorToolHandlers = SurvivorTools.toLayer(
         return {
           appearances: page.data.map((item) => toAppearanceFacts(item.appearance)),
           nextCursor: page.nextCursor,
+        };
+      }),
+
+      rank_castaways: Effect.fn("SurvivorTools.rank_castaways")(function* ({
+        limit = DEFAULT_RANKING_RESULTS,
+        scope = "career",
+        seasons: numbers,
+        stat,
+      }) {
+        const rows = yield* rankings
+          .list({ stat, scope, season: numbers, limit: limit + 1 })
+          .pipe(Effect.orDie);
+
+        return {
+          ranking: rows.slice(0, limit).map((row) => ({
+            rank: row.rank,
+            castaway: row.castawayName,
+            castawayId: row.castawayId,
+            total: row.total,
+            seasons: row.seasons,
+          })),
+          tieCutOff: rows[limit] !== undefined && rows[limit].rank === rows[limit - 1]?.rank,
         };
       }),
     });

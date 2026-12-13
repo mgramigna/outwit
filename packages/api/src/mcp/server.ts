@@ -20,6 +20,7 @@ The dataset does not have: who won challenges, rewards or immunity; idols and ad
 - Placement 1 is the Winner. Tied Finalists share a Placement.
 - null means unknown, not zero or none.
 - Results name people as that Season billed them, so a short name like "Rob" can mean someone else in another Season.
+- For "most" and "record" questions use rank_castaways rather than counting results yourself.
 `.trim();
 
 // Runs around tool calls only, since listing the tools never reaches D1.
