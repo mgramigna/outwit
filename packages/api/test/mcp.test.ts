@@ -99,7 +99,7 @@ describe("MCP endpoint", () => {
 
       expect(yield* json(response)).toMatchObject({
         result: {
-          tools: ["list_seasons", "get_season", "get_castaway"].map((name) => ({
+          tools: ["list_seasons", "get_season", "get_castaway", "get_votes"].map((name) => ({
             name,
             annotations: { readOnlyHint: true, openWorldHint: false },
           })),
@@ -224,11 +224,36 @@ describe("MCP tools", () => {
     }),
   );
 
+  it.effect("get_votes lists only the Votes by the voter", () =>
+    Effect.gen(function* () {
+      const result = yield* call("get_votes", { voter: "Richard Hatch", season: 1 });
+
+      const { councils } = yield* Schema.decodeUnknownEffect(
+        Schema.Struct({
+          councils: Schema.Array(
+            Schema.Struct({
+              season: Schema.Finite,
+              votes: Schema.Array(Schema.Struct({ voter: Schema.NullOr(Schema.String) })),
+            }),
+          ),
+        }),
+      )(result.structuredContent);
+
+      const votes = councils.flatMap((council) => council.votes);
+
+      expect(councils.every((council) => council.season === 1)).toBe(true);
+      expect(votes.length).toBeGreaterThan(0);
+      expect(new Set(votes.map((vote) => vote.voter))).toEqual(new Set(["Richard"]));
+    }),
+  );
+
   it.effect("explains input the model can fix", () =>
     Effect.gen(function* () {
       yield* expectToolError("get_season", { season: 99 }, "no Season 99");
       yield* expectToolError("get_castaway", { castaway: "Boston Rob" }, "surname");
       yield* expectToolError("get_castaway", { castaway: "an" }, "Call again with a full name");
+      yield* expectToolError("get_votes", {}, "Give a season");
+      yield* expectToolError("get_votes", { episode: 1, voter: "Hatch" }, "needs a season");
     }),
   );
 });
