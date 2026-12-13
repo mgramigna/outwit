@@ -18,3 +18,5 @@ export {
 export { DOCS_PATH, DocsRoutes, OPENAPI_PATH, SCALAR_VERSION } from "./http/docs.ts";
 
 export { seedSql } from "./seed.ts";
+
+export { MCP_PATH } from "./mcp/server.ts";

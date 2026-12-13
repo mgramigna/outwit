@@ -1,0 +1,189 @@
+import { afterAll, describe, expect, it } from "@effect/vitest";
+import { Effect, Layer, Schema } from "effect";
+import { CLIENT_IP_HEADER, RATE_LIMIT } from "../src/http/rate-limit.ts";
+import { MCP_PATH } from "../src/index.ts";
+import { PersistenceError } from "../src/persistence.ts";
+import { SeasonRepository } from "../src/seasons/repository.ts";
+import {
+  captureLogs,
+  get,
+  json,
+  serveD1,
+  serveRepositories,
+  startDatabases,
+  type WebHandler,
+} from "./support/app.ts";
+
+const { mf, seeded } = await startDatabases();
+const web = serveD1(seeded);
+
+afterAll(async () => {
+  await web.dispose();
+  await mf.dispose();
+});
+
+type JsonObject = Readonly<Record<string, Schema.Json>>;
+
+const PROTOCOL = "2026-07-28";
+
+const post = (
+  app: WebHandler,
+  method: string,
+  params: JsonObject,
+  headers: Readonly<Record<string, string>> = {},
+) =>
+  Effect.promise(() =>
+    app.handler(
+      new Request(`http://outwit.test${MCP_PATH}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": PROTOCOL,
+          "mcp-method": method,
+          ...headers,
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method,
+          params: {
+            ...params,
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": PROTOCOL,
+              "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          },
+        }),
+      }),
+    ),
+  );
+
+const ToolResponse = Schema.Struct({
+  result: Schema.Struct({
+    isError: Schema.optional(Schema.Boolean),
+    content: Schema.Array(Schema.Struct({ type: Schema.String, text: Schema.String })),
+    structuredContent: Schema.optional(Schema.Unknown),
+  }),
+});
+
+const callRaw = (
+  app: WebHandler,
+  name: string,
+  args: JsonObject,
+  headers: Readonly<Record<string, string>> = {},
+) => post(app, "tools/call", { name, arguments: args }, { "mcp-name": name, ...headers });
+
+const call = (name: string, args: JsonObject = {}, app = web) =>
+  callRaw(app, name, args).pipe(
+    Effect.flatMap(json),
+    Effect.flatMap(Schema.decodeUnknownEffect(ToolResponse)),
+    Effect.map(({ result }) => result),
+  );
+
+const expectToolError = (name: string, args: JsonObject, text: string) =>
+  Effect.map(call(name, args), (result) => {
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).toContain(text);
+  });
+
+describe("MCP endpoint", () => {
+  it.effect("lists every tool as read-only", () =>
+    Effect.gen(function* () {
+      const response = yield* post(web, "tools/list", {});
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("etag")).toBeNull();
+
+      expect(yield* json(response)).toMatchObject({
+        result: {
+          tools: ["list_seasons"].map((name) => ({
+            name,
+            annotations: { readOnlyHint: true, openWorldHint: false },
+          })),
+        },
+      });
+    }),
+  );
+
+  it.effect("only accepts POST", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, MCP_PATH);
+
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("POST");
+    }),
+  );
+
+  it.effect("shares one rate limit with the API", () =>
+    Effect.gen(function* () {
+      const headers = { [CLIENT_IP_HEADER]: "203.0.113.7" };
+
+      const app = serveRepositories(
+        Layer.mock(SeasonRepository, { list: () => Effect.succeed([]) }),
+      );
+
+      yield* Effect.gen(function* () {
+        for (let count = 0; count < RATE_LIMIT; count++) {
+          yield* get(app, "/api/v1/seasons", headers);
+        }
+
+        const limited = yield* callRaw(app, "list_seasons", {}, headers);
+
+        expect(yield* json(limited)).toMatchObject({
+          error: { code: -32000, message: expect.stringContaining("Try again in") },
+        });
+
+        // Listing tools never reaches D1.
+        expect((yield* post(app, "tools/list", {}, headers)).status).toBe(200);
+      }).pipe(Effect.ensuring(Effect.promise(() => app.dispose())));
+    }),
+  );
+
+  it.effect("logs a failed query and answers with a generic error", () =>
+    Effect.gen(function* () {
+      const logs = captureLogs();
+
+      const app = serveRepositories(
+        Layer.mock(SeasonRepository, {
+          list: () =>
+            Effect.fail(new PersistenceError({ operation: "list", cause: "secret detail" })),
+        }),
+        logs.layer,
+      );
+
+      const result = yield* call("list_seasons", {}, app).pipe(
+        Effect.ensuring(Effect.promise(() => app.dispose())),
+      );
+
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result)).not.toContain("secret detail");
+      expect(logs.lines.some((line) => line.startsWith("Error:"))).toBe(true);
+    }),
+  );
+
+  it.effect("rejects an unknown argument instead of ignoring it", () =>
+    expectToolError("list_seasons", { winner: "Richard" }, 'at ["winner"]'),
+  );
+});
+
+describe("MCP tools", () => {
+  it.effect("list_seasons returns every Season with its Winner", () =>
+    Effect.gen(function* () {
+      const result = yield* call("list_seasons");
+
+      expect(result.structuredContent).toHaveProperty("seasons.length", 50);
+      expect(result.structuredContent).toHaveProperty("seasons.0", {
+        number: 1,
+        title: "Borneo",
+        location: expect.any(String),
+        premiereDate: expect.any(String),
+        finaleDate: "2000-08-23",
+        days: 39,
+        winner: "Richard",
+      });
+    }),
+  );
+});
