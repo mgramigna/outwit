@@ -1,6 +1,6 @@
 // What the model sees. Seasons are passed by number and people by name, and results leave out every ID that
 // isn't an input to another tool: IDs cost tokens and tell a model nothing.
-import { ExitKind, PhaseKind, PositiveInt, ReturnKind } from "@outwit/domain";
+import { CastawayId, ExitKind, PhaseKind, PositiveInt, ReturnKind } from "@outwit/domain";
 import { Context, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 
@@ -13,6 +13,11 @@ export class ToolInputError extends Schema.TaggedError<
 }) {}
 
 const SeasonNumber = PositiveInt.annotate({ description: "Season number, e.g. 45." });
+
+const CastawayRef = Schema.NonEmptyString.annotate({
+  description:
+    "A Castaway's name or part of it (ignoring case and accents), or a castawayId from another result. Nicknames may not match: use the real name, or just the surname.",
+});
 
 const NullableInt = Schema.NullOr(PositiveInt);
 const NullableString = Schema.NullOr(Schema.String);
@@ -32,6 +37,7 @@ const Comeback = Schema.Struct({
 const AppearanceFacts = Schema.Struct({
   season: PositiveInt,
   castaway: Schema.String,
+  castawayId: CastawayId,
   billedName: Schema.String,
   placement: NullableInt,
   age: NullableInt,
@@ -92,6 +98,24 @@ const GetSeason = Tool.make("get_season", {
   failure: ToolInputError,
 });
 
+const GetCastaway = Tool.make("get_castaway", {
+  description:
+    "One Castaway across every Season they played: birth date and, per Appearance, Placement, billed age, hometown and occupation, Tribes, and how they left.",
+  parameters: Schema.Struct({ castaway: CastawayRef }),
+  success: Schema.Struct({
+    castaway: Schema.String,
+    castawayId: CastawayId,
+    birthDate: NullableString,
+    appearances: Schema.Array(
+      Schema.Struct({
+        ...AppearanceFacts.fields,
+        tribes: Schema.Array(Schema.Struct({ phase: PhaseKind, tribe: Schema.String })),
+      }),
+    ),
+  }),
+  failure: ToolInputError,
+});
+
 // Strict rejects an argument the tool doesn't have; by default a mistyped filter is dropped and the answer
 // looks filtered when it isn't.
 const toolAnnotations = (title: string) =>
@@ -105,4 +129,5 @@ const toolAnnotations = (title: string) =>
 export const SurvivorTools = Toolkit.make(
   ListSeasons.annotateMerge(toolAnnotations("List Seasons")),
   GetSeason.annotateMerge(toolAnnotations("Get a Season")),
+  GetCastaway.annotateMerge(toolAnnotations("Get a Castaway")),
 );
