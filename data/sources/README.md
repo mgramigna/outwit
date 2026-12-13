@@ -37,7 +37,7 @@ cross-checks it against its pinned survivoR commit (recording `checkedThroughEpi
 moving the `sha`), writes
 `data/castaways.json` and `data/seasons/<n>.json` for every Season that passes, regenerates `packages/api/seed/seed.sql`,
 prints a summary table, and writes a full Markdown report to `packages/scraper/.cache/report.md` (gitignored). A Season
-with no manifest here is left out of scraper builds (synthetic test fixtures live under `packages/api/test/fixtures/`). `bun run scraper update [seasons...]` is the only command that moves pins: it advances each targeted Season's pages
+with no manifest here is left out of scraper builds. `bun run scraper update [seasons...]` is the only command that moves pins: it advances each targeted Season's pages
 to their latest revisions and its survivoR pin to survivoR's latest commit, keeping the new pins only for Seasons that
 pass.
 

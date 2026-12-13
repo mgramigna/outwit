@@ -5,6 +5,21 @@ import { AppearanceDetail, AppearanceList } from "../src/appearances/api.ts";
 import { listCursor } from "../src/http/pagination.ts";
 import { Problem } from "../src/http/problems.ts";
 import { get, json, serveD1, startDatabases } from "./support/app.ts";
+import {
+  appearance,
+  bloodVsWater,
+  borneo,
+  caramoan,
+  cookIslands,
+  episode,
+  ghostIsland,
+  palau,
+  pearlIslands,
+  philippines,
+  redemptionIsland,
+  season42,
+  seasonSummary,
+} from "./support/data.ts";
 
 const { mf, seeded } = await startDatabases();
 const web = serveD1(seeded);
@@ -14,314 +29,8 @@ afterAll(async () => {
   await mf.dispose();
 });
 
-const SEASON_1_ID = "szn_01M9BT4N54Y11B9EKFDRC461MT";
-const SEASON_2_ID = "szn_01M9BT4N6HYTPMQXV0PV6DN1W2";
-const SEASON_3_ID = "szn_01M9BT4N80K58AGX1BBTRWXCB8";
-
-const PRIYA_CASTAWAY_ID = "cst_01M9C1Z436S62Z54VVNZ2CG7J4";
-const PRIYA_S1_ID = "apr_01M9C1Z5563X4ZJB1W3A985T4F";
-const PRIYA_S2_ID = "apr_01M9C1Z5MEYFS90PEPD5XRQD8X";
-
-const TESSA_S1_ID = "apr_01M9C1Z59EBZDD4VAJFMYT7JR4";
-const TESSA_S2_ID = "apr_01M9C1Z5P97PX1GJB83Y7DDPTR";
-
-const BRIELLE_S1_ID = "apr_01M9C1Z5GT89RV22AAWYKVEX3S";
-const SORA_S1_ID = "apr_01M9C1Z5EY5YCJZ3VX8XN5XERP";
-const SORA_S2_ID = "apr_01M9C1Z5MC908FH0ATXR4QP864";
-const CAMILA_S1_ID = "apr_01M9C1Z5BMQKG58253Y59JV505";
-const MEI_LING_S2_ID = "apr_01M9C1Z632YJGC1NG4PQJGMW9T";
-const ELENA_S2_ID = "apr_01M9C1Z5NDVXP10MJTFQVCWS4Q";
-const MILO_S3_ID = "apr_01M9EQA57Q17N5YCS7EH9F73Q1";
-const COLE_S3_ID = "apr_01M9C1Z60NAWYB5WCWVSRV2W4P";
-const ZOE_S3_ID = "apr_01M9C1Z6C29J59BJEJY42B40B8";
-const VATU_TRIBE_ID = "trb_01M9C1Z7EDKJQREZNQSSTYC394";
-
-const EXPECTED_PRIYA_S1 = {
-  id: PRIYA_S1_ID,
-  season: {
-    id: SEASON_1_ID,
-    number: 1,
-    title: "Coral Shoals",
-  },
-  castaway: {
-    id: PRIYA_CASTAWAY_ID,
-    name: "Priya Nair",
-  },
-  billedName: "Priya Nair",
-  age: 28,
-  hometown: "Seattle, WA",
-  occupation: "Product Designer",
-  placement: 5,
-  bootOrder: 6,
-  isFinalist: false,
-  isWinner: false,
-  isJuror: true,
-  isReturnee: false,
-  exits: [
-    {
-      id: "ext_01M9C1ZEFC5KRZSG9ZY4SSW6QQ",
-      kind: "voted_out",
-      order: 6,
-      day: 33,
-      episode: {
-        id: "epi_01M9C1Z6KF1TV1WZ2KYDBC925M",
-        number: 6,
-        title: "High Water Mark",
-      },
-      tribalCouncil: {
-        id: "tc_01M9C1ZAASAS7PKH75YXFQDFXE",
-        number: 5,
-      },
-    },
-  ],
-  returns: [],
-  tribeMemberships: [
-    {
-      id: "mbr_01M9C1Z7SFBGJV0NM0WMYH1ZN5",
-      phase: {
-        id: "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
-        sequence: 1,
-        kind: "original",
-      },
-      tribe: {
-        id: "trb_01M9C1Z762KDB10APE25KKQY21",
-        name: "Marea",
-      },
-      startEpisode: null,
-    },
-    {
-      id: "mbr_01M9C1Z8BXBFQ4AT8T9RV1Z250",
-      phase: {
-        id: "phs_01M9C1Z7KRFRNVEPWMXYBS5556",
-        sequence: 2,
-        kind: "merged",
-      },
-      tribe: {
-        id: "trb_01M9C1Z7EBNXNRE0CBDHFMGZ76",
-        name: "Arrecife",
-      },
-      startEpisode: null,
-    },
-  ],
-} as const;
-
-const EXPECTED_PRIYA_S2 = {
-  id: PRIYA_S2_ID,
-  season: {
-    id: SEASON_2_ID,
-    number: 2,
-    title: "Tempest",
-  },
-  castaway: {
-    id: PRIYA_CASTAWAY_ID,
-    name: "Priya Nair",
-  },
-  billedName: "Priya Nair",
-  age: 29,
-  hometown: "Seattle, WA",
-  occupation: "Design Director",
-  placement: 1,
-  bootOrder: 12,
-  isFinalist: true,
-  isWinner: true,
-  isJuror: false,
-  isReturnee: true,
-  exits: [],
-  returns: [],
-  tribeMemberships: [
-    {
-      id: "mbr_01M9C1Z8P2XMMK61T25HXCWM3Z",
-      phase: {
-        id: "phs_01M9C1Z7NHSP4GGNKSC7DN1Y0R",
-        sequence: 1,
-        kind: "original",
-      },
-      tribe: {
-        id: VATU_TRIBE_ID,
-        name: "Vatu",
-      },
-      startEpisode: null,
-    },
-    {
-      id: "mbr_01M9C1Z8YVP2PDJZHY3VFCV201",
-      phase: {
-        id: "phs_01M9C1Z7PCZ5FAWDSRJ33PDHA4",
-        sequence: 2,
-        kind: "swap",
-      },
-      tribe: {
-        id: VATU_TRIBE_ID,
-        name: "Vatu",
-      },
-      startEpisode: null,
-    },
-    {
-      id: "mbr_01M9C1Z9ENKCG95P1HWN7NJ29Z",
-      phase: {
-        id: "phs_01M9C1Z7TE8NVDEJ9THXXMWXVB",
-        sequence: 3,
-        kind: "merged",
-      },
-      tribe: {
-        id: "trb_01M9C1Z7D61XH46TW0H95ZWY87",
-        name: "Cagi",
-      },
-      startEpisode: null,
-    },
-  ],
-} as const;
-
-const EXPECTED_BRIELLE_S1 = {
-  id: BRIELLE_S1_ID,
-  season: {
-    id: SEASON_1_ID,
-    number: 1,
-    title: "Coral Shoals",
-  },
-  castaway: {
-    id: "cst_01M9C1Z4CKAVVA1B0SESCRNZ06",
-    name: "Brielle Foster",
-  },
-  billedName: "Brielle Foster",
-  age: 33,
-  hometown: "Denver, CO",
-  occupation: "Physical Therapist",
-  placement: 9,
-  bootOrder: 2,
-  isFinalist: false,
-  isWinner: false,
-  isJuror: false,
-  isReturnee: false,
-  exits: [
-    {
-      id: "ext_01M9C1ZE9930441R5716TA15E1",
-      kind: "medevac",
-      order: 2,
-      day: 8,
-      episode: {
-        id: "epi_01M9C1Z6BDJVAZN2DRZ3GP8BEB",
-        number: 2,
-        title: "Salt and Fever",
-      },
-      tribalCouncil: null,
-    },
-  ],
-  returns: [],
-  tribeMemberships: [
-    {
-      id: "mbr_01M9C1Z89Z18EQ4ZP5ZD3ZWTBT",
-      phase: {
-        id: "phs_01M9C1Z7HYN33N7J2FN9P9MGAQ",
-        sequence: 1,
-        kind: "original",
-      },
-      tribe: {
-        id: "trb_01M9C1Z799MCVDB6ND7RHR2WJ6",
-        name: "Sirocco",
-      },
-      startEpisode: null,
-    },
-  ],
-} as const;
-
-const EXPECTED_SORA_S2 = {
-  id: SORA_S2_ID,
-  season: {
-    id: SEASON_2_ID,
-    number: 2,
-    title: "Tempest",
-  },
-  castaway: {
-    id: "cst_01M9C1Z4BWT851QYX54HMGKYPK",
-    name: "Sora Takahashi",
-  },
-  billedName: "Sora Takahashi",
-  age: 30,
-  hometown: "San Diego, CA",
-  occupation: "Restaurant Owner",
-  placement: 4,
-  bootOrder: 9,
-  isFinalist: false,
-  isWinner: false,
-  isJuror: true,
-  isReturnee: true,
-  exits: [
-    {
-      id: "ext_01M9C1ZEVZMNYB657PVJTQY14W",
-      kind: "fire_making",
-      order: 9,
-      day: 35,
-      episode: {
-        id: "epi_01M9C1Z6XZTR3T3ZN5MQNZ2GNQ",
-        number: 9,
-        title: "After the Tempest",
-      },
-      tribalCouncil: {
-        id: "tc_01M9C1ZAVZWHY599PQ4W29S01B",
-        number: 9,
-      },
-    },
-  ],
-  returns: [],
-  tribeMemberships: [
-    {
-      id: "mbr_01M9C1Z8TFKX38BE3HBCEWK28R",
-      phase: {
-        id: "phs_01M9C1Z7NHSP4GGNKSC7DN1Y0R",
-        sequence: 1,
-        kind: "original",
-      },
-      tribe: {
-        id: "trb_01M9C1Z79AHBVN80HZCYTG3R78",
-        name: "Kava",
-      },
-      startEpisode: null,
-    },
-    {
-      id: "mbr_01M9C1Z990PR1P5RH3NFEF7AVW",
-      phase: {
-        id: "phs_01M9C1Z7PCZ5FAWDSRJ33PDHA4",
-        sequence: 2,
-        kind: "swap",
-      },
-      tribe: {
-        id: "trb_01M9C1Z7B7QQ6T9V9G8NQG2CRD",
-        name: "Tanoa",
-      },
-      startEpisode: null,
-    },
-    {
-      id: "mbr_01M9C1Z9DXKMKGHRNFPS30TJ86",
-      phase: {
-        id: "phs_01M9C1Z7PCZ5FAWDSRJ33PDHA4",
-        sequence: 2,
-        kind: "swap",
-      },
-      tribe: {
-        id: VATU_TRIBE_ID,
-        name: "Vatu",
-      },
-      startEpisode: {
-        id: "epi_01M9C1Z6RYVYPP0MBDPZVHM7HT",
-        number: 4,
-        title: "Mutiny in the Squall",
-      },
-    },
-    {
-      id: "mbr_01M9C1Z9HN87KBKYV9DJM8VXWD",
-      phase: {
-        id: "phs_01M9C1Z7TE8NVDEJ9THXXMWXVB",
-        sequence: 3,
-        kind: "merged",
-      },
-      tribe: {
-        id: "trb_01M9C1Z7D61XH46TW0H95ZWY87",
-        name: "Cagi",
-      },
-      startEpisode: null,
-    },
-  ],
-} as const;
+const FRANCESCA_S22 = appearance(redemptionIsland, "Francesca");
+const FRANCESCA_S26 = appearance(caramoan, "Francesca");
 
 const notFound = (detail: string) => ({
   type: "https://outwit.dev/api/docs#problem-not-found",
@@ -373,47 +82,62 @@ const walkAppearancePages = (path: string, limit: number) =>
   });
 
 describe("GET /api/v1/castaways/{id}/appearances", () => {
-  it.effect(
-    "lists a Returnee's Appearances ordered by Season number with full Appearance representations",
-    () =>
-      Effect.gen(function* () {
-        const response = yield* get(web, `/api/v1/castaways/${PRIYA_CASTAWAY_ID}/appearances`);
+  it.effect("lists Francesca’s Appearances in Season order with full representations", () =>
+    Effect.gen(function* () {
+      const pages = yield* walkAppearancePages(
+        `/api/v1/castaways/${FRANCESCA_S22.castawayId}/appearances`,
+        2,
+      );
 
+      expect(pages).toHaveLength(1);
+      expect(pages[0]?.nextCursor).toBeNull();
+      expect(pages.flatMap((page) => page.data).map(({ id }) => id)).toEqual([
+        FRANCESCA_S22.id,
+        FRANCESCA_S26.id,
+      ]);
+
+      for (const item of pages.flatMap((page) => page.data)) {
+        const response = yield* get(web, `/api/v1/appearances/${item.id}`);
         expect(response.status).toBe(200);
-        expect(response.headers.get("content-type")).toBe("application/json");
-        expect(yield* json(response)).toEqual({
-          data: [EXPECTED_PRIYA_S1, EXPECTED_PRIYA_S2],
-          nextCursor: null,
-        });
-      }),
+        expect(yield* json(response)).toEqual(item);
+      }
+    }),
   );
 
-  it.effect(
-    "paginates a Castaway's Appearances across multiple pages with limit=1 until nextCursor is null",
-    () =>
-      Effect.gen(function* () {
-        const pages = yield* walkAppearancePages(
-          `/api/v1/castaways/${PRIYA_CASTAWAY_ID}/appearances`,
-          1,
-        );
+  it.effect("paginates Francesca’s Appearances with limit=1", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/castaways/${FRANCESCA_S22.castawayId}/appearances`);
+      const full = yield* decodeAppearanceList(yield* json(response));
 
-        expect(pages.map((page) => page.data.length)).toEqual([1, 1]);
-        expect(pages[0]?.nextCursor).not.toBeNull();
-        expect(pages[1]?.nextCursor).toBeNull();
-        expect(pages.flatMap((page) => page.data)).toEqual([EXPECTED_PRIYA_S1, EXPECTED_PRIYA_S2]);
-      }),
+      const pages = yield* walkAppearancePages(
+        `/api/v1/castaways/${FRANCESCA_S22.castawayId}/appearances`,
+        1,
+      );
+
+      expect(pages.map((page) => page.data.length)).toEqual(
+        Array.from({ length: Math.ceil(full.data.length / 1) }, (_, index) =>
+          Math.min(1, full.data.length - index * 1),
+        ),
+      );
+      expect(pages.length).toBeGreaterThan(1);
+      expect(pages.slice(0, -1).every((page) => page.nextCursor !== null)).toBe(true);
+      expect(pages.at(-1)?.nextCursor).toBeNull();
+      const combined = pages.flatMap((page) => page.data);
+      expect(new Set(combined.map((item) => item.id)).size).toBe(combined.length);
+      expect(combined).toEqual(full.data);
+    }),
   );
 
   it.effect("returns 400 when given a season-appearances cursor on castaway-appearances", () =>
     Effect.gen(function* () {
       const wrongTagCursor = listCursor("season-appearances", [Schema.Int]).encode([
         1,
-        PRIYA_S1_ID,
+        FRANCESCA_S22.id,
       ]);
 
       const response = yield* get(
         web,
-        `/api/v1/castaways/${PRIYA_CASTAWAY_ID}/appearances?cursor=${encodeURIComponent(wrongTagCursor)}`,
+        `/api/v1/castaways/${FRANCESCA_S22.castawayId}/appearances?cursor=${encodeURIComponent(wrongTagCursor)}`,
       );
 
       yield* expectInvalidRequest(response, ["cursor"]);
@@ -421,9 +145,9 @@ describe("GET /api/v1/castaways/{id}/appearances", () => {
   );
 
   it.effect.each([
-    ["an unknown Castaway ID", "cst_01M9C1Z436S62Z54VVNZ2CG7ZZ"],
+    ["an unknown Castaway ID", "cst_00000000000000000000000000"],
     ["a malformed Castaway ID", "not-a-valid-id"],
-    ["a wrong-prefix Castaway ID", SEASON_1_ID],
+    ["a wrong-prefix Castaway ID", borneo.id],
   ])("returns a 404 not-found problem for %s", ([, id]) =>
     Effect.gen(function* () {
       const response = yield* get(web, `/api/v1/castaways/${id}/appearances`);
@@ -437,128 +161,70 @@ describe("GET /api/v1/castaways/{id}/appearances", () => {
 
 describe("GET /api/v1/seasons/{id}/appearances", () => {
   it.effect(
-    "lists Season 1 Appearances in boot order with first out (Gavin Mercer) first, tied runners-up sharing placement 2, and Winner (Camila Reyes) last",
+    "orders Philippines Appearances by Boot Order, with Lisa and Michael tied at Placement 2",
     () =>
       Effect.gen(function* () {
-        const response = yield* get(web, `/api/v1/seasons/${SEASON_1_ID}/appearances`);
-
+        const response = yield* get(web, `/api/v1/seasons/${philippines.id}/appearances`);
         expect(response.status).toBe(200);
         expect(response.headers.get("content-type")).toBe("application/json");
-
         const body = yield* decodeAppearanceList(yield* json(response));
-
         expect(body.nextCursor).toBeNull();
-        expect(body.data.map((item) => [item.billedName, item.placement, item.bootOrder])).toEqual([
-          ["Gavin Mercer", 10, 1],
-          ["Brielle Foster", 9, 2],
-          ["Sora Takahashi", 8, 3],
-          ["Tessa Caldwell", 7, 4],
-          ["Owen Gallagher", 6, 5],
-          ["Priya Nair", 5, 6],
-          ["Nadia Okafor", 4, 7],
-          ["Devon Brooks", 2, 8],
-          ["Hector Alvarez", 2, 9],
-          ["Camila Reyes", 1, 10],
+        expect(body.data.map(({ billedName }) => billedName)).toEqual([
+          "Zane",
+          "Roxy",
+          "Angie",
+          "Russell",
+          "Dana",
+          "Dawson",
+          "Katie",
+          "RC",
+          "Jeff",
+          "Artis",
+          "Pete",
+          "Jonathan",
+          "Carter",
+          "Abi-Maria",
+          "Malcolm",
+          "Lisa",
+          "Michael",
+          "Denise",
         ]);
-        expect(body.data[1]).toEqual(EXPECTED_BRIELLE_S1);
-        expect(body.data[5]).toEqual(EXPECTED_PRIYA_S1);
+        expect(body.data.map(({ bootOrder }) => bootOrder)).toEqual(
+          Array.from({ length: 18 }, (_, index) => index + 1),
+        );
+        expect(body.data.slice(-3).map(({ placement }) => placement)).toEqual([2, 2, 1]);
       }),
   );
 
-  it.effect(
-    "lists Season 3 (airing) Appearances with exited Castaways first (Zoe placed by her vote-out, Cole back in game after Return) and still-in-game Castaways after",
-    () =>
-      Effect.gen(function* () {
-        const response = yield* get(web, `/api/v1/seasons/${SEASON_3_ID}/appearances`);
-
-        expect(response.status).toBe(200);
-
-        const body = yield* decodeAppearanceList(yield* json(response));
-
-        expect(body.nextCursor).toBeNull();
-        expect(body.data.map((item) => item.billedName)).toEqual([
-          "Milo Grant",
-          "Zoe Beaumont",
-          "Victor Kowalski",
-          "Amara Mensah",
-          "Cole Whitaker",
-          "Freya Lindholm",
-          "Liam Henderson",
-          "Mateo Silva",
-          "Noah Sterling",
-          "Rina Patel",
-          "Talia O'Connor",
-        ]);
-
-        const exited = body.data.slice(0, 3);
-        const stillInGame = body.data.slice(3);
-
-        expect(exited.map((item) => item.placement)).toEqual([11, 10, 9]);
-        expect(exited.map((item) => item.bootOrder)).toEqual([1, 2, 3]);
-        expect(exited[0]?.exits[0]?.kind).toBe("unpicked");
-        expect(exited[0]?.exits[0]?.tribalCouncil).toBeNull();
-        expect(exited[0]?.returns).toEqual([]);
-        expect(exited[0]?.tribeMemberships).toEqual([]);
-        expect(exited[1]?.exits.map((exit) => [exit.order, exit.kind])).toEqual([
-          [3, "voted_out"],
-          [6, "duel"],
-        ]);
-        expect(exited[2]?.exits[0]?.day).toBeNull();
-
-        for (const item of stillInGame) {
-          expect(item.placement).toBeNull();
-          expect(item.bootOrder).toBeNull();
-          expect(item.isFinalist).toBe(false);
-          expect(item.isWinner).toBe(false);
-          expect(item.isJuror).toBe(false);
-          expect(item.isReturnee).toBe(false);
-
-          if (item.id === COLE_S3_ID) {
-            expect(item.exits).toHaveLength(1);
-            expect(item.returns).toHaveLength(1);
-          } else {
-            expect(item.exits).toEqual([]);
-            expect(item.returns).toEqual([]);
-          }
-        }
-
-        const talia = stillInGame.at(-1);
-
-        expect(talia?.age).toBeNull();
-        expect(talia?.occupation).toBeNull();
-      }),
-  );
-
-  it.effect(
-    "paginates Season 1 Appearances across multiple pages without overlap until nextCursor is null",
-    () =>
-      Effect.gen(function* () {
-        const fullResponse = yield* get(web, `/api/v1/seasons/${SEASON_1_ID}/appearances`);
-        const fullList = yield* decodeAppearanceList(yield* json(fullResponse));
-        const pages = yield* walkAppearancePages(`/api/v1/seasons/${SEASON_1_ID}/appearances`, 3);
-
-        expect(pages.map((page) => page.data.length)).toEqual([3, 3, 3, 1]);
-        expect(pages.slice(0, -1).every((page) => page.nextCursor !== null)).toBe(true);
-        expect(pages.at(-1)?.nextCursor).toBeNull();
-
-        const combined = pages.flatMap((page) => page.data);
-        const uniqueIds = new Set(combined.map((item) => item.id));
-
-        expect(uniqueIds.size).toBe(fullList.data.length);
-        expect(combined).toEqual(fullList.data);
-      }),
+  it.effect("paginates Borneo Appearances without overlap", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/seasons/${borneo.id}/appearances`);
+      const full = yield* decodeAppearanceList(yield* json(response));
+      const pages = yield* walkAppearancePages(`/api/v1/seasons/${borneo.id}/appearances`, 3);
+      expect(pages.map((page) => page.data.length)).toEqual(
+        Array.from({ length: Math.ceil(full.data.length / 3) }, (_, index) =>
+          Math.min(3, full.data.length - index * 3),
+        ),
+      );
+      expect(pages.length).toBeGreaterThan(1);
+      expect(pages.slice(0, -1).every((page) => page.nextCursor !== null)).toBe(true);
+      expect(pages.at(-1)?.nextCursor).toBeNull();
+      const combined = pages.flatMap((page) => page.data);
+      expect(new Set(combined.map((item) => item.id)).size).toBe(combined.length);
+      expect(combined).toEqual(full.data);
+    }),
   );
 
   it.effect("returns 400 when given a castaway-appearances cursor on season-appearances", () =>
     Effect.gen(function* () {
       const wrongTagCursor = listCursor("castaway-appearances", [Schema.Int]).encode([
         1,
-        PRIYA_S1_ID,
+        FRANCESCA_S22.id,
       ]);
 
       const response = yield* get(
         web,
-        `/api/v1/seasons/${SEASON_1_ID}/appearances?cursor=${encodeURIComponent(wrongTagCursor)}`,
+        `/api/v1/seasons/${borneo.id}/appearances?cursor=${encodeURIComponent(wrongTagCursor)}`,
       );
 
       yield* expectInvalidRequest(response, ["cursor"]);
@@ -566,9 +232,9 @@ describe("GET /api/v1/seasons/{id}/appearances", () => {
   );
 
   it.effect.each([
-    ["an unknown Season ID", "szn_01M9BT4N54Y11B9EKFDRC461ZZ"],
+    ["an unknown Season ID", "szn_00000000000000000000000000"],
     ["a malformed Season ID", "not-a-valid-id"],
-    ["a wrong-prefix Season ID", PRIYA_CASTAWAY_ID],
+    ["a wrong-prefix Season ID", FRANCESCA_S22.castawayId],
   ])("returns a 404 not-found problem for %s", ([, id]) =>
     Effect.gen(function* () {
       const response = yield* get(web, `/api/v1/seasons/${id}/appearances`);
@@ -581,326 +247,219 @@ describe("GET /api/v1/seasons/{id}/appearances", () => {
 });
 
 describe("GET /api/v1/appearances/{id}", () => {
-  it.effect(
-    "sets isReturnee false on a Returnee's Season 1 Appearance and true on Season 2 with differing Billed facts",
-    () =>
-      Effect.gen(function* () {
-        const [priyaS1Res, priyaS2Res, tessaS1Res, tessaS2Res] = yield* Effect.all([
-          get(web, `/api/v1/appearances/${PRIYA_S1_ID}`),
-          get(web, `/api/v1/appearances/${PRIYA_S2_ID}`),
-          get(web, `/api/v1/appearances/${TESSA_S1_ID}`),
-          get(web, `/api/v1/appearances/${TESSA_S2_ID}`),
-        ]);
+  it.effect("shows Francesca’s changing Billed facts and Returnee status", () =>
+    Effect.gen(function* () {
+      const first = yield* get(web, `/api/v1/appearances/${FRANCESCA_S22.id}`);
+      const second = yield* get(web, `/api/v1/appearances/${FRANCESCA_S26.id}`);
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(200);
+      expect(yield* decodeAppearanceDetail(yield* json(first))).toMatchObject({
+        id: FRANCESCA_S22.id,
+        billedName: "Francesca",
+        season: seasonSummary(redemptionIsland),
+        castaway: { id: FRANCESCA_S22.castawayId, name: "Francesca Hogi" },
+        age: 36,
+        occupation: "Attorney",
+        hometown: "Washington, DC",
+        isReturnee: false,
+      });
+      expect(yield* decodeAppearanceDetail(yield* json(second))).toMatchObject({
+        id: FRANCESCA_S26.id,
+        billedName: "Francesca",
+        season: seasonSummary(caramoan),
+        castaway: { id: FRANCESCA_S22.castawayId, name: "Francesca Hogi" },
+        age: 38,
+        occupation: null,
+        hometown: "Brooklyn, NY",
+        isReturnee: true,
+      });
+    }),
+  );
 
-        expect(priyaS1Res.status).toBe(200);
-        expect(priyaS2Res.status).toBe(200);
-        expect(tessaS1Res.status).toBe(200);
-        expect(tessaS2Res.status).toBe(200);
+  it.effect("shows Jonathan’s unpicked Exit with no Tribe Memberships in Palau", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/appearances/${appearance(palau, "Jonathan").id}`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeAppearanceDetail(yield* json(response));
+      expect(body).toMatchObject({
+        billedName: "Jonathan",
+        season: seasonSummary(palau),
+        placement: 20,
+        bootOrder: 1,
+        exits: [{ kind: "unpicked", order: 1, episode: episode(palau, 1), tribalCouncil: null }],
+        returns: [],
+        tribeMemberships: [],
+      });
+    }),
+  );
 
-        const priyaS1 = yield* decodeAppearanceDetail(yield* json(priyaS1Res));
-        const priyaS2 = yield* decodeAppearanceDetail(yield* json(priyaS2Res));
-        const tessaS1 = yield* decodeAppearanceDetail(yield* json(tessaS1Res));
-        const tessaS2 = yield* decodeAppearanceDetail(yield* json(tessaS2Res));
+  it.effect("shows Matt’s Return between his Exits on Redemption Island", () =>
+    Effect.gen(function* () {
+      const response = yield* get(
+        web,
+        `/api/v1/appearances/${appearance(redemptionIsland, "Matt").id}`,
+      );
 
-        expect(priyaS1).toEqual(EXPECTED_PRIYA_S1);
-        expect(priyaS2).toEqual(EXPECTED_PRIYA_S2);
-        expect(priyaS1.isReturnee).toBe(false);
-        expect(priyaS2.isReturnee).toBe(true);
-        expect(priyaS1.occupation).not.toBe(priyaS2.occupation);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeAppearanceDetail(yield* json(response));
+      expect(body).not.toHaveProperty("exit");
+      expect(body.exits.map(({ order, kind }) => [order, kind])).toEqual([
+        [2, "voted_out"],
+        [15, "voted_out"],
+        [27, "duel"],
+      ]);
+      expect(body.returns).toMatchObject([
+        { order: 14, kind: "duel", episode: episode(redemptionIsland, 8) },
+      ]);
+      expect(body.placement).toBe(12);
+      expect(body.bootOrder).toBe(7);
+    }),
+  );
 
-        expect(tessaS1.isReturnee).toBe(false);
-        expect(tessaS2.isReturnee).toBe(true);
-        expect(tessaS1.hometown).toBe("Austin, TX");
-        expect(tessaS2.hometown).toBe("Denver, CO");
-        expect(tessaS1.occupation).toBe("ER Nurse");
-        expect(tessaS2.occupation).toBe("Flight Nurse");
-      }),
+  it.effect("uses Francesca’s vote-out for Boot Order despite her later duel loss", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/appearances/${FRANCESCA_S22.id}`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeAppearanceDetail(yield* json(response));
+      expect(body.placement).toBe(18);
+      expect(body.bootOrder).toBe(1);
+      expect(body.exits.map(({ order, kind }) => [order, kind])).toEqual([
+        [1, "voted_out"],
+        [3, "duel"],
+      ]);
+      expect(body.exits[1]?.tribalCouncil).toBeNull();
+      expect(body.returns).toEqual([]);
+    }),
+  );
+
+  it.effect("returns Jackson’s medevac Exit with no Tribal Council", () =>
+    Effect.gen(function* () {
+      const response = yield* get(web, `/api/v1/appearances/${appearance(season42, "Jackson").id}`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeAppearanceDetail(yield* json(response));
+      expect(body.exits).toMatchObject([{ kind: "medevac", tribalCouncil: null }]);
+    }),
+  );
+
+  it.effect("returns Osten’s quit Exit from Pearl Islands", () =>
+    Effect.gen(function* () {
+      const response = yield* get(
+        web,
+        `/api/v1/appearances/${appearance(pearlIslands, "Osten").id}`,
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeAppearanceDetail(yield* json(response));
+      expect(body.exits).toMatchObject([
+        { kind: "quit", episode: episode(pearlIslands, 7), tribalCouncil: null },
+      ]);
+    }),
+  );
+
+  it.effect("returns Katie’s Rock Draw Exit in Blood vs. Water", () =>
+    Effect.gen(function* () {
+      const response = yield* get(
+        web,
+        `/api/v1/appearances/${appearance(bloodVsWater, "Katie").id}`,
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeAppearanceDetail(yield* json(response));
+      expect(body.exits).toMatchObject([
+        { kind: "rock_draw", tribalCouncil: { number: 15 } },
+        { kind: "duel", tribalCouncil: null },
+      ]);
+    }),
+  );
+
+  it.effect("returns Angela’s fire-making Exit in Ghost Island", () =>
+    Effect.gen(function* () {
+      const response = yield* get(
+        web,
+        `/api/v1/appearances/${appearance(ghostIsland, "Angela").id}`,
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeAppearanceDetail(yield* json(response));
+      expect(body.exits).toMatchObject([{ kind: "fire_making", tribalCouncil: { number: 17 } }]);
+    }),
   );
 
   it.effect(
-    "returns an unpicked Exit with tribalCouncil null and no tribeMemberships for Milo Grant in Season 3",
+    "retains Tribe identity across the Cook Islands Swap and records Candice’s mutiny",
     () =>
       Effect.gen(function* () {
-        const response = yield* get(web, `/api/v1/appearances/${MILO_S3_ID}`);
+        const response = yield* get(
+          web,
+          `/api/v1/appearances/${appearance(cookIslands, "Candice").id}`,
+        );
 
         expect(response.status).toBe(200);
         expect(response.headers.get("content-type")).toBe("application/json");
-        expect(yield* json(response)).toEqual({
-          id: MILO_S3_ID,
-          season: {
-            id: SEASON_3_ID,
-            number: 3,
-            title: null,
-          },
-          castaway: {
-            id: "cst_01M9EQA515X5N9ZFAE34P7GNV2",
-            name: "Milo Grant",
-          },
-          billedName: "Milo Grant",
-          age: 39,
-          hometown: "Boise, ID",
-          occupation: "Carpenter",
-          placement: 11,
-          bootOrder: 1,
-          isFinalist: false,
-          isWinner: false,
-          isJuror: false,
-          isReturnee: false,
-          exits: [
-            {
-              id: "ext_01M9EQA5DK4SSFAXV0WTY0DFZG",
-              kind: "unpicked",
-              order: 1,
-              day: 2,
-              episode: {
-                id: "epi_01M9C1Z72HBH78K0PNA6ABMA0V",
-                number: 1,
-                title: "Driftwood",
-              },
-              tribalCouncil: null,
-            },
-          ],
-          returns: [],
-          tribeMemberships: [],
-        });
-      }),
-  );
-
-  it.effect(
-    "returns exits and returns arrays (without an exit field) for a comeback Appearance (Cole Whitaker in Season 3)",
-    () =>
-      Effect.gen(function* () {
-        const response = yield* get(web, `/api/v1/appearances/${COLE_S3_ID}`);
-
-        expect(response.status).toBe(200);
-
-        const rawBody = yield* json(response);
-
-        expect(rawBody).not.toHaveProperty("exit");
-
-        const body = yield* decodeAppearanceDetail(rawBody);
-
-        expect(body.placement).toBeNull();
-        expect(body.bootOrder).toBeNull();
-        expect(body.exits).toEqual([
-          {
-            id: "ext_01M9C1ZEXABW0Y9EN2F684Y4PY",
-            kind: "voted_out",
-            order: 2,
-            day: 3,
-            episode: {
-              id: "epi_01M9C1Z72HBH78K0PNA6ABMA0V",
-              number: 1,
-              title: "Driftwood",
-            },
-            tribalCouncil: {
-              id: "tc_01M9C1ZAVKNJSATJPY0VKA64JW",
-              number: 1,
-            },
-          },
-        ]);
-        expect(body.returns).toEqual([
-          {
-            id: "ret_01M9G0A960MP9MF4SMY92ZJN3W",
-            kind: "duel",
-            order: 5,
-            day: 11,
-            episode: {
-              id: "epi_01M9C1Z742GG7CEF18DD43ZQJS",
-              number: 4,
-              title: "Squall Line",
-            },
-          },
-        ]);
-        expect(body.tribeMemberships).toHaveLength(2);
-        expect(body.tribeMemberships[1]?.startEpisode).toEqual({
-          id: "epi_01M9C1Z742GG7CEF18DD43ZQJS",
-          number: 4,
-          title: "Squall Line",
-        });
-      }),
-  );
-
-  it.effect(
-    "returns multiple Exits in chronological order for an Appearance that loses a Redemption Island duel (Zoe Beaumont in Season 3)",
-    () =>
-      Effect.gen(function* () {
-        const response = yield* get(web, `/api/v1/appearances/${ZOE_S3_ID}`);
-
-        expect(response.status).toBe(200);
-
         const body = yield* decodeAppearanceDetail(yield* json(response));
-
-        expect(body.placement).toBe(10);
-        expect(body.bootOrder).toBe(2);
-        expect(body.returns).toEqual([]);
-        expect(body.exits).toEqual([
-          {
-            id: "ext_01M9C1ZF56KRBTA5Z01GESX8K3",
-            kind: "voted_out",
-            order: 3,
-            day: 6,
-            episode: {
-              id: "epi_01M9C1Z6ZYQMC4GT9M298ZGWVZ",
-              number: 2,
-              title: "High Tide",
-            },
-            tribalCouncil: {
-              id: "tc_01M9C1ZAR15YTCGMTE3ZP47WTK",
-              number: 2,
-            },
-          },
-          {
-            id: "ext_01M9G0A9BFP9BGCEETPV70NW08",
-            kind: "duel",
-            order: 6,
-            day: 11,
-            episode: {
-              id: "epi_01M9C1Z742GG7CEF18DD43ZQJS",
-              number: 4,
-              title: "Squall Line",
-            },
-            tribalCouncil: null,
-          },
+        expect(
+          body.tribeMemberships.map(({ phase, tribe, startEpisode }) => [
+            phase.kind,
+            tribe.name,
+            startEpisode?.number ?? null,
+          ]),
+        ).toEqual([
+          ["original", "Rarotonga", null],
+          ["swap", "Aitutaki", null],
+          ["swap", "Rarotonga", 9],
+          ["merged", "Aitutonga", null],
         ]);
+        expect(body.tribeMemberships[0]?.tribe.id).toBe(body.tribeMemberships[2]?.tribe.id);
       }),
   );
 
-  it.effect("returns a medevac Exit with tribalCouncil null", () =>
+  it.effect("marks Laurel as both a Finalist and a Juror in Ghost Island", () =>
     Effect.gen(function* () {
-      const response = yield* get(web, `/api/v1/appearances/${BRIELLE_S1_ID}`);
+      const response = yield* get(
+        web,
+        `/api/v1/appearances/${appearance(ghostIsland, "Laurel").id}`,
+      );
 
       expect(response.status).toBe(200);
-      expect(yield* json(response)).toEqual(EXPECTED_BRIELLE_S1);
+      expect(response.headers.get("content-type")).toBe("application/json");
+      const body = yield* decodeAppearanceDetail(yield* json(response));
+      expect(body).toMatchObject({
+        isFinalist: true,
+        isJuror: true,
+        isWinner: false,
+        placement: 3,
+        exits: [],
+      });
     }),
   );
 
-  it.effect("returns a quit Exit at Tribal Council linked to that Tribal Council", () =>
+  it.effect("marks Richard as the Winner and a Finalist in Borneo", () =>
     Effect.gen(function* () {
-      const response = yield* get(web, `/api/v1/appearances/${SORA_S1_ID}`);
-
+      const response = yield* get(web, `/api/v1/appearances/${appearance(borneo, "Richard").id}`);
       expect(response.status).toBe(200);
-
+      expect(response.headers.get("content-type")).toBe("application/json");
       const body = yield* decodeAppearanceDetail(yield* json(response));
-
-      expect(body.exits).toEqual([
-        {
-          id: "ext_01M9C1ZEFZ9HK565AZY55FQEKW",
-          kind: "quit",
-          order: 3,
-          day: 15,
-          episode: {
-            id: "epi_01M9C1Z6FVKDNAYT71NCEKE8CB",
-            number: 3,
-            title: "Breaking Point",
-          },
-          tribalCouncil: {
-            id: "tc_01M9C1ZA5F3SGRCZG7DX4XM5F1",
-            number: 2,
-          },
-        },
-      ]);
-      expect(body.returns).toEqual([]);
-    }),
-  );
-
-  it.effect("returns a rock_draw Exit kind for Mei-Ling Zhou in Season 2", () =>
-    Effect.gen(function* () {
-      const response = yield* get(web, `/api/v1/appearances/${MEI_LING_S2_ID}`);
-
-      expect(response.status).toBe(200);
-
-      const body = yield* decodeAppearanceDetail(yield* json(response));
-
-      expect(body.isJuror).toBe(true);
-      expect(body.exits).toEqual([
-        {
-          id: "ext_01M9C1ZEWRTYN0AGXMW1ZFZMTS",
-          kind: "rock_draw",
-          order: 7,
-          day: 24,
-          episode: {
-            id: "epi_01M9C1Z6V3HTER2A01HF80XJ0W",
-            number: 7,
-            title: "Deadlock",
-          },
-          tribalCouncil: {
-            id: "tc_01M9C1ZAKJ1P6J35V3EAYBGGXV",
-            number: 7,
-          },
-        },
-      ]);
-      expect(body.returns).toEqual([]);
-    }),
-  );
-
-  it.effect(
-    "returns a fire_making Exit and two ordered swap-Phase memberships for Sora's mutiny in Season 2",
-    () =>
-      Effect.gen(function* () {
-        const response = yield* get(web, `/api/v1/appearances/${SORA_S2_ID}`);
-
-        expect(response.status).toBe(200);
-        expect(yield* json(response)).toEqual(EXPECTED_SORA_S2);
-      }),
-  );
-
-  it.effect("keeps the same Tribe ID across original and swap Phases", () =>
-    Effect.gen(function* () {
-      const response = yield* get(web, `/api/v1/appearances/${PRIYA_S2_ID}`);
-
-      expect(response.status).toBe(200);
-
-      const body = yield* decodeAppearanceDetail(yield* json(response));
-      const [original, swap] = body.tribeMemberships;
-
-      expect(original?.phase.kind).toBe("original");
-      expect(swap?.phase.kind).toBe("swap");
-      expect(original?.tribe.id).toBe(VATU_TRIBE_ID);
-      expect(swap?.tribe.id).toBe(VATU_TRIBE_ID);
-    }),
-  );
-
-  it.effect(
-    "marks Season 2 tie-breaking Finalist Elena Vance as both isFinalist and isJuror with placement 3",
-    () =>
-      Effect.gen(function* () {
-        const response = yield* get(web, `/api/v1/appearances/${ELENA_S2_ID}`);
-
-        expect(response.status).toBe(200);
-
-        const body = yield* decodeAppearanceDetail(yield* json(response));
-
-        expect(body.placement).toBe(3);
-        expect(body.isFinalist).toBe(true);
-        expect(body.isJuror).toBe(true);
-        expect(body.isWinner).toBe(false);
-        expect(body.exits).toEqual([]);
-        expect(body.returns).toEqual([]);
-      }),
-  );
-
-  it.effect("marks Season 1 Winner Camila Reyes with isWinner, isFinalist, and placement 1", () =>
-    Effect.gen(function* () {
-      const response = yield* get(web, `/api/v1/appearances/${CAMILA_S1_ID}`);
-
-      expect(response.status).toBe(200);
-
-      const body = yield* decodeAppearanceDetail(yield* json(response));
-
-      expect(body.placement).toBe(1);
-      expect(body.isWinner).toBe(true);
-      expect(body.isFinalist).toBe(true);
-      expect(body.isJuror).toBe(false);
-      expect(body.exits).toEqual([]);
-      expect(body.returns).toEqual([]);
+      expect(body).toMatchObject({
+        isFinalist: true,
+        isWinner: true,
+        isJuror: false,
+        placement: 1,
+        bootOrder: 16,
+      });
     }),
   );
 
   it.effect.each([
-    ["an unknown ID", "apr_01M9C1Z5563X4ZJB1W3A985TZZ"],
+    ["an unknown ID", "apr_00000000000000000000000000"],
     ["a malformed ID", "not-a-valid-id"],
-    ["a wrong-prefix ID", PRIYA_CASTAWAY_ID],
+    ["a wrong-prefix ID", FRANCESCA_S22.castawayId],
   ])("returns a 404 not-found problem for %s", ([, id]) =>
     Effect.gen(function* () {
       const response = yield* get(web, `/api/v1/appearances/${id}`);

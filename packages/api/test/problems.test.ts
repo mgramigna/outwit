@@ -69,8 +69,8 @@ describe("unsupported methods on existing /api paths", () => {
   it.effect.each([
     ["POST", "/api/v1/seasons"],
     ["DELETE", "/api/v1/seasons"],
-    ["POST", "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT"],
-    ["DELETE", "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT"],
+    ["POST", "/api/v1/seasons/szn_01M9K3HSXMP80ACSF44MX5GPV0"],
+    ["DELETE", "/api/v1/seasons/szn_01M9K3HSXMP80ACSF44MX5GPV0"],
   ] as const)("returns a 405 problem with Allow header for %s %s", ([method, path]) =>
     Effect.gen(function* () {
       const response = yield* request(web, method, path);
@@ -109,9 +109,9 @@ describe("malformed path IDs", () => {
 
   it.effect.each([
     ["/api/v1/seasons/not-a-valid-id", "Season"],
-    ["/api/v1/seasons/cst_01M9C1Z436S62Z54VVNZ2CG7J4/episodes", "Season"],
+    ["/api/v1/seasons/cst_01M9K3HZTBR8H39R25JGDG8T1S/episodes", "Season"],
     ["/api/v1/seasons/szn_bad/final-tribal-council", "Season"],
-    ["/api/v1/castaways/szn_01M9BT4N54Y11B9EKFDRC461MT", "Castaway"],
+    ["/api/v1/castaways/szn_01M9K3HSXMP80ACSF44MX5GPV0", "Castaway"],
     ["/api/v1/castaways/not-a-valid-id/appearances", "Castaway"],
     ["/api/v1/appearances/not-a-valid-id", "Appearance"],
     ["/api/v1/episodes/not-a-valid-id", "Episode"],
@@ -133,7 +133,7 @@ describe("malformed path IDs", () => {
 
 describe("unexpected failures", () => {
   const requestSeason = (failing: WebHandler) =>
-    get(failing, "/api/v1/seasons/szn_01M9BT4N54Y11B9EKFDRC461MT").pipe(
+    get(failing, "/api/v1/seasons/szn_01M9K3HSXMP80ACSF44MX5GPV0").pipe(
       Effect.ensuring(Effect.promise(() => failing.dispose())),
     );
 

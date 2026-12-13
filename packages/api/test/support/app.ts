@@ -1,11 +1,8 @@
 import * as D1Client from "@effect/sql-d1/D1Client";
-import { formatDatasetViolation } from "@outwit/domain";
-import { Effect, Layer, Logger, Result } from "effect";
+import { Effect, Layer, Logger } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { Miniflare } from "miniflare";
 import { readdir, readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { generateSeedSqlFromDir } from "../../scripts/dataset.ts";
 import { AppearanceRepository } from "../../src/appearances/repository.ts";
 import { CastawayRepository } from "../../src/castaways/repository.ts";
 import { EpisodeRepository } from "../../src/episodes/repository.ts";
@@ -59,29 +56,10 @@ export const executeSqlFile = async (db: D1, sql: string) => {
   }
 };
 
-const FIXTURES_DIR = fileURLToPath(new URL("../fixtures", import.meta.url));
+export const scrapedSeedSql = () =>
+  readFile(new URL("../../seed/seed.sql", import.meta.url), "utf8");
 
-let cachedFixtureSeedSql: string | undefined;
-
-// Generates the synthetic API test seed SQL through the same validator/deriver/generator pipeline as `bun run generate`.
-export const fixtureSeedSql = (): string => {
-  if (cachedFixtureSeedSql === undefined) {
-    const generated = generateSeedSqlFromDir(FIXTURES_DIR);
-
-    if (Result.isFailure(generated)) {
-      throw new Error(
-        `Invalid API test fixtures:\n${generated.failure.map(formatDatasetViolation).join("\n")}`,
-      );
-    }
-
-    cachedFixtureSeedSql = generated.success;
-  }
-
-  return cachedFixtureSeedSql;
-};
-
-// Migrations in order, then seed SQL generated from the synthetic test fixtures (or a custom seed).
-const loadSeededDatabase = async (db: D1, seed: string = fixtureSeedSql()) => {
+const loadSeededDatabase = async (db: D1, seed?: string) => {
   const migrations = new URL("../../migrations/", import.meta.url);
   const filenames = (await readdir(migrations)).filter((name) => name.endsWith(".sql")).sort();
 
@@ -89,12 +67,17 @@ const loadSeededDatabase = async (db: D1, seed: string = fixtureSeedSql()) => {
     await executeSqlFile(db, await readFile(new URL(filename, migrations), "utf8"));
   }
 
-  await executeSqlFile(db, seed);
+  const statements = sqlStatements(seed ?? (await scrapedSeedSql()));
+
+  for (let offset = 0; offset < statements.length; offset += 500) {
+    await db.batch(
+      statements.slice(offset, offset + 500).map((statement) => db.prepare(statement)),
+    );
+  }
 };
 
 export interface TestDatabases {
   readonly mf: Miniflare;
-  // Migrations then the synthetic fixture seed (or a caller-supplied seed).
   readonly seeded: D1;
   // No tables at all, so every query fails.
   readonly empty: D1;

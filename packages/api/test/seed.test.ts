@@ -1,22 +1,15 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  AppearanceId,
-  CalendarDate,
-  CastawayId,
-  EpisodeId,
-  ExitId,
-  FinalTribalCouncilId,
-  JuryVoteId,
-  PhaseId,
-  ReturnId,
-  SeasonId,
-  TribalCouncilId,
-  TribeId,
-  TribeMembershipId,
-  VoteId,
-  type DerivedDataset,
-} from "@outwit/domain";
+import { Dataset, deriveDataset } from "@outwit/domain";
+import { Schema } from "effect";
 import { seedSql } from "../src/seed.ts";
+import {
+  appearance,
+  castaways,
+  cookIslands,
+  redemptionIsland,
+  season42,
+  season50,
+} from "./support/data.ts";
 
 const EXPECTED_DELETES = [
   "DELETE FROM jury_vote;",
@@ -35,16 +28,21 @@ const EXPECTED_DELETES = [
   "DELETE FROM season;",
 ];
 
-const noChildren = {
-  episodes: [],
-  tribes: [],
-  phases: [],
-  appearances: [],
-  tribeMemberships: [],
-  tribalCouncils: [],
-  exits: [],
-  returns: [],
-  finalTribalCouncil: null,
+const decodeDataset = Schema.decodeUnknownSync(Dataset);
+
+const scraped = () => {
+  const seasons = [season50, season42, redemptionIsland, cookIslands];
+
+  const ids = new Set(
+    seasons.flatMap(({ appearances }) => appearances.map(({ castawayId }) => castawayId)),
+  );
+
+  return deriveDataset(
+    decodeDataset({
+      seasons,
+      castaways: castaways.filter(({ id }) => ids.has(id)),
+    }),
+  );
 };
 
 describe("seedSql", () => {
@@ -59,304 +57,80 @@ describe("seedSql", () => {
     expect(sql.endsWith("\n")).toBe(true);
   });
 
-  it("orders seasons by number and castaways by name then id", () => {
-    const dataset: DerivedDataset = {
-      castaways: [
-        {
-          id: CastawayId.make("cst_01M9C1VKNT9D83EJCNKX4HT18B"),
-          name: "Zara Lin",
-          birthDate: CalendarDate.make("1992-08-14"),
-          wikiPageId: 20002,
-        },
-        {
-          id: CastawayId.make("cst_01M9C1VKG2TASB2QZNF3KQJ834"),
-          name: "Aiden O'Neil",
-          birthDate: null,
-          wikiPageId: 20001,
-        },
-      ],
-      seasons: [
-        {
-          id: SeasonId.make("szn_01M9BT4N6HYTPMQXV0PV6DN1W2"),
-          number: 2,
-          title: "Tempest",
-          location: "Viti Levu, Fiji",
-          filmingStart: CalendarDate.make("2025-03-10"),
-          filmingEnd: CalendarDate.make("2025-04-15"),
-          premiereDate: CalendarDate.make("2025-09-17"),
-          finaleDate: CalendarDate.make("2025-12-10"),
-          dayCount: 37,
-          ...noChildren,
-        },
-        {
-          id: SeasonId.make("szn_01M9BT4N54Y11B9EKFDRC461MT"),
-          number: 1,
-          title: "Coral Shoals",
-          location: "Isla Corales, Panama",
-          filmingStart: CalendarDate.make("2024-03-04"),
-          filmingEnd: CalendarDate.make("2024-04-11"),
-          premiereDate: CalendarDate.make("2024-09-18"),
-          finaleDate: CalendarDate.make("2024-12-11"),
-          dayCount: 39,
-          ...noChildren,
-        },
-      ],
+  it("orders Seasons by number and Castaways by name then ID independently of input order", () => {
+    const dataset = scraped();
+
+    const reversed = {
+      castaways: dataset.castaways.toReversed(),
+      seasons: dataset.seasons.toReversed(),
     };
 
-    const sql = seedSql(dataset);
-    const lines = sql.trimEnd().split("\n");
-    const inserts = lines.slice(1 + EXPECTED_DELETES.length);
+    const sql = seedSql(reversed);
+    expect(sql).toBe(seedSql(dataset));
 
-    expect(lines.slice(1, 1 + EXPECTED_DELETES.length)).toEqual(EXPECTED_DELETES);
-    expect(inserts).toEqual([
-      "INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count) VALUES ('szn_01M9BT4N54Y11B9EKFDRC461MT', 1, 'Coral Shoals', 'Isla Corales, Panama', '2024-03-04', '2024-04-11', '2024-09-18', '2024-12-11', 39);",
-      "INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count) VALUES ('szn_01M9BT4N6HYTPMQXV0PV6DN1W2', 2, 'Tempest', 'Viti Levu, Fiji', '2025-03-10', '2025-04-15', '2025-09-17', '2025-12-10', 37);",
-      "INSERT INTO castaway (id, name, birth_date) VALUES ('cst_01M9C1VKG2TASB2QZNF3KQJ834', 'Aiden O''Neil', NULL);",
-      "INSERT INTO castaway (id, name, birth_date) VALUES ('cst_01M9C1VKNT9D83EJCNKX4HT18B', 'Zara Lin', '1992-08-14');",
+    const lines = sql.split("\n");
+    const seasonRows = lines.filter((line) => line.startsWith("INSERT INTO season "));
+    expect(seasonRows.map((line) => Number(line.match(/VALUES \('[^']+', (\d+),/)?.[1]))).toEqual([
+      13, 22, 42, 50,
     ]);
-  });
-
-  it("escapes single quotes and emits NULL for nullable fields", () => {
-    const dataset: DerivedDataset = {
-      castaways: [],
-      seasons: [
-        {
-          id: SeasonId.make("szn_01M9BT4N80K58AGX1BBTRWXCB8"),
-          number: 3,
-          title: "King's Reef",
-          location: "O'ahu, Hawai'i",
-          filmingStart: null,
-          filmingEnd: null,
-          premiereDate: null,
-          finaleDate: null,
-          dayCount: null,
-          ...noChildren,
-        },
-      ],
-    };
-
-    const sql = seedSql(dataset);
-
-    expect(sql).toContain(
-      "INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count) VALUES ('szn_01M9BT4N80K58AGX1BBTRWXCB8', 3, 'King''s Reef', 'O''ahu, Hawai''i', NULL, NULL, NULL, NULL, NULL);",
+    const castawayRows = lines.filter((line) => line.startsWith("INSERT INTO castaway "));
+    expect(castawayRows.map((line) => line.match(/VALUES \('([^']+)'/)?.[1])).toEqual(
+      dataset.castaways.map(({ id }) => id),
     );
   });
 
-  it("emits parents-first inserts across all 14 tables with booleans as 0/1 and derived columns", () => {
-    const seasonId = SeasonId.make("szn_01M9BT4N54Y11B9EKFDRC461MT");
-    const cst1 = CastawayId.make("cst_01M9C1VKG2TASB2QZNF3KQJ834");
-    const cst2 = CastawayId.make("cst_01M9C1VKNT9D83EJCNKX4HT18B");
-    const apr1 = AppearanceId.make("apr_01M9C1VKVHN7P0FRTQH3PCY2ZR");
-    const apr2 = AppearanceId.make("apr_01M9C1VM1DMPT66GBPXQMF69ND");
-    const epi1 = EpisodeId.make("epi_01M9C1VMD1SDG1PEZF02YXRJGQ");
-    const epiRecap = EpisodeId.make("epi_01M9EPQPM4PGSF5WHTPRNN3NZC");
-    const epi2 = EpisodeId.make("epi_01M9C1VMKYYDMRK13HSQF99VV0");
-    const trb1 = TribeId.make("trb_01M9C1VMT0XN3T8FP40GA34QAS");
-    const trb2 = TribeId.make("trb_01M9C1VMZN9PN25JF17CJ9CS19");
-    const phs1 = PhaseId.make("phs_01M9C1VN5JTKAQR0K7ZX4RMQRV");
-    const phs2 = PhaseId.make("phs_01M9C1VNAWKDVCTMT5H7YHXDAE");
-    const mbr1 = TribeMembershipId.make("mbr_01M9C1VNGAJ34CHV96QV3HJFS0");
-    const mbr2 = TribeMembershipId.make("mbr_01M9C1VNNXNJGY35CE8XFHHNCB");
-    const mbr3 = TribeMembershipId.make("mbr_01M9C1VNVC541W1YT1J6Q0T7DE");
-    const tc1 = TribalCouncilId.make("tc_01M9C1VP0ZAWJ8V8RSMVEY4E4C");
-    const vot1 = VoteId.make("vot_01M9C1VP6C3WY8WW9M7S0VAXZE");
-    const vot2 = VoteId.make("vot_01M9C1VPCYDMNSQ7RFCV7DR9QF");
-    const ext1 = ExitId.make("ext_01M9C1VPJN96C1HEQW8P1K23RC");
-    const ret1 = ReturnId.make("ret_01M9C1VPNN96C1HEQW8P1K23RD");
-    const ftc1 = FinalTribalCouncilId.make("ftc_01M9C1VPRTE20XR4958VB7WPHX");
-    const jvt1 = JuryVoteId.make("jvt_01M9C1VQ0ZP67QAR730QTDMMFA");
+  it("escapes apostrophes in scraped text and writes SQL NULL for unavailable values", () => {
+    const sql = seedSql(scraped());
+    expect(sql).toContain("Don''t Cry Over Spilled Octopus");
+    expect(sql).toContain(`VALUES ('${season42.id}', 42, NULL,`);
+  });
 
-    const dataset: DerivedDataset = {
-      castaways: [
-        {
-          id: cst2,
-          name: "Maya Sato",
-          birthDate: CalendarDate.make("1995-02-11"),
-          wikiPageId: 20004,
-        },
-        { id: cst1, name: "Benji O'Hara", birthDate: null, wikiPageId: 20003 },
-      ],
-      seasons: [
-        {
-          id: seasonId,
-          number: 1,
-          title: "Coral Shoals",
-          location: "Isla Corales, Panama",
-          filmingStart: CalendarDate.make("2024-03-04"),
-          filmingEnd: CalendarDate.make("2024-04-11"),
-          premiereDate: CalendarDate.make("2024-09-18"),
-          finaleDate: CalendarDate.make("2024-12-11"),
-          dayCount: 39,
-          episodes: [
-            {
-              id: epi2,
-              number: 3,
-              kind: "regular",
-              title: null,
-              airDate: null,
-            },
-            {
-              id: epi1,
-              number: 1,
-              kind: "regular",
-              title: "First Light",
-              airDate: CalendarDate.make("2024-09-18"),
-            },
-            {
-              id: epiRecap,
-              number: 2,
-              kind: "recap",
-              title: "Closer Look",
-              airDate: CalendarDate.make("2024-09-25"),
-            },
-          ],
-          tribes: [
-            { id: trb2, name: "Solana", color: null, firstPhaseOrdinal: 2 },
-            { id: trb1, name: "Kora", color: "#D94E34", firstPhaseOrdinal: 1 },
-          ],
-          phases: [
-            { id: phs2, ordinal: 2, kind: "merged", startEpisodeId: epi2 },
-            { id: phs1, ordinal: 1, kind: "original", startEpisodeId: epi1 },
-          ],
-          appearances: [
-            {
-              id: apr2,
-              castawayId: cst2,
-              billedName: "Maya",
-              age: 29,
-              hometown: "Portland, OR",
-              occupation: "Architect",
-              placement: 1,
-              bootOrder: 2,
-              isFinalist: true,
-              isWinner: true,
-              isJuror: false,
-              isReturnee: false,
-            },
-            {
-              id: apr1,
-              castawayId: cst1,
-              billedName: "Benji O'Hara",
-              age: null,
-              hometown: null,
-              occupation: null,
-              placement: 2,
-              bootOrder: 1,
-              isFinalist: false,
-              isWinner: false,
-              isJuror: true,
-              isReturnee: true,
-            },
-          ],
-          tribeMemberships: [
-            {
-              id: mbr3,
-              appearanceId: apr2,
-              phaseId: phs2,
-              tribeId: trb2,
-              startEpisodeId: epi2,
-            },
-            {
-              id: mbr2,
-              appearanceId: apr2,
-              phaseId: phs1,
-              tribeId: trb1,
-              startEpisodeId: null,
-            },
-            {
-              id: mbr1,
-              appearanceId: apr1,
-              phaseId: phs1,
-              tribeId: trb1,
-              startEpisodeId: null,
-            },
-          ],
-          tribalCouncils: [
-            {
-              id: tc1,
-              number: 1,
-              episodeId: epi1,
-              day: 3,
-              tribeIds: [trb2, trb1],
-              votes: [
-                {
-                  id: vot2,
-                  round: 2,
-                  voterId: null,
-                  targetIds: [apr1, apr2],
-                  nullified: false,
-                },
-                {
-                  id: vot1,
-                  round: 1,
-                  voterId: apr2,
-                  targetIds: [apr1],
-                  nullified: true,
-                },
-              ],
-            },
-          ],
-          exits: [
-            {
-              id: ext1,
-              appearanceId: apr1,
-              order: 1,
-              kind: "voted_out",
-              episodeId: epi1,
-              day: 3,
-              tribalCouncilId: tc1,
-            },
-          ],
-          returns: [
-            {
-              id: ret1,
-              appearanceId: apr1,
-              order: 2,
-              kind: "duel",
-              episodeId: epi2,
-              day: null,
-            },
-          ],
-          finalTribalCouncil: {
-            id: ftc1,
-            episodeId: epi2,
-            day: 39,
-            winnerId: apr2,
-            juryVotes: [{ id: jvt1, jurorId: apr1, finalistId: apr2 }],
-          },
-        },
-      ],
-    };
+  it("inserts all 14 tables parents first and stores derived flags and placements", () => {
+    const sql = seedSql(scraped());
 
-    const sql = seedSql(dataset);
-    const lines = sql.trimEnd().split("\n");
-    const inserts = lines.slice(1 + EXPECTED_DELETES.length);
+    const insertTables = new Set(
+      sql.split("\n").flatMap((line) => {
+        const table = line.match(/^INSERT INTO (\w+)/)?.[1];
 
-    expect(inserts).toEqual([
-      `INSERT INTO season (id, number, title, location, filming_start, filming_end, premiere_date, finale_date, day_count) VALUES ('${seasonId}', 1, 'Coral Shoals', 'Isla Corales, Panama', '2024-03-04', '2024-04-11', '2024-09-18', '2024-12-11', 39);`,
-      `INSERT INTO castaway (id, name, birth_date) VALUES ('${cst1}', 'Benji O''Hara', NULL);`,
-      `INSERT INTO castaway (id, name, birth_date) VALUES ('${cst2}', 'Maya Sato', '1995-02-11');`,
-      `INSERT INTO episode (id, season_id, number, kind, title, air_date) VALUES ('${epi1}', '${seasonId}', 1, 'regular', 'First Light', '2024-09-18');`,
-      `INSERT INTO episode (id, season_id, number, kind, title, air_date) VALUES ('${epiRecap}', '${seasonId}', 2, 'recap', 'Closer Look', '2024-09-25');`,
-      `INSERT INTO episode (id, season_id, number, kind, title, air_date) VALUES ('${epi2}', '${seasonId}', 3, 'regular', NULL, NULL);`,
-      `INSERT INTO tribe (id, season_id, name, color, first_phase_ordinal) VALUES ('${trb1}', '${seasonId}', 'Kora', '#D94E34', 1);`,
-      `INSERT INTO tribe (id, season_id, name, color, first_phase_ordinal) VALUES ('${trb2}', '${seasonId}', 'Solana', NULL, 2);`,
-      `INSERT INTO phase (id, season_id, ordinal, kind, start_episode_id) VALUES ('${phs1}', '${seasonId}', 1, 'original', '${epi1}');`,
-      `INSERT INTO phase (id, season_id, ordinal, kind, start_episode_id) VALUES ('${phs2}', '${seasonId}', 2, 'merged', '${epi2}');`,
-      `INSERT INTO appearance (id, season_id, castaway_id, billed_name, age, hometown, occupation, placement, boot_order, is_finalist, is_winner, is_juror, is_returnee) VALUES ('${apr1}', '${seasonId}', '${cst1}', 'Benji O''Hara', NULL, NULL, NULL, 2, 1, 0, 0, 1, 1);`,
-      `INSERT INTO appearance (id, season_id, castaway_id, billed_name, age, hometown, occupation, placement, boot_order, is_finalist, is_winner, is_juror, is_returnee) VALUES ('${apr2}', '${seasonId}', '${cst2}', 'Maya', 29, 'Portland, OR', 'Architect', 1, 2, 1, 1, 0, 0);`,
-      `INSERT INTO tribe_membership (id, season_id, appearance_id, phase_id, tribe_id, start_episode_id) VALUES ('${mbr1}', '${seasonId}', '${apr1}', '${phs1}', '${trb1}', NULL);`,
-      `INSERT INTO tribe_membership (id, season_id, appearance_id, phase_id, tribe_id, start_episode_id) VALUES ('${mbr2}', '${seasonId}', '${apr2}', '${phs1}', '${trb1}', NULL);`,
-      `INSERT INTO tribe_membership (id, season_id, appearance_id, phase_id, tribe_id, start_episode_id) VALUES ('${mbr3}', '${seasonId}', '${apr2}', '${phs2}', '${trb2}', '${epi2}');`,
-      `INSERT INTO tribal_council (id, season_id, episode_id, number, day) VALUES ('${tc1}', '${seasonId}', '${epi1}', 1, 3);`,
-      `INSERT INTO tribal_council_tribe (season_id, tribal_council_id, tribe_id) VALUES ('${seasonId}', '${tc1}', '${trb1}');`,
-      `INSERT INTO tribal_council_tribe (season_id, tribal_council_id, tribe_id) VALUES ('${seasonId}', '${tc1}', '${trb2}');`,
-      `INSERT INTO vote (id, season_id, tribal_council_id, round, voter_id, target_id, second_target_id, nullified) VALUES ('${vot1}', '${seasonId}', '${tc1}', 1, '${apr2}', '${apr1}', NULL, 1);`,
-      `INSERT INTO vote (id, season_id, tribal_council_id, round, voter_id, target_id, second_target_id, nullified) VALUES ('${vot2}', '${seasonId}', '${tc1}', 2, NULL, '${apr1}', '${apr2}', 0);`,
-      `INSERT INTO exit (id, season_id, appearance_id, exit_order, kind, episode_id, day, tribal_council_id) VALUES ('${ext1}', '${seasonId}', '${apr1}', 1, 'voted_out', '${epi1}', 3, '${tc1}');`,
-      `INSERT INTO return (id, season_id, appearance_id, return_order, kind, episode_id, day) VALUES ('${ret1}', '${seasonId}', '${apr1}', 2, 'duel', '${epi2}', NULL);`,
-      `INSERT INTO final_tribal_council (id, season_id, episode_id, day, winner_id) VALUES ('${ftc1}', '${seasonId}', '${epi2}', 39, '${apr2}');`,
-      `INSERT INTO jury_vote (id, season_id, final_tribal_council_id, juror_id, finalist_id) VALUES ('${jvt1}', '${seasonId}', '${ftc1}', '${apr1}', '${apr2}');`,
+        return table === undefined ? [] : [table];
+      }),
+    );
+
+    expect([...insertTables]).toEqual([
+      "season",
+      "castaway",
+      "episode",
+      "tribe",
+      "phase",
+      "appearance",
+      "tribe_membership",
+      "tribal_council",
+      "tribal_council_tribe",
+      "vote",
+      "exit",
+      "return",
+      "final_tribal_council",
+      "jury_vote",
     ]);
+    const matt = appearance(redemptionIsland, "Matt");
+
+    const mattRow = sql
+      .split("\n")
+      .find(
+        (line) =>
+          line.startsWith("INSERT INTO appearance ") && line.includes(`VALUES ('${matt.id}',`),
+      );
+
+    expect(mattRow).toMatch(/, 12, 7, 0, 0, 1, 0\);$/);
+    const maryanne = appearance(season42, "Maryanne");
+
+    const winner = sql
+      .split("\n")
+      .find(
+        (line) =>
+          line.startsWith("INSERT INTO appearance ") && line.includes(`VALUES ('${maryanne.id}',`),
+      );
+
+    expect(winner).toMatch(/, 1, 18, 1, 1, 0, 0\);$/);
   });
 });

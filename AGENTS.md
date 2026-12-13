@@ -11,7 +11,7 @@ layout as a default, and never justify a design with "the original did it this w
 
 Direction so far:
 
-- Scope is the **HTTP API first**, served from synthetic data. The data scraper comes later; don't build it yet.
+- The **HTTP API** serves the scraped Seasons committed under `data/`.
 - Deployed as a **Cloudflare Worker** via **Alchemy**, on the `outwit.dev` domain (already owned).
 
 ## Workspace

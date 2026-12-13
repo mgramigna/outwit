@@ -16,20 +16,20 @@ const TribesCursor = listCursor("tribes", [PositiveInt, Schema.String]);
 
 describe("listCursor", () => {
   it("roundtrips a single-column sort key cursor as base64url JSON", () => {
-    const token = SeasonsCursor.encode([2, "szn_01M9BT4N6HYTPMQXV0PV6DN1W2"]);
+    const token = SeasonsCursor.encode([2, "szn_01M9K3HTT0ASVSJB9HY1763N1S"]);
     const rawJson = Base64Url.decodeString(token);
 
     expect(Result.isSuccess(rawJson) && JSON.parse(rawJson.success)).toEqual([
       "seasons",
       2,
-      "szn_01M9BT4N6HYTPMQXV0PV6DN1W2",
+      "szn_01M9K3HTT0ASVSJB9HY1763N1S",
     ]);
 
     const decoded = SeasonsCursor.decode(token);
 
     expect(Result.isSuccess(decoded) && decoded.success).toEqual([
       2,
-      "szn_01M9BT4N6HYTPMQXV0PV6DN1W2",
+      "szn_01M9K3HTT0ASVSJB9HY1763N1S",
     ]);
   });
 
