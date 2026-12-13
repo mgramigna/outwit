@@ -12,6 +12,7 @@ import { EpisodeRepository } from "../../src/episodes/repository.ts";
 import { FinalTribalCouncilRepository } from "../../src/final-tribal-councils/repository.ts";
 import { ApiLive, ApiLiveNoDeps, RepositoriesLive, ResponseVersionLive } from "../../src/index.ts";
 import { PhaseRepository } from "../../src/phases/repository.ts";
+import { RankingRepository } from "../../src/rankings/repository.ts";
 import { SeasonRepository } from "../../src/seasons/repository.ts";
 import { TribalCouncilRepository } from "../../src/tribal-councils/repository.ts";
 import { TribeRepository } from "../../src/tribes/repository.ts";
@@ -147,6 +148,7 @@ const unusedRepositories: Layer.Layer<Repositories> = Layer.mergeAll(
   Layer.mock(TribeRepository, {}),
   Layer.mock(PhaseRepository, {}),
   Layer.mock(FinalTribalCouncilRepository, {}),
+  Layer.mock(RankingRepository, {}),
 );
 
 // The production routes over stand-in repositories, e.g. `Layer.mock(SeasonRepository, …)`.

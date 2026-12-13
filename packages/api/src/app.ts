@@ -13,8 +13,10 @@ import { CachingMiddleware } from "./http/caching.ts";
 import { DocsRoutes } from "./http/docs.ts";
 import { ProblemBoundary } from "./http/problem-boundary.ts";
 import { RateLimitLive } from "./http/rate-limit.ts";
+import { McpRoutes } from "./mcp/server.ts";
 import { PhasesHandlers } from "./phases/handlers.ts";
 import { PhaseRepositoryLive } from "./phases/repository.ts";
+import { RankingRepositoryLive } from "./rankings/repository.ts";
 import { SeasonsHandlers } from "./seasons/handlers.ts";
 import { SeasonRepositoryLive } from "./seasons/repository.ts";
 import { TribalCouncilsHandlers } from "./tribal-councils/handlers.ts";
@@ -38,6 +40,7 @@ const Handlers = Layer.mergeAll(
 export const ApiLiveNoDeps = Layer.mergeAll(
   HttpApiBuilder.layer(OutwitApi).pipe(Layer.provide(Handlers)),
   DocsRoutes,
+  McpRoutes,
   ProblemBoundary.pipe(Layer.provide(CachingMiddleware)),
 );
 
@@ -51,6 +54,7 @@ export const RepositoriesLive = Layer.mergeAll(
   TribeRepositoryLive,
   PhaseRepositoryLive,
   FinalTribalCouncilRepositoryLive,
+  RankingRepositoryLive,
 );
 
 // The full app over a SqlClient: what the Worker serves and Seam A tests drive.

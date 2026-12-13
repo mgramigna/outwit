@@ -96,6 +96,11 @@ export const CachingMiddleware = HttpRouter.middleware(
 
         const response = yield* effect;
 
+        // MCP calls are POSTs: their answers depend on a body no cache keys on.
+        if (!conditional) {
+          return HttpServerResponse.setHeader(response, "cache-control", CACHE_CONTROL_ERROR);
+        }
+
         if (response.status === 200) {
           return isWildcard(ifNoneMatch)
             ? notModified()
