@@ -99,10 +99,13 @@ describe("MCP endpoint", () => {
 
       expect(yield* json(response)).toMatchObject({
         result: {
-          tools: ["list_seasons", "get_season", "get_castaway", "get_votes"].map((name) => ({
-            name,
-            annotations: { readOnlyHint: true, openWorldHint: false },
-          })),
+          tools: [
+            "list_seasons",
+            "get_season",
+            "get_castaway",
+            "get_votes",
+            "search_appearances",
+          ].map((name) => ({ name, annotations: { readOnlyHint: true, openWorldHint: false } })),
         },
       });
     }),
@@ -244,6 +247,33 @@ describe("MCP tools", () => {
       expect(councils.every((council) => council.season === 1)).toBe(true);
       expect(votes.length).toBeGreaterThan(0);
       expect(new Set(votes.map((vote) => vote.voter))).toEqual(new Set(["Richard"]));
+    }),
+  );
+
+  it.effect("search_appearances pages with a cursor tied to its filters", () =>
+    Effect.gen(function* () {
+      const Page = Schema.Struct({
+        appearances: Schema.Array(Schema.Struct({ castaway: Schema.String })),
+        nextCursor: Schema.NullOr(Schema.String),
+      });
+
+      const page = (args: JsonObject) =>
+        call("search_appearances", args).pipe(
+          Effect.flatMap((result) => Schema.decodeUnknownEffect(Page)(result.structuredContent)),
+        );
+
+      const first = yield* page({ isFinalist: true, limit: 1 });
+      const second = yield* page({ isFinalist: true, limit: 1, cursor: first.nextCursor });
+
+      expect(first.nextCursor).not.toBeNull();
+      expect(second.appearances).toHaveLength(1);
+      expect(second.appearances).not.toEqual(first.appearances);
+
+      yield* expectToolError(
+        "search_appearances",
+        { isFinalist: false, cursor: first.nextCursor },
+        "other filters",
+      );
     }),
   );
 

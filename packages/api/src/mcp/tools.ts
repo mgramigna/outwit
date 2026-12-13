@@ -3,8 +3,10 @@
 import { CastawayId, ExitKind, PhaseKind, PositiveInt, ReturnKind } from "@outwit/domain";
 import { Context, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
+import { AppearancesCursor } from "../appearances/api.ts";
 
 export const MAX_RESULTS = 100;
+export const DEFAULT_RESULTS = 50;
 
 // Anything the model can fix by calling again. The message is all it sees.
 export class ToolInputError extends Schema.TaggedError<
@@ -16,10 +18,19 @@ export class ToolInputError extends Schema.TaggedError<
 
 const SeasonNumber = PositiveInt.annotate({ description: "Season number, e.g. 45." });
 
+const SeasonNumbers = Schema.Array(PositiveInt)
+  .check(Schema.isMinLength(1))
+  .annotate({ description: "Only these Season numbers. Omit for every Season." });
+
 const CastawayRef = Schema.NonEmptyString.annotate({
   description:
     "A Castaway's name or part of it (ignoring case and accents), or a castawayId from another result. Nicknames may not match: use the real name, or just the surname.",
 });
+
+const Limit = (fallback: number) =>
+  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_RESULTS })).annotate({
+    description: `Maximum results, 1 to ${MAX_RESULTS}. Default ${fallback}.`,
+  });
 
 const NullableInt = Schema.NullOr(PositiveInt);
 const NullableString = Schema.NullOr(Schema.String);
@@ -160,6 +171,41 @@ const GetVotes = Tool.make("get_votes", {
   failure: ToolInputError,
 });
 
+const SearchAppearances = Tool.make("search_appearances", {
+  description:
+    "Find Appearances (one Castaway in one Season) across Seasons by outcome: Winners, Finalists, Jurors, Returnees, a Placement, or how they left. All filters must match. Results run by Season, then first out to Winner. If nextCursor is not null there are more, so don't count the results as a total.",
+  parameters: Schema.Struct({
+    seasons: Schema.optionalKey(SeasonNumbers),
+    isWinner: Schema.optionalKey(Schema.Boolean),
+    isFinalist: Schema.optionalKey(Schema.Boolean),
+    isJuror: Schema.optionalKey(Schema.Boolean),
+    isReturnee: Schema.optionalKey(
+      Schema.Boolean.annotate({ description: "Whether they had played an earlier Season." }),
+    ),
+    placements: Schema.optionalKey(
+      Schema.Array(PositiveInt)
+        .check(Schema.isMinLength(1))
+        .annotate({ description: "Any of these Placements. 1 is the Winner." }),
+    ),
+    exitKinds: Schema.optionalKey(
+      Schema.Array(ExitKind)
+        .check(Schema.isMinLength(1))
+        .annotate({ description: "Any of these ways of leaving." }),
+    ),
+    limit: Schema.optionalKey(Limit(DEFAULT_RESULTS)),
+    cursor: Schema.optionalKey(
+      AppearancesCursor.schema.annotate({
+        description: "nextCursor from the previous call, with the same filters.",
+      }),
+    ),
+  }),
+  success: Schema.Struct({
+    appearances: Schema.Array(AppearanceFacts),
+    nextCursor: NullableString,
+  }),
+  failure: ToolInputError,
+});
+
 // Strict rejects an argument the tool doesn't have; by default a mistyped filter is dropped and the answer
 // looks filtered when it isn't.
 const toolAnnotations = (title: string) =>
@@ -175,4 +221,5 @@ export const SurvivorTools = Toolkit.make(
   GetSeason.annotateMerge(toolAnnotations("Get a Season")),
   GetCastaway.annotateMerge(toolAnnotations("Get a Castaway")),
   GetVotes.annotateMerge(toolAnnotations("Get Tribal Council votes")),
+  SearchAppearances.annotateMerge(toolAnnotations("Search Appearances")),
 );
