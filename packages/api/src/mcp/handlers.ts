@@ -1,6 +1,6 @@
 import { CastawayId, foldForSearch } from "@outwit/domain";
 import { Array as Arr, Effect, Option, Schema } from "effect";
-import type { AppearanceDetail } from "../appearances/api.ts";
+import { type AppearanceDetail, AppearancesCursor } from "../appearances/api.ts";
 import { AppearanceRepository } from "../appearances/repository.ts";
 import type { CastawayDetail } from "../castaways/api.ts";
 import { CastawayRepository } from "../castaways/repository.ts";
@@ -8,13 +8,14 @@ import {
   FinalTribalCouncilLookup,
   FinalTribalCouncilRepository,
 } from "../final-tribal-councils/repository.ts";
+import { fetchPage } from "../http/pagination.ts";
 import type { PhaseDetail } from "../phases/api.ts";
 import { PhaseRepository } from "../phases/repository.ts";
 import type { SeasonDetail } from "../seasons/api.ts";
 import { SeasonRepository } from "../seasons/repository.ts";
 import type { AppearanceSummary } from "../summaries.ts";
 import { TribalCouncilRepository } from "../tribal-councils/repository.ts";
-import { MAX_RESULTS, SurvivorTools, ToolInputError } from "./tools.ts";
+import { DEFAULT_RESULTS, MAX_RESULTS, SurvivorTools, ToolInputError } from "./tools.ts";
 
 // More rows than any one Season or Castaway has, so these lists never need a second page.
 const WHOLE_LIST = 1000;
@@ -280,6 +281,36 @@ export const SurvivorToolHandlers = SurvivorTools.toLayer(
           matchingVotes: shown.reduce((total, council) => total + council.votes.length, 0),
           truncated: found.length > MAX_RESULTS,
           councils: shown,
+        };
+      }),
+
+      search_appearances: Effect.fn("SurvivorTools.search_appearances")(function* ({
+        cursor,
+        exitKinds,
+        limit = DEFAULT_RESULTS,
+        placements,
+        seasons: numbers,
+        ...flags
+      }) {
+        const filters = { ...flags, season: numbers, placement: placements, exitKind: exitKinds };
+
+        const page = yield* fetchPage(
+          AppearancesCursor,
+          { ...filters, limit, cursor },
+          (window) => appearances.list({ ...filters, ...window }).pipe(Effect.orDie),
+          (item) => item.key,
+        ).pipe(
+          Effect.mapError(
+            () =>
+              new ToolInputError({
+                message: "That cursor came from a call with other filters. Start again without it.",
+              }),
+          ),
+        );
+
+        return {
+          appearances: page.data.map((item) => toAppearanceFacts(item.appearance)),
+          nextCursor: page.nextCursor,
         };
       }),
     });
