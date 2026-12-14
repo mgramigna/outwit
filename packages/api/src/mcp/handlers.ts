@@ -1,6 +1,9 @@
-import { Array as Arr, Effect, Option } from "effect";
+import { CastawayId, foldForSearch } from "@outwit/domain";
+import { Array as Arr, Effect, Option, Schema } from "effect";
 import type { AppearanceDetail } from "../appearances/api.ts";
 import { AppearanceRepository } from "../appearances/repository.ts";
+import type { CastawayDetail } from "../castaways/api.ts";
+import { CastawayRepository } from "../castaways/repository.ts";
 import {
   FinalTribalCouncilLookup,
   FinalTribalCouncilRepository,
@@ -11,8 +14,12 @@ import type { SeasonDetail } from "../seasons/api.ts";
 import { SeasonRepository } from "../seasons/repository.ts";
 import { SurvivorTools, ToolInputError } from "./tools.ts";
 
-// More rows than any one Season has, so these lists never need a second page.
+// More rows than any one Season or Castaway has, so these lists never need a second page.
 const WHOLE_LIST = 1000;
+
+const MAX_CANDIDATES = 10;
+
+const decodeCastawayId = Schema.decodeOption(CastawayId);
 
 const toSeasonFacts = (season: SeasonDetail) => ({
   number: season.number,
@@ -27,6 +34,7 @@ const toSeasonFacts = (season: SeasonDetail) => ({
 const toAppearanceFacts = (appearance: AppearanceDetail) => ({
   season: appearance.season.number,
   castaway: appearance.castaway.name,
+  castawayId: appearance.castaway.id,
   billedName: appearance.billedName,
   placement: appearance.placement,
   age: appearance.age,
@@ -62,11 +70,15 @@ const toPhaseFacts = (phase: PhaseDetail) => ({
   ),
 });
 
+const describeCandidate = ({ appearances, name }: CastawayDetail) =>
+  `${name} (${appearances.map(({ season }) => `S${season.number}`).join(", ")})`;
+
 // A failed query is the server's fault and nothing a model can act on, so it becomes a defect: McpServer logs
 // it and answers with a generic internal error.
 export const SurvivorToolHandlers = SurvivorTools.toLayer(
   Effect.gen(function* () {
     const seasons = yield* SeasonRepository;
+    const castaways = yield* CastawayRepository;
     const appearances = yield* AppearanceRepository;
     const phases = yield* PhaseRepository;
     const finals = yield* FinalTribalCouncilRepository;
@@ -88,6 +100,50 @@ export const SurvivorToolHandlers = SurvivorTools.toLayer(
           message: `There is no Season ${number ?? ""} in the dataset. list_seasons shows every Season.`,
         }))
       );
+    });
+
+    const findCastaway = Effect.fn("SurvivorTools.findCastaway")(function* (ref: string) {
+      const notFound = () =>
+        new ToolInputError({
+          message: `No Castaway matches "${ref}". Names are real names rather than nicknames; try the surname alone.`,
+        });
+
+      const id = decodeCastawayId(ref);
+
+      if (Option.isSome(id)) {
+        return yield* castaways
+          .findById(id.value)
+          .pipe(Effect.orDie, Effect.flatMap(Effect.fromOption), Effect.mapError(notFound));
+      }
+
+      const name = foldForSearch(ref).trim();
+
+      if (name === "") {
+        return yield* notFound();
+      }
+
+      const matches = yield* castaways
+        .list({ limit: WHOLE_LIST, order: "asc", name })
+        .pipe(Effect.orDie);
+
+      const exact = matches.filter((match) => foldForSearch(match.name) === name);
+      const [only, ...others] = exact.length > 0 ? exact : matches;
+
+      if (only === undefined) {
+        return yield* notFound();
+      }
+
+      if (others.length > 0) {
+        const candidates = [only, ...others];
+        const shown = candidates.slice(0, MAX_CANDIDATES).map(describeCandidate).join("; ");
+        const hidden = candidates.length - MAX_CANDIDATES;
+
+        return yield* new ToolInputError({
+          message: `"${ref}" matches ${candidates.length} Castaways: ${shown}${hidden > 0 ? `; and ${hidden} more` : ""}. Call again with a full name.`,
+        });
+      }
+
+      return only;
     });
 
     return SurvivorTools.of({
@@ -124,6 +180,27 @@ export const SurvivorToolHandlers = SurvivorTools.toLayer(
                 votedFor: finalist.billedName,
               })),
           }),
+        };
+      }),
+
+      get_castaway: Effect.fn("SurvivorTools.get_castaway")(function* ({ castaway: ref }) {
+        const castaway = yield* findCastaway(ref);
+
+        const items = yield* appearances
+          .listByCastaway({ castawayId: castaway.id, limit: WHOLE_LIST, order: "asc" })
+          .pipe(Effect.orDie);
+
+        return {
+          castaway: castaway.name,
+          castawayId: castaway.id,
+          birthDate: castaway.birthDate,
+          appearances: Option.getOrElse(items, () => []).map(({ appearance }) => ({
+            ...toAppearanceFacts(appearance),
+            tribes: appearance.tribeMemberships.map(({ phase, tribe }) => ({
+              phase: phase.kind,
+              tribe: tribe.name,
+            })),
+          })),
         };
       }),
     });

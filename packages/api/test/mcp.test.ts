@@ -99,7 +99,7 @@ describe("MCP endpoint", () => {
 
       expect(yield* json(response)).toMatchObject({
         result: {
-          tools: ["list_seasons", "get_season"].map((name) => ({
+          tools: ["list_seasons", "get_season", "get_castaway"].map((name) => ({
             name,
             annotations: { readOnlyHint: true, openWorldHint: false },
           })),
@@ -213,7 +213,34 @@ describe("MCP tools", () => {
     }),
   );
 
+  it.effect("get_castaway finds people by part of a name, ignoring case", () =>
+    Effect.gen(function* () {
+      const result = yield* call("get_castaway", { castaway: "HATCH" });
+
+      expect(result.structuredContent).toMatchObject({
+        castaway: "Richard Hatch",
+        appearances: [{ season: 1 }, { season: 8, isReturnee: true }],
+      });
+    }),
+  );
+
   it.effect("explains input the model can fix", () =>
-    expectToolError("get_season", { season: 99 }, "no Season 99"),
+    Effect.gen(function* () {
+      yield* expectToolError("get_season", { season: 99 }, "no Season 99");
+      yield* expectToolError("get_castaway", { castaway: "Boston Rob" }, "surname");
+      yield* expectToolError("get_castaway", { castaway: "an" }, "Call again with a full name");
+    }),
+  );
+});
+
+describe("MCP castaway lookup", () => {
+  it.effect("accepts a castawayId", () =>
+    Effect.gen(function* () {
+      const result = yield* call("get_castaway", {
+        castaway: "cst_01M9K3HSXHX0PJAQTEM0G7W1BK",
+      });
+
+      expect(result.structuredContent).toMatchObject({ castaway: "Richard Hatch" });
+    }),
   );
 });
