@@ -99,7 +99,7 @@ describe("MCP endpoint", () => {
 
       expect(yield* json(response)).toMatchObject({
         result: {
-          tools: ["list_seasons"].map((name) => ({
+          tools: ["list_seasons", "get_season"].map((name) => ({
             name,
             annotations: { readOnlyHint: true, openWorldHint: false },
           })),
@@ -185,5 +185,35 @@ describe("MCP tools", () => {
         winner: "Richard",
       });
     }),
+  );
+
+  it.effect("get_season defaults to the latest Season", () =>
+    Effect.gen(function* () {
+      const result = yield* call("get_season");
+
+      expect(result.structuredContent).toMatchObject({ season: { number: 50 } });
+    }),
+  );
+
+  it.effect("get_season lists the cast from the Winner down, with Tribes and Jury Votes", () =>
+    Effect.gen(function* () {
+      const result = yield* call("get_season", { season: 1 });
+
+      expect(result.structuredContent).toMatchObject({
+        cast: expect.arrayContaining([
+          expect.objectContaining({ castaway: "Richard Hatch", season: 1 }),
+        ]),
+        phases: expect.arrayContaining([expect.objectContaining({ kind: "original" })]),
+        juryVotes: expect.arrayContaining([
+          { juror: expect.any(String), votedFor: expect.any(String) },
+        ]),
+      });
+
+      expect(result.structuredContent).toHaveProperty("cast.0.placement", 1);
+    }),
+  );
+
+  it.effect("explains input the model can fix", () =>
+    expectToolError("get_season", { season: 99 }, "no Season 99"),
   );
 });
