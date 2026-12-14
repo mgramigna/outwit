@@ -105,6 +105,7 @@ describe("MCP endpoint", () => {
             "get_castaway",
             "get_votes",
             "search_appearances",
+            "rank_castaways",
           ].map((name) => ({ name, annotations: { readOnlyHint: true, openWorldHint: false } })),
         },
       });
@@ -274,6 +275,17 @@ describe("MCP tools", () => {
         { isFinalist: false, cursor: first.nextCursor },
         "other filters",
       );
+    }),
+  );
+
+  it.effect("rank_castaways adds up a career, and reports a tie cut off by the limit", () =>
+    Effect.gen(function* () {
+      const result = yield* call("rank_castaways", { stat: "appearances", limit: 1 });
+
+      expect(result.structuredContent).toMatchObject({
+        ranking: [{ rank: 1, castaway: "Cirie Fields", total: 5, seasons: [12, 16, 20, 34, 50] }],
+        tieCutOff: true,
+      });
     }),
   );
 

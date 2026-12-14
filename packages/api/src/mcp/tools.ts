@@ -4,9 +4,11 @@ import { CastawayId, ExitKind, PhaseKind, PositiveInt, ReturnKind } from "@outwi
 import { Context, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { AppearancesCursor } from "../appearances/api.ts";
+import { RankingScope, RankingStat } from "../rankings/repository.ts";
 
 export const MAX_RESULTS = 100;
 export const DEFAULT_RESULTS = 50;
+export const DEFAULT_RANKING_RESULTS = 10;
 
 // Anything the model can fix by calling again. The message is all it sees.
 export class ToolInputError extends Schema.TaggedError<
@@ -206,6 +208,44 @@ const SearchAppearances = Tool.make("search_appearances", {
   failure: ToolInputError,
 });
 
+const RankCastaways = Tool.make("rank_castaways", {
+  description: [
+    "Who has the most of something, counted exactly over the whole dataset. Use it for any 'most' or 'record' question instead of counting other results. Stats:",
+    "- votes_against: Votes cast against them that counted, Revotes included",
+    "- votes_nullified: Votes against them that an idol cancelled",
+    "- votes_cast: Votes they cast, Revotes included, Jury Votes not",
+    "- jury_votes_received: Jury Votes for them to win",
+    "- appearances, finals, wins: Seasons played, finals reached, Seasons won",
+  ].join("\n"),
+  parameters: Schema.Struct({
+    stat: RankingStat,
+    scope: Schema.optionalKey(
+      RankingScope.annotate({
+        description:
+          "career (default) adds up every Season a Castaway played; season ranks single Seasons.",
+      }),
+    ),
+    seasons: Schema.optionalKey(SeasonNumbers),
+    limit: Schema.optionalKey(Limit(DEFAULT_RANKING_RESULTS)),
+  }),
+  success: Schema.Struct({
+    ranking: Schema.Array(
+      Schema.Struct({
+        rank: PositiveInt.annotate({ description: "Ties share a rank." }),
+        castaway: Schema.String,
+        castawayId: CastawayId,
+        total: PositiveInt,
+        seasons: Schema.Array(PositiveInt).annotate({
+          description: "The Seasons that add to the total.",
+        }),
+      }),
+    ),
+    tieCutOff: Schema.Boolean.annotate({
+      description: "True if others tied with the last rank were left out by the limit.",
+    }),
+  }),
+});
+
 // Strict rejects an argument the tool doesn't have; by default a mistyped filter is dropped and the answer
 // looks filtered when it isn't.
 const toolAnnotations = (title: string) =>
@@ -222,4 +262,5 @@ export const SurvivorTools = Toolkit.make(
   GetCastaway.annotateMerge(toolAnnotations("Get a Castaway")),
   GetVotes.annotateMerge(toolAnnotations("Get Tribal Council votes")),
   SearchAppearances.annotateMerge(toolAnnotations("Search Appearances")),
+  RankCastaways.annotateMerge(toolAnnotations("Rank Castaways")),
 );
