@@ -12,7 +12,9 @@ import type { PhaseDetail } from "../phases/api.ts";
 import { PhaseRepository } from "../phases/repository.ts";
 import type { SeasonDetail } from "../seasons/api.ts";
 import { SeasonRepository } from "../seasons/repository.ts";
-import { SurvivorTools, ToolInputError } from "./tools.ts";
+import type { AppearanceSummary } from "../summaries.ts";
+import { TribalCouncilRepository } from "../tribal-councils/repository.ts";
+import { MAX_RESULTS, SurvivorTools, ToolInputError } from "./tools.ts";
 
 // More rows than any one Season or Castaway has, so these lists never need a second page.
 const WHOLE_LIST = 1000;
@@ -81,6 +83,7 @@ export const SurvivorToolHandlers = SurvivorTools.toLayer(
     const castaways = yield* CastawayRepository;
     const appearances = yield* AppearanceRepository;
     const phases = yield* PhaseRepository;
+    const councils = yield* TribalCouncilRepository;
     const finals = yield* FinalTribalCouncilRepository;
 
     const findSeason = Effect.fn("SurvivorTools.findSeason")(function* (
@@ -146,6 +149,11 @@ export const SurvivorToolHandlers = SurvivorTools.toLayer(
       return only;
     });
 
+    const appearanceIdsOf = (ref: string | undefined) =>
+      ref === undefined
+        ? Effect.undefined
+        : Effect.map(findCastaway(ref), (castaway) => castaway.appearances.map(({ id }) => id));
+
     return SurvivorTools.of({
       list_seasons: Effect.fn("SurvivorTools.list_seasons")(function* () {
         const all = yield* seasons.list({ limit: WHOLE_LIST, order: "asc" }).pipe(Effect.orDie);
@@ -201,6 +209,77 @@ export const SurvivorToolHandlers = SurvivorTools.toLayer(
               tribe: tribe.name,
             })),
           })),
+        };
+      }),
+
+      get_votes: Effect.fn("SurvivorTools.get_votes")(function* ({
+        episode,
+        season,
+        target,
+        voter,
+      }) {
+        if (season === undefined && voter === undefined && target === undefined) {
+          return yield* new ToolInputError({ message: "Give a season, a voter or a target." });
+        }
+
+        if (season === undefined && episode !== undefined) {
+          return yield* new ToolInputError({ message: "An episode needs a season." });
+        }
+
+        const [voterIds, targetIds] = yield* Effect.all(
+          [appearanceIdsOf(voter), appearanceIdsOf(target)],
+          { concurrency: "unbounded" },
+        );
+
+        // Without this a Season we don't have would read as a Season with no Votes.
+        if (season !== undefined) {
+          yield* findSeason(season);
+        }
+
+        const found = yield* councils
+          .list({
+            limit: MAX_RESULTS + 1,
+            order: "asc",
+            season: season === undefined ? undefined : [season],
+            episode: episode === undefined ? undefined : [episode],
+            voter: voterIds,
+            target: targetIds,
+          })
+          .pipe(Effect.orDie);
+
+        const includes = (
+          ids: ReadonlyArray<string> | undefined,
+          people: ReadonlyArray<AppearanceSummary>,
+        ) => ids === undefined || people.some(({ id }) => ids.includes(id));
+
+        const shown = found.slice(0, MAX_RESULTS).map((council) => ({
+          season: council.season.number,
+          episode: council.episode.number,
+          episodeTitle: council.episode.title,
+          day: council.day,
+          tribes: council.tribes.map(({ name }) => name),
+          votes: council.votes
+            .filter(
+              (vote) =>
+                includes(voterIds, vote.voter === null ? [] : [vote.voter]) &&
+                includes(targetIds, vote.targets),
+            )
+            .map((vote) => ({
+              round: vote.round,
+              voter: vote.voter?.billedName ?? null,
+              targets: vote.targets.map(({ billedName }) => billedName),
+              nullified: vote.nullified,
+            })),
+          left: council.exits.map(({ appearance, kind }) => ({
+            castaway: appearance.billedName,
+            kind,
+          })),
+        }));
+
+        return {
+          matchingVotes: shown.reduce((total, council) => total + council.votes.length, 0),
+          truncated: found.length > MAX_RESULTS,
+          councils: shown,
         };
       }),
     });

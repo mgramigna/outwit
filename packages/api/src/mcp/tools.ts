@@ -4,6 +4,8 @@ import { CastawayId, ExitKind, PhaseKind, PositiveInt, ReturnKind } from "@outwi
 import { Context, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 
+export const MAX_RESULTS = 100;
+
 // Anything the model can fix by calling again. The message is all it sees.
 export class ToolInputError extends Schema.TaggedError<
   ToolInputError,
@@ -68,7 +70,7 @@ const ListSeasons = Tool.make("list_seasons", {
 
 const GetSeason = Tool.make("get_season", {
   description:
-    "One Season in full: facts, the whole cast by Placement with how each one left, the Tribes in each Phase, and the Jury Votes.",
+    "One Season in full: facts, the whole cast by Placement with how each one left, the Tribes in each Phase, and the Jury Votes. Use get_votes for Tribal Council votes.",
   parameters: Schema.Struct({
     season: Schema.optionalKey(
       SeasonNumber.annotate({ description: "Season number. Omit for the latest Season." }),
@@ -116,6 +118,48 @@ const GetCastaway = Tool.make("get_castaway", {
   failure: ToolInputError,
 });
 
+const GetVotes = Tool.make("get_votes", {
+  description:
+    "Who voted for whom at Tribal Councils, with who left at each. Give a season, a voter, a target, or a mix. With a voter or target, each council lists only the matching Votes; with both, only Votes by that voter against that target. Jury Votes are in get_season.",
+  parameters: Schema.Struct({
+    season: Schema.optionalKey(SeasonNumber),
+    episode: Schema.optionalKey(
+      PositiveInt.annotate({ description: "Episode number. Needs a season." }),
+    ),
+    voter: Schema.optionalKey(CastawayRef),
+    target: Schema.optionalKey(CastawayRef),
+  }),
+  success: Schema.Struct({
+    matchingVotes: Schema.Int.annotate({ description: "Votes listed below, nullified included." }),
+    truncated: Schema.Boolean.annotate({
+      description: `True if more than ${MAX_RESULTS} councils matched and the rest were left out.`,
+    }),
+    councils: Schema.Array(
+      Schema.Struct({
+        season: PositiveInt,
+        episode: PositiveInt,
+        episodeTitle: NullableString,
+        day: NullableInt,
+        tribes: Schema.Array(Schema.String),
+        votes: Schema.Array(
+          Schema.Struct({
+            round: PositiveInt.annotate({ description: "2 or more is a Revote." }),
+            voter: NullableString.annotate({ description: "null if never revealed." }),
+            targets: Schema.Array(Schema.String).annotate({
+              description: "One name, or two for a Double Duo Vote.",
+            }),
+            nullified: Schema.Boolean.annotate({
+              description: "An idol cancelled it, so it didn't count.",
+            }),
+          }),
+        ),
+        left: Schema.Array(Schema.Struct({ castaway: Schema.String, kind: ExitKind })),
+      }),
+    ),
+  }),
+  failure: ToolInputError,
+});
+
 // Strict rejects an argument the tool doesn't have; by default a mistyped filter is dropped and the answer
 // looks filtered when it isn't.
 const toolAnnotations = (title: string) =>
@@ -130,4 +174,5 @@ export const SurvivorTools = Toolkit.make(
   ListSeasons.annotateMerge(toolAnnotations("List Seasons")),
   GetSeason.annotateMerge(toolAnnotations("Get a Season")),
   GetCastaway.annotateMerge(toolAnnotations("Get a Castaway")),
+  GetVotes.annotateMerge(toolAnnotations("Get Tribal Council votes")),
 );
