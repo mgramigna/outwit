@@ -145,13 +145,40 @@ Outwit also serves its data as [Model Context Protocol](https://modelcontextprot
 - **Protocol:** MCP `2026-07-28` only. Earlier versions keep a session on the server, which a Worker can't hold between requests, so a client that only speaks an earlier version fails to connect.
 - **Authentication:** None required
 
-Add it to Claude Code:
+### Connect
 
-```bash
-claude mcp add --transport http outwit https://outwit.dev/api/mcp
+Add it to your client as a remote (Streamable HTTP) server named `outwit`. Many clients read an `mcpServers` entry like this:
+
+```json
+{
+  "mcpServers": {
+    "outwit": {
+      "type": "http",
+      "url": "https://outwit.dev/api/mcp"
+    }
+  }
+}
 ```
 
-Other clients take the same URL as a remote (HTTP) server.
+Or add it from the command line:
+
+```bash
+# Claude Code
+claude mcp add --transport http outwit https://outwit.dev/api/mcp
+
+# pi
+pi mcp add outwit --url https://outwit.dev/api/mcp
+```
+
+Clients we've connected with:
+
+| Client      | Version tested | Works                                                                            |
+| ----------- | -------------- | -------------------------------------------------------------------------------- |
+| Claude Code | 2.1.347        | Yes                                                                              |
+| pi          | 1.10.0         | Yes                                                                              |
+| Codex CLI   | 0.177.3        | No: it opens with an earlier protocol's handshake and doesn't retry `2026-07-28` |
+
+Any other client works if it speaks MCP `2026-07-28`.
 
 ### Tools
 
