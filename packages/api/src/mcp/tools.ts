@@ -4,7 +4,7 @@ import { CastawayId, ExitKind, PhaseKind, PositiveInt, ReturnKind } from "@outwi
 import { Context, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { AppearancesCursor } from "../appearances/api.ts";
-import { RankingScope, RankingStat } from "../rankings/repository.ts";
+import { RankingScope, RankingStat } from "../rankings/api.ts";
 
 export const MAX_RESULTS = 100;
 export const DEFAULT_RESULTS = 50;

@@ -147,7 +147,9 @@ describe("unknown query parameters", () => {
 
       expect(response.status).toBe(400);
       expect(yield* json(response)).toMatchObject({
-        invalidParams: [{ name: "nope", reason: expect.stringContaining("Unknown parameter.") }],
+        invalidParams: expect.arrayContaining([
+          { name: "nope", reason: expect.stringContaining("Unknown parameter.") },
+        ]),
       });
     }),
   );

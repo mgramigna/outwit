@@ -21,6 +21,7 @@ export const LIST_TAGS = [
   "tribes",
   "phases",
   "tribal-councils",
+  "rankings",
 ] as const;
 
 export type ListTag = (typeof LIST_TAGS)[number];

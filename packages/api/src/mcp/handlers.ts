@@ -329,18 +329,19 @@ export const SurvivorToolHandlers = SurvivorTools.toLayer(
         stat,
       }) {
         const rows = yield* rankings
-          .list({ stat, scope, season: numbers, limit: limit + 1 })
+          .list({ stat, scope, season: numbers, limit: limit + 1, order: "asc" })
           .pipe(Effect.orDie);
 
         return {
-          ranking: rows.slice(0, limit).map((row) => ({
-            rank: row.rank,
-            castaway: row.castawayName,
-            castawayId: row.castawayId,
-            total: row.total,
-            seasons: row.seasons,
+          ranking: rows.slice(0, limit).map(({ entry }) => ({
+            rank: entry.rank,
+            castaway: entry.castaway.name,
+            castawayId: entry.castaway.id,
+            total: entry.total,
+            seasons: entry.appearances.map(({ season }) => season.number),
           })),
-          tieCutOff: rows[limit] !== undefined && rows[limit].rank === rows[limit - 1]?.rank,
+          tieCutOff:
+            rows[limit] !== undefined && rows[limit].entry.rank === rows[limit - 1]?.entry.rank,
         };
       }),
     });

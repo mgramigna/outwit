@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { ProblemDetails } from "effect/http";
 import type { OpenApi } from "effect/http-api";
 import { DOCS_PATH, OPENAPI_PATH, SCALAR_VERSION } from "../src/index.ts";
@@ -42,6 +42,7 @@ const EXPECTED_ROUTES: ReadonlyArray<ExpectedRoute> = [
   { path: "/api/v1/seasons/{id}/tribal-councils", method: "get", problems: nestedList },
   { path: "/api/v1/tribal-councils/{id}", method: "get", problems: item },
   { path: "/api/v1/seasons/{id}/final-tribal-council", method: "get", problems: item },
+  { path: "/api/v1/rankings", method: "get", problems: topLevelList },
 ];
 
 // Matches Scalar 1.81.0's heading slugifier (`MY` in @scalar/api-reference):
@@ -344,6 +345,81 @@ describe("GET /api/openapi.json", () => {
         });
       }),
   );
+
+  it.effect("documents /api/v1/rankings stats, scopes, and row schemas", () =>
+    Effect.gen(function* () {
+      const spec = yield* fetchOpenApiSpec;
+
+      const parameters = (spec.paths["/api/v1/rankings"]?.get?.parameters ?? []).filter(
+        (parameter) => parameter.in === "query",
+      );
+
+      const statParam = parameters.find((parameter) => parameter.name === "stat");
+      const scopeParam = parameters.find((parameter) => parameter.name === "scope");
+
+      expect(statParam).toMatchObject({
+        required: true,
+        schema: {
+          enum: [
+            "votes_against",
+            "votes_nullified",
+            "votes_cast",
+            "jury_votes_received",
+            "appearances",
+            "finals",
+            "wins",
+          ],
+          description: expect.any(String),
+        },
+      });
+
+      const { description: statDescription } = yield* Schema.decodeUnknownEffect(
+        Schema.Struct({ description: Schema.String }),
+      )(statParam?.schema);
+
+      for (const detail of [
+        "votes_against",
+        "votes_nullified",
+        "votes_cast",
+        "jury_votes_received",
+        "appearances",
+        "finals",
+        "wins",
+        "Revotes",
+        "Jury Votes",
+        "Double Duo Vote",
+      ]) {
+        expect(statDescription).toContain(detail);
+      }
+
+      expect(scopeParam).toMatchObject({
+        required: false,
+        schema: {
+          enum: ["career", "season"],
+          description: expect.any(String),
+        },
+      });
+
+      expect(spec.components.schemas["RankingEntry"]).toMatchObject({
+        required: expect.arrayContaining(["rank", "total", "castaway", "appearances"]),
+        properties: {
+          castaway: { $ref: "#/components/schemas/CastawaySummary" },
+          appearances: {
+            type: "array",
+            items: { $ref: "#/components/schemas/RankingAppearance" },
+            minItems: 1,
+          },
+        },
+      });
+
+      expect(spec.components.schemas["RankingAppearance"]).toMatchObject({
+        required: expect.arrayContaining(["id", "billedName", "season"]),
+        properties: {
+          season: { $ref: "#/components/schemas/SeasonSummary" },
+        },
+      });
+    }),
+  );
 });
 
 describe("query parameters", () => {
@@ -375,6 +451,7 @@ describe("query parameters", () => {
         "/api/v1/seasons/{id}/phases": list,
         "/api/v1/tribal-councils": [...list, "season", ...councilFilters],
         "/api/v1/seasons/{id}/tribal-councils": [...list, ...councilFilters],
+        "/api/v1/rankings": [...list, "stat", "scope", "season"],
       };
 
       for (const { path } of EXPECTED_ROUTES) {
@@ -387,8 +464,10 @@ describe("query parameters", () => {
           Object.entries(expected).find(([documented]) => documented === path)?.[1] ?? [],
         ]);
 
+        const required = new Set(path === "/api/v1/rankings" ? ["stat"] : []);
+
         for (const parameter of parameters) {
-          expect(parameter.required).toBe(false);
+          expect(parameter.required).toBe(required.has(parameter.name));
           expect(parameter.schema).toMatchObject({ description: expect.any(String) });
         }
       }

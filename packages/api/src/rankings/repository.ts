@@ -1,54 +1,67 @@
 import { CastawayId, PositiveInt } from "@outwit/domain";
 import { Context, Effect, Layer, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { inValues, persistenceError, type PersistenceError } from "../persistence.ts";
+import type { ListWindow } from "../http/pagination.ts";
+import {
+  inValues,
+  keyset,
+  persistenceError,
+  type PersistenceError,
+  SortOrder,
+} from "../persistence.ts";
+import { CastawaySummary } from "../summaries.ts";
+import {
+  RankingAppearance,
+  RankingEntry,
+  RankingScope,
+  RankingStat,
+  type RankingsCursorKey,
+} from "./api.ts";
 
-export const RankingStat = Schema.Literals([
-  "votes_against",
-  "votes_nullified",
-  "votes_cast",
-  "jury_votes_received",
-  "appearances",
-  "finals",
-  "wins",
-]);
+export interface RankingQuery extends ListWindow<RankingsCursorKey> {
+  readonly stat: RankingStat;
+  readonly scope: RankingScope;
+  readonly season?: ReadonlyArray<number> | undefined;
+}
 
-export type RankingStat = typeof RankingStat.Type;
-
-export const RankingScope = Schema.Literals(["career", "season"]);
-
-export type RankingScope = typeof RankingScope.Type;
-
-const RankingRequest = Schema.Struct({
-  stat: RankingStat,
-  scope: RankingScope,
-  season: Schema.optional(Schema.Array(PositiveInt)),
-  limit: PositiveInt,
-});
-
-export interface RankingQuery extends Schema.Schema.Type<typeof RankingRequest> {}
-
-export const RankingRow = Schema.Struct({
-  rank: PositiveInt,
-  total: PositiveInt,
-  castawayId: CastawayId,
-  castawayName: Schema.String,
-  seasons: Schema.fromJsonString(Schema.Array(PositiveInt)),
-});
-
-export interface RankingRow extends Schema.Schema.Type<typeof RankingRow> {}
+export interface RankingListItem {
+  readonly key: RankingsCursorKey;
+  readonly entry: RankingEntry;
+}
 
 export interface RankingRepositoryInterface {
-  // Best first. Castaways with a total of zero are left out.
+  // Best first under `order: "asc"`, reversed under `order: "desc"`. Castaways with a total of zero are left out.
   readonly list: (
     query: RankingQuery,
-  ) => Effect.Effect<ReadonlyArray<RankingRow>, PersistenceError>;
+  ) => Effect.Effect<ReadonlyArray<RankingListItem>, PersistenceError>;
 }
 
 export class RankingRepository extends Context.Service<
   RankingRepository,
   RankingRepositoryInterface
 >()("@outwit/api/RankingRepository") {}
+
+const RankingRequest = Schema.Struct({
+  stat: RankingStat,
+  scope: RankingScope,
+  season: Schema.optional(Schema.Array(PositiveInt)),
+  limit: PositiveInt,
+  order: SortOrder,
+  after: Schema.optional(
+    Schema.Tuple([PositiveInt, Schema.NonEmptyString, PositiveInt, Schema.NonEmptyString]),
+  ),
+});
+
+const RankingRow = Schema.Struct({
+  rank: PositiveInt,
+  total: PositiveInt,
+  castawayId: CastawayId,
+  castawayName: Schema.NonEmptyString,
+  earliestSeason: PositiveInt,
+  appearances: Schema.fromJsonString(Schema.Array(RankingAppearance).check(Schema.isMinLength(1))),
+});
+
+interface RankingRow extends Schema.Schema.Type<typeof RankingRow> {}
 
 // One row per Appearance. Each tally is grouped before it is joined, so the joins touch one row per
 // Appearance and not one per Vote.
@@ -90,34 +103,85 @@ const GROUP_BY: Readonly<Record<RankingScope, string>> = {
   season: "a.id",
 };
 
+const toRankingListItem = (row: RankingRow): RankingListItem => ({
+  key: [row.total, row.castawayName, row.earliestSeason, row.castawayId],
+  entry: RankingEntry.make({
+    rank: row.rank,
+    total: row.total,
+    castaway: CastawaySummary.make({
+      id: row.castawayId,
+      name: row.castawayName,
+    }),
+    appearances: row.appearances,
+  }),
+});
+
 export const RankingRepositoryLive = Layer.effect(
   RankingRepository,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
 
+    // `RANK()` runs over the whole filtered ranking in the CTE before keyset filtering or reversal,
+    // so tied rows keep their shared rank across pages and under `order=desc`. Negating `total`
+    // aligns best-first order with the ascending tie-breaks for one uniform keyset comparison.
     const listRankings = SqlSchema.findAll({
       Request: RankingRequest,
       Result: RankingRow,
-      execute: ({ limit, scope, season, stat }) => sql`
-        SELECT
-          RANK() OVER (ORDER BY SUM(tally.amount) DESC) AS rank,
-          SUM(tally.amount) AS total,
-          c.id AS castawayId,
-          c.name AS castawayName,
-          json_group_array(s.number ORDER BY s.number) AS seasons
-        FROM (${sql.literal(TALLIES[stat])}) AS tally
-        JOIN appearance a ON a.id = tally.appearance_id
-        JOIN castaway c ON c.id = a.castaway_id
-        JOIN season s ON s.id = a.season_id
-        ${season !== undefined ? sql`WHERE ${inValues(sql, "s.number", season)}` : sql``}
-        GROUP BY ${sql.literal(GROUP_BY[scope])}
-        ORDER BY total DESC, c.name, MIN(s.number), c.id
-        LIMIT ${limit}
-      `,
+      execute: ({ after, limit, order, scope, season, stat }) => {
+        const page = keyset(
+          sql,
+          ["sort_total", "castawayName", "earliestSeason", "castawayId"],
+          order,
+        );
+
+        const afterFilter =
+          after !== undefined
+            ? sql`WHERE ${page.after([-after[0], after[1], after[2], after[3]])}`
+            : sql``;
+
+        return sql`
+          WITH ranked AS (
+            SELECT
+              RANK() OVER (ORDER BY SUM(tally.amount) DESC) AS rank,
+              SUM(tally.amount) AS total,
+              -SUM(tally.amount) AS sort_total,
+              c.id AS castawayId,
+              c.name AS castawayName,
+              MIN(s.number) AS earliestSeason,
+              json_group_array(
+                json_object(
+                  'id', a.id,
+                  'billedName', a.billed_name,
+                  'season', json_object('id', s.id, 'number', s.number, 'title', s.title)
+                )
+                ORDER BY s.number
+              ) AS appearances
+            FROM (${sql.literal(TALLIES[stat])}) AS tally
+            JOIN appearance a ON a.id = tally.appearance_id
+            JOIN castaway c ON c.id = a.castaway_id
+            JOIN season s ON s.id = a.season_id
+            ${season !== undefined ? sql`WHERE ${inValues(sql, "s.number", season)}` : sql``}
+            GROUP BY ${sql.literal(GROUP_BY[scope])}
+          )
+          SELECT
+            rank,
+            total,
+            castawayId,
+            castawayName,
+            earliestSeason,
+            appearances
+          FROM ranked
+          ${afterFilter}
+          ORDER BY ${page.orderBy}
+          LIMIT ${limit}
+        `;
+      },
     });
 
     const list = Effect.fn("RankingRepository.list")(function* (query: RankingQuery) {
-      return yield* listRankings(query).pipe(persistenceError("RankingRepository.list"));
+      const rows = yield* listRankings(query).pipe(persistenceError("RankingRepository.list"));
+
+      return rows.map(toRankingListItem);
     });
 
     return RankingRepository.of({ list });
