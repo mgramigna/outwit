@@ -26,6 +26,9 @@ export const EpisodesHandlers = HttpApiBuilder.group(OutwitApi, "episodes", (han
           Effect.map((page) => EpisodeList.make(page)),
         ),
       )
-      .handle("get", ({ params }) => EpisodePathId.find(params.id, episodes.findById));
+      .handle("get", ({ params }) => EpisodePathId.find(params.id, episodes.findById))
+      .handle("gameState", ({ params }) =>
+        EpisodePathId.find(params.id, episodes.findGameStateById),
+      );
   }),
 );

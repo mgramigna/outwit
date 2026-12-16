@@ -5,6 +5,7 @@ import { seedSql } from "../src/seed.ts";
 import {
   appearance,
   castaways,
+  episode,
   cookIslands,
   redemptionIsland,
   season42,
@@ -12,6 +13,7 @@ import {
 } from "./support/data.ts";
 
 const EXPECTED_DELETES = [
+  "DELETE FROM episode_game_state;",
   "DELETE FROM jury_vote;",
   "DELETE FROM final_tribal_council;",
   "DELETE FROM return;",
@@ -85,7 +87,7 @@ describe("seedSql", () => {
     expect(sql).toContain(`VALUES ('${season42.id}', 42, NULL,`);
   });
 
-  it("inserts all 14 tables parents first and stores derived flags and placements", () => {
+  it("inserts all 15 tables parents first and stores derived flags and placements", () => {
     const sql = seedSql(scraped());
 
     const insertTables = new Set(
@@ -111,6 +113,7 @@ describe("seedSql", () => {
       "return",
       "final_tribal_council",
       "jury_vote",
+      "episode_game_state",
     ]);
     const matt = appearance(redemptionIsland, "Matt");
 
@@ -132,5 +135,60 @@ describe("seedSql", () => {
       );
 
     expect(winner).toMatch(/, 1, 18, 1, 1, 0, 0\);$/);
+  });
+
+  it("inserts each Episode's in-game Appearances by Tribe name, NULL Tribe last, independently of input order", () => {
+    const dataset = scraped();
+
+    const shuffled = {
+      castaways: dataset.castaways,
+      seasons: dataset.seasons.map((season) => ({
+        ...season,
+        episodeGameStates: season.episodeGameStates
+          .toReversed()
+          .map((state) => ({ ...state, inGame: state.inGame.toReversed() })),
+      })),
+    };
+
+    const sql = seedSql(dataset);
+    expect(seedSql(shuffled)).toBe(sql);
+
+    const rows = sql
+      .split("\n")
+      .filter((line) => line.startsWith("INSERT INTO episode_game_state "));
+
+    expect(rows).toHaveLength(
+      dataset.seasons.reduce(
+        (total, season) =>
+          total + season.episodeGameStates.reduce((sum, state) => sum + state.inGame.length, 0),
+        0,
+      ),
+    );
+
+    // Lydia was voted out at Season 42's Earn the Merge before joining the merged Tribe, so she has
+    // no Tribe Membership in Episode 6.
+    const lydia = appearance(season42, "Lydia");
+    const sixth = episode(season42, 6);
+    const mergedPhase = season42.phases.find((phase) => phase.kind === "merged");
+
+    const sixthRows = rows.filter((line) => line.includes(`'${sixth.id}'`));
+
+    expect(sixthRows.at(-1)).toBe(
+      `INSERT INTO episode_game_state (season_id, episode_id, phase_id, appearance_id, tribe_id) VALUES ('${season42.id}', '${sixth.id}', '${mergedPhase?.id}', '${lydia.id}', NULL);`,
+    );
+    expect(sixthRows.filter((line) => line.endsWith(", NULL);"))).toHaveLength(1);
+
+    // Redemption Island's premiere rows run Ometepe, then Zapatera.
+    const premiereRows = rows.filter((line) =>
+      line.includes(`'${episode(redemptionIsland, 1).id}'`),
+    );
+
+    const tribeNames = premiereRows.map((line) => {
+      const tribeId = line.match(/, '([^']+)'\);$/)?.[1];
+
+      return redemptionIsland.tribes.find((tribe) => tribe.id === tribeId)?.name;
+    });
+
+    expect(tribeNames).toEqual([...Array(8).fill("Ometepe"), ...Array(9).fill("Zapatera")]);
   });
 });

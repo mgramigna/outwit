@@ -12,6 +12,8 @@ export * from "./episode.ts";
 
 export * from "./final-tribal-council.ts";
 
+export * from "./game-state.ts";
+
 export * from "./ids.ts";
 
 export * from "./primitives.ts";

@@ -93,3 +93,26 @@ export const ReturnSummary = Schema.Struct({
 }).annotate({ identifier: "ReturnSummary" });
 
 export interface ReturnSummary extends Schema.Schema.Type<typeof ReturnSummary> {}
+
+// An Exit or Return embedded under the Appearance it belongs to, so it carries no `appearance`.
+
+export const AppearanceExit = Schema.Struct({
+  id: ExitId,
+  kind: ExitKind,
+  order: PositiveInt,
+  day: Schema.NullOr(PositiveInt),
+  episode: EpisodeSummary,
+  tribalCouncil: Schema.NullOr(TribalCouncilSummary),
+}).annotate({ identifier: "AppearanceExit" });
+
+export interface AppearanceExit extends Schema.Schema.Type<typeof AppearanceExit> {}
+
+export const AppearanceReturn = Schema.Struct({
+  id: ReturnId,
+  kind: ReturnKind,
+  order: PositiveInt,
+  day: Schema.NullOr(PositiveInt),
+  episode: EpisodeSummary,
+}).annotate({ identifier: "AppearanceReturn" });
+
+export interface AppearanceReturn extends Schema.Schema.Type<typeof AppearanceReturn> {}

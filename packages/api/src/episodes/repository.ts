@@ -3,26 +3,41 @@ import {
   CastawayId,
   Episode,
   EpisodeId,
+  ExitId,
+  ExitKind,
+  PhaseId,
+  PhaseKind,
   PositiveInt,
   ReturnId,
   ReturnKind,
   SeasonId,
   TribalCouncilId,
+  TribeId,
 } from "@outwit/domain";
-import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Option, Order, Schema } from "effect";
 import { SqlClient, SqlSchema, type Statement } from "effect/sql";
 import { ExitRepository, ExitRepositoryLive } from "../exits/repository.ts";
 import type { ListWindow } from "../http/pagination.ts";
-import { keyset, SortOrder, persistenceError, type PersistenceError } from "../persistence.ts";
+import { keyset, SortOrder, persistenceError, PersistenceError } from "../persistence.ts";
 import {
+  AppearanceExit,
+  AppearanceReturn,
   AppearanceSummary,
   EpisodeSummary,
   type ExitSummary,
+  PhaseSummary,
   ReturnSummary,
   SeasonSummary,
   TribalCouncilSummary,
+  TribeSummary,
 } from "../summaries.ts";
-import { EpisodeDetail, type EpisodesCursorKey } from "./api.ts";
+import {
+  EpisodeDetail,
+  EpisodeGameState,
+  type EpisodesCursorKey,
+  GameStateInGameEntry,
+  GameStateOutOfGameEntry,
+} from "./api.ts";
 
 export interface EpisodeListQuery extends ListWindow<EpisodesCursorKey> {
   readonly seasonId: SeasonId;
@@ -35,6 +50,9 @@ export interface EpisodeRepositoryInterface {
   readonly findById: (
     id: EpisodeId,
   ) => Effect.Effect<Option.Option<EpisodeDetail>, PersistenceError>;
+  readonly findGameStateById: (
+    id: EpisodeId,
+  ) => Effect.Effect<Option.Option<EpisodeGameState>, PersistenceError>;
 }
 
 export class EpisodeRepository extends Context.Service<
@@ -112,6 +130,94 @@ const toReturnSummary = (row: ReturnSummaryRow): ReturnSummary =>
       title: row.episodeTitle,
     }),
   });
+
+// Every Game State read is bounded by Episode number, so nothing after the Episode is ever selected.
+const SeasonThroughEpisode = Schema.Struct({
+  seasonId: SeasonId,
+  episodeNumber: PositiveInt,
+});
+
+const GameStateInGameRow = Schema.Struct({
+  phaseId: PhaseId,
+  phaseSequence: PositiveInt,
+  phaseKind: PhaseKind,
+  appearanceId: AppearanceId,
+  castawayId: CastawayId,
+  billedName: Schema.String,
+  // `null` when the Appearance has no Tribe Membership in effect (see GameStateInGameEntry.tribe).
+  tribeId: Schema.NullOr(TribeId),
+  tribeName: Schema.NullOr(Schema.String),
+});
+
+const GameStateExitRow = Schema.Struct({
+  id: ExitId,
+  appearanceId: AppearanceId,
+  castawayId: CastawayId,
+  billedName: Schema.String,
+  kind: ExitKind,
+  order: PositiveInt,
+  day: Schema.NullOr(PositiveInt),
+  episodeId: EpisodeId,
+  episodeNumber: PositiveInt,
+  episodeTitle: Schema.NullOr(Schema.String),
+  tribalCouncilId: Schema.NullOr(TribalCouncilId),
+  tribalCouncilNumber: Schema.NullOr(PositiveInt),
+});
+
+interface GameStateExitRow extends Schema.Schema.Type<typeof GameStateExitRow> {}
+
+const GameStateReturnRow = Schema.Struct({
+  id: ReturnId,
+  appearanceId: AppearanceId,
+  kind: ReturnKind,
+  order: PositiveInt,
+  day: Schema.NullOr(PositiveInt),
+  episodeId: EpisodeId,
+  episodeNumber: PositiveInt,
+  episodeTitle: Schema.NullOr(Schema.String),
+});
+
+interface GameStateReturnRow extends Schema.Schema.Type<typeof GameStateReturnRow> {}
+
+const toAppearanceExit = (row: GameStateExitRow): AppearanceExit =>
+  AppearanceExit.make({
+    id: row.id,
+    kind: row.kind,
+    order: row.order,
+    day: row.day,
+    episode: EpisodeSummary.make({
+      id: row.episodeId,
+      number: row.episodeNumber,
+      title: row.episodeTitle,
+    }),
+    tribalCouncil:
+      row.tribalCouncilId !== null && row.tribalCouncilNumber !== null
+        ? TribalCouncilSummary.make({ id: row.tribalCouncilId, number: row.tribalCouncilNumber })
+        : null,
+  });
+
+const toAppearanceReturn = (row: GameStateReturnRow): AppearanceReturn =>
+  AppearanceReturn.make({
+    id: row.id,
+    kind: row.kind,
+    order: row.order,
+    day: row.day,
+    episode: EpisodeSummary.make({
+      id: row.episodeId,
+      number: row.episodeNumber,
+      title: row.episodeTitle,
+    }),
+  });
+
+interface OutOfGameItem {
+  readonly latestExitOrder: number;
+  readonly entry: GameStateOutOfGameEntry;
+}
+
+const byLatestExitOrderThenId = Order.combine(
+  Order.mapInput(Order.Number, (item: OutOfGameItem) => item.latestExitOrder),
+  Order.mapInput(Order.String, (item: OutOfGameItem) => item.entry.appearance.id),
+);
 
 const EpisodeRepositoryLayer = Layer.effect(
   EpisodeRepository,
@@ -225,6 +331,77 @@ const EpisodeRepositoryLayer = Layer.effect(
       `,
     });
 
+    // Reads the import-derived Game State directly (ADR 0004): active Phase, in-game Appearances,
+    // and each one's Tribe. Ordered by Tribe name (no Tribe last), billed name, Appearance ID —
+    // never Boot Order, which would leak who goes next.
+    const listInGame = SqlSchema.findAll({
+      Request: EpisodeId,
+      Result: GameStateInGameRow,
+      execute: (episodeId) => sql`
+        SELECT
+          p.id AS phaseId,
+          p.ordinal AS phaseSequence,
+          p.kind AS phaseKind,
+          a.id AS appearanceId,
+          a.castaway_id AS castawayId,
+          a.billed_name AS billedName,
+          t.id AS tribeId,
+          t.name AS tribeName
+        FROM episode_game_state AS g
+        JOIN phase AS p ON p.id = g.phase_id
+        JOIN appearance AS a ON a.id = g.appearance_id
+        LEFT JOIN tribe AS t ON t.id = g.tribe_id
+        WHERE g.episode_id = ${episodeId}
+        ORDER BY CASE WHEN t.id IS NULL THEN 1 ELSE 0 END, t.name, a.billed_name, a.id
+      `,
+    });
+
+    const listExitsThrough = SqlSchema.findAll({
+      Request: SeasonThroughEpisode,
+      Result: GameStateExitRow,
+      execute: ({ seasonId, episodeNumber }) => sql`
+        SELECT
+          x.id AS id,
+          a.id AS appearanceId,
+          a.castaway_id AS castawayId,
+          a.billed_name AS billedName,
+          x.kind AS kind,
+          x.exit_order AS "order",
+          x.day AS day,
+          e.id AS episodeId,
+          e.number AS episodeNumber,
+          e.title AS episodeTitle,
+          tc.id AS tribalCouncilId,
+          tc.number AS tribalCouncilNumber
+        FROM exit AS x
+        JOIN appearance AS a ON a.id = x.appearance_id
+        JOIN episode AS e ON e.id = x.episode_id
+        LEFT JOIN tribal_council AS tc ON tc.id = x.tribal_council_id
+        WHERE x.season_id = ${seasonId} AND e.number <= ${episodeNumber}
+        ORDER BY x.exit_order, x.id
+      `,
+    });
+
+    const listReturnsThrough = SqlSchema.findAll({
+      Request: SeasonThroughEpisode,
+      Result: GameStateReturnRow,
+      execute: ({ seasonId, episodeNumber }) => sql`
+        SELECT
+          r.id AS id,
+          r.appearance_id AS appearanceId,
+          r.kind AS kind,
+          r.return_order AS "order",
+          r.day AS day,
+          e.id AS episodeId,
+          e.number AS episodeNumber,
+          e.title AS episodeTitle
+        FROM return AS r
+        JOIN episode AS e ON e.id = r.episode_id
+        WHERE r.season_id = ${seasonId} AND e.number <= ${episodeNumber}
+        ORDER BY r.return_order, r.id
+      `,
+    });
+
     const listBySeason = Effect.fn("EpisodeRepository.listBySeason")(function* (
       query: EpisodeListQuery,
     ) {
@@ -309,7 +486,105 @@ const EpisodeRepositoryLayer = Layer.effect(
       );
     });
 
-    return EpisodeRepository.of({ listBySeason, findById });
+    const findGameStateById = Effect.fn("EpisodeRepository.findGameStateById")(function* (
+      id: EpisodeId,
+    ) {
+      const episodeOption = yield* findEpisodeWithSeason(id).pipe(
+        persistenceError("EpisodeRepository.findGameStateById"),
+      );
+
+      if (Option.isNone(episodeOption)) {
+        return Option.none<EpisodeGameState>();
+      }
+
+      const row = episodeOption.value;
+      const through = { seasonId: row.seasonId, episodeNumber: row.number };
+
+      const [inGameRows, exitRows, returnRows] = yield* Effect.all(
+        [listInGame(id), listExitsThrough(through), listReturnsThrough(through)],
+        { concurrency: "unbounded" },
+      ).pipe(persistenceError("EpisodeRepository.findGameStateById"));
+
+      const firstInGame = inGameRows[0];
+
+      if (firstInGame === undefined) {
+        return yield* new PersistenceError({
+          operation: "EpisodeRepository.findGameStateById",
+          cause: new Error(`No Game State rows found for Episode "${id}".`),
+        });
+      }
+
+      const phase = PhaseSummary.make({
+        id: firstInGame.phaseId,
+        sequence: firstInGame.phaseSequence,
+        kind: firstInGame.phaseKind,
+      });
+
+      const exitsByAppearance = Arr.groupBy(exitRows, (exit) => exit.appearanceId);
+      const returnsByAppearance = Arr.groupBy(returnRows, (entry) => entry.appearanceId);
+
+      const exitsOf = (appearanceId: AppearanceId) =>
+        (exitsByAppearance[appearanceId] ?? []).map(toAppearanceExit);
+
+      const returnsOf = (appearanceId: AppearanceId) =>
+        (returnsByAppearance[appearanceId] ?? []).map(toAppearanceReturn);
+
+      const inGame = inGameRows.map((entry) =>
+        GameStateInGameEntry.make({
+          appearance: AppearanceSummary.make({
+            id: entry.appearanceId,
+            castawayId: entry.castawayId,
+            billedName: entry.billedName,
+          }),
+          tribe:
+            entry.tribeId !== null && entry.tribeName !== null
+              ? TribeSummary.make({ id: entry.tribeId, name: entry.tribeName })
+              : null,
+          exits: exitsOf(entry.appearanceId),
+          returns: returnsOf(entry.appearanceId),
+        }),
+      );
+
+      const inGameIds = new Set(inGameRows.map((entry) => entry.appearanceId));
+      const outOfGame: Array<OutOfGameItem> = [];
+
+      for (const exits of Object.values(exitsByAppearance)) {
+        const latest = exits.at(-1);
+
+        if (latest === undefined || inGameIds.has(latest.appearanceId)) {
+          continue;
+        }
+
+        outOfGame.push({
+          latestExitOrder: latest.order,
+          entry: GameStateOutOfGameEntry.make({
+            appearance: AppearanceSummary.make({
+              id: latest.appearanceId,
+              castawayId: latest.castawayId,
+              billedName: latest.billedName,
+            }),
+            exits: exits.map(toAppearanceExit),
+            returns: returnsOf(latest.appearanceId),
+          }),
+        });
+      }
+
+      return Option.some(
+        EpisodeGameState.make({
+          episode: EpisodeSummary.make({ id: row.id, number: row.number, title: row.title }),
+          season: SeasonSummary.make({
+            id: row.seasonId,
+            number: row.seasonNumber,
+            title: row.seasonTitle,
+          }),
+          phase,
+          inGame,
+          outOfGame: outOfGame.toSorted(byLatestExitOrderThenId).map((item) => item.entry),
+        }),
+      );
+    });
+
+    return EpisodeRepository.of({ listBySeason, findById, findGameStateById });
   }),
 );
 

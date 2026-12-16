@@ -507,3 +507,146 @@ describe("0007_multiple_exits_and_returns.sql", () => {
       }),
   );
 });
+
+const PRE_0009_MIGRATIONS = [
+  ...PRE_0007_MIGRATIONS,
+  "0007_multiple_exits_and_returns.sql",
+  "0008_list_filters.sql",
+] as const;
+
+describe("0009_episode_game_state.sql", () => {
+  it.effect(
+    "adds episode_game_state to a populated database with its season index, nullable tribe, primary key and foreign keys",
+    () =>
+      Effect.gen(function* () {
+        const mf = new Miniflare({
+          modules: true,
+          script: "export default { fetch() { return new Response('ok') } }",
+          compatibilityDate: "2026-07-01",
+          d1Databases: ["DB"],
+        });
+
+        yield* Effect.promise(async () => {
+          const db = await mf.getD1Database("DB");
+
+          await db.prepare("PRAGMA foreign_keys = ON").run();
+
+          for (const filename of PRE_0009_MIGRATIONS) {
+            await executeSqlFile(db, await readFile(new URL(filename, MIGRATIONS_DIR), "utf8"));
+          }
+
+          await executeSqlFile(
+            db,
+            `
+              INSERT INTO season (id, number, title) VALUES ('szn_1', 1, 'Migration Test');
+              INSERT INTO episode (id, season_id, number, kind, title) VALUES ('epi_1', 'szn_1', 1, 'regular', 'Premiere');
+              INSERT INTO episode (id, season_id, number, kind, title) VALUES ('epi_2', 'szn_1', 2, 'regular', 'Second');
+              INSERT INTO phase (id, season_id, ordinal, kind, start_episode_id) VALUES ('phs_1', 'szn_1', 1, 'original', 'epi_1');
+              INSERT INTO tribe (id, season_id, name, first_phase_ordinal) VALUES ('trb_1', 'szn_1', 'Tribe', 1);
+              INSERT INTO castaway (id, name) VALUES ('cst_1', 'Castaway 1');
+              INSERT INTO castaway (id, name) VALUES ('cst_2', 'Castaway 2');
+              INSERT INTO appearance (id, season_id, castaway_id, billed_name, placement, boot_order, is_finalist, is_winner, is_juror, is_returnee) VALUES ('apr_1', 'szn_1', 'cst_1', 'Castaway 1', NULL, 1, 0, 0, 0, 0);
+              INSERT INTO appearance (id, season_id, castaway_id, billed_name, placement, boot_order, is_finalist, is_winner, is_juror, is_returnee) VALUES ('apr_2', 'szn_1', 'cst_2', 'Castaway 2', NULL, 2, 0, 0, 0, 0);
+            `,
+          );
+
+          // Apply migration 0009 on top of the populated database.
+          await executeSqlFile(
+            db,
+            await readFile(new URL("0009_episode_game_state.sql", MIGRATIONS_DIR), "utf8"),
+          );
+
+          const indexes = await db
+            .prepare(
+              "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'episode_game_state' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+            )
+            .all();
+
+          expect(indexes.results).toEqual([{ name: "episode_game_state_season" }]);
+
+          const foreignKeys = await db
+            .prepare(
+              'SELECT "from", "table", "to" FROM pragma_foreign_key_list(\'episode_game_state\') ORDER BY "from"',
+            )
+            .all();
+
+          expect(foreignKeys.results).toEqual([
+            { from: "appearance_id", table: "appearance", to: "id" },
+            { from: "episode_id", table: "episode", to: "id" },
+            { from: "phase_id", table: "phase", to: "id" },
+            { from: "season_id", table: "season", to: "id" },
+            { from: "tribe_id", table: "tribe", to: "id" },
+          ]);
+
+          // An in-game Appearance with no Tribe Membership in effect has a NULL tribe.
+          await executeSqlFile(
+            db,
+            `
+              INSERT INTO episode_game_state (season_id, episode_id, phase_id, appearance_id, tribe_id) VALUES ('szn_1', 'epi_1', 'phs_1', 'apr_1', 'trb_1');
+              INSERT INTO episode_game_state (season_id, episode_id, phase_id, appearance_id, tribe_id) VALUES ('szn_1', 'epi_1', 'phs_1', 'apr_2', NULL);
+            `,
+          );
+
+          const rows = await db
+            .prepare(
+              "SELECT season_id, episode_id, phase_id, appearance_id, tribe_id FROM episode_game_state ORDER BY appearance_id",
+            )
+            .all();
+
+          expect(rows.results).toEqual([
+            {
+              season_id: "szn_1",
+              episode_id: "epi_1",
+              phase_id: "phs_1",
+              appearance_id: "apr_1",
+              tribe_id: "trb_1",
+            },
+            {
+              season_id: "szn_1",
+              episode_id: "epi_1",
+              phase_id: "phs_1",
+              appearance_id: "apr_2",
+              tribe_id: null,
+            },
+          ]);
+
+          const fkCheck = await db.prepare("PRAGMA foreign_key_check").all();
+
+          expect(fkCheck.results).toEqual([]);
+
+          // One row per Episode and Appearance.
+          await expect(
+            db
+              .prepare(
+                "INSERT INTO episode_game_state (season_id, episode_id, phase_id, appearance_id, tribe_id) VALUES ('szn_1', 'epi_1', 'phs_1', 'apr_1', NULL)",
+              )
+              .run(),
+          ).rejects.toThrow(/UNIQUE constraint failed/);
+
+          for (const [episodeId, phaseId, appearanceId, tribeId] of [
+            ["epi_missing", "phs_1", "apr_1", null],
+            ["epi_2", "phs_missing", "apr_1", null],
+            ["epi_2", "phs_1", "apr_missing", null],
+            ["epi_2", "phs_1", "apr_1", "trb_missing"],
+          ] as const) {
+            await expect(
+              db
+                .prepare(
+                  "INSERT INTO episode_game_state (season_id, episode_id, phase_id, appearance_id, tribe_id) VALUES ('szn_1', ?, ?, ?, ?)",
+                )
+                .bind(episodeId, phaseId, appearanceId, tribeId)
+                .run(),
+            ).rejects.toThrow(/FOREIGN KEY constraint failed/);
+          }
+
+          await expect(
+            db
+              .prepare(
+                "INSERT INTO episode_game_state (season_id, episode_id, phase_id, appearance_id, tribe_id) VALUES ('szn_missing', 'epi_2', 'phs_1', 'apr_2', NULL)",
+              )
+              .run(),
+          ).rejects.toThrow(/FOREIGN KEY constraint failed/);
+        }).pipe(Effect.ensuring(Effect.promise(() => mf.dispose())));
+      }),
+  );
+});

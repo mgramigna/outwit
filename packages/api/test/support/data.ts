@@ -1,6 +1,7 @@
 import castawayData from "../../../../data/castaways.json" with { type: "json" };
 import borneo from "../../../../data/seasons/1.json" with { type: "json" };
 import palau from "../../../../data/seasons/10.json" with { type: "json" };
+import panama from "../../../../data/seasons/12.json" with { type: "json" };
 import cookIslands from "../../../../data/seasons/13.json" with { type: "json" };
 import australianOutback from "../../../../data/seasons/2.json" with { type: "json" };
 import redemptionIsland from "../../../../data/seasons/22.json" with { type: "json" };
@@ -8,6 +9,7 @@ import philippines from "../../../../data/seasons/25.json" with { type: "json" }
 import caramoan from "../../../../data/seasons/26.json" with { type: "json" };
 import bloodVsWater from "../../../../data/seasons/27.json" with { type: "json" };
 import ghostIsland from "../../../../data/seasons/36.json" with { type: "json" };
+import edgeOfExtinction from "../../../../data/seasons/38.json" with { type: "json" };
 import season42 from "../../../../data/seasons/42.json" with { type: "json" };
 import season50 from "../../../../data/seasons/50.json" with { type: "json" };
 import pearlIslands from "../../../../data/seasons/7.json" with { type: "json" };
@@ -19,8 +21,10 @@ export {
   borneo,
   caramoan,
   cookIslands,
+  edgeOfExtinction,
   ghostIsland,
   palau,
+  panama,
   pearlIslands,
   philippines,
   redemptionIsland,

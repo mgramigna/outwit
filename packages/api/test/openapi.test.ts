@@ -35,6 +35,7 @@ const EXPECTED_ROUTES: ReadonlyArray<ExpectedRoute> = [
   { path: "/api/v1/appearances/{id}", method: "get", problems: item },
   { path: "/api/v1/seasons/{id}/episodes", method: "get", problems: nestedList },
   { path: "/api/v1/episodes/{id}", method: "get", problems: item },
+  { path: "/api/v1/episodes/{id}/game-state", method: "get", problems: item },
   { path: "/api/v1/seasons/{id}/tribes", method: "get", problems: nestedList },
   { path: "/api/v1/tribes/{id}", method: "get", problems: item },
   { path: "/api/v1/seasons/{id}/phases", method: "get", problems: nestedList },
@@ -343,6 +344,73 @@ describe("GET /api/openapi.json", () => {
             },
           },
         });
+      }),
+  );
+
+  it.effect(
+    "documents EpisodeGameState's spoiler safety, fixed orders and null Tribe without outcome fields",
+    () =>
+      Effect.gen(function* () {
+        const spec = yield* fetchOpenApiSpec;
+        const operation = spec.paths["/api/v1/episodes/{id}/game-state"]?.get;
+
+        expect(operation?.description).toContain("without spoilers");
+        expect(operation?.description).toContain("no Exit or Return from a later Episode");
+        expect(operation?.responses[200]?.content?.["application/json"]?.schema).toEqual({
+          $ref: "#/components/schemas/EpisodeGameState",
+        });
+
+        const gameState = spec.components.schemas["EpisodeGameState"];
+
+        expect(gameState).toMatchObject({
+          required: expect.arrayContaining(["episode", "season", "phase", "inGame", "outOfGame"]),
+          description: expect.stringContaining("Placement, Boot Order"),
+          properties: {
+            episode: { $ref: "#/components/schemas/EpisodeSummary" },
+            season: { $ref: "#/components/schemas/SeasonSummary" },
+            phase: { $ref: "#/components/schemas/PhaseSummary" },
+            inGame: {
+              type: "array",
+              items: { $ref: "#/components/schemas/GameStateInGameEntry" },
+              description: expect.stringContaining("ordered by Tribe name (no Tribe last)"),
+            },
+            outOfGame: {
+              type: "array",
+              items: { $ref: "#/components/schemas/GameStateOutOfGameEntry" },
+              description: expect.stringContaining("`order` of its latest Exit"),
+            },
+          },
+        });
+
+        expect(spec.components.schemas["GameStateInGameEntry"]).toMatchObject({
+          required: expect.arrayContaining(["appearance", "tribe", "exits", "returns"]),
+          properties: {
+            appearance: { $ref: "#/components/schemas/AppearanceSummary" },
+            tribe: { description: expect.stringContaining("`null` when") },
+            exits: { items: { $ref: "#/components/schemas/AppearanceExit" } },
+            returns: { items: { $ref: "#/components/schemas/AppearanceReturn" } },
+          },
+        });
+
+        expect(spec.components.schemas["GameStateOutOfGameEntry"]).toMatchObject({
+          required: expect.arrayContaining(["appearance", "exits", "returns"]),
+          properties: {
+            exits: { items: { $ref: "#/components/schemas/AppearanceExit" } },
+            returns: { items: { $ref: "#/components/schemas/AppearanceReturn" } },
+          },
+        });
+
+        for (const name of [
+          "EpisodeGameState",
+          "GameStateInGameEntry",
+          "GameStateOutOfGameEntry",
+        ]) {
+          const properties = Object.keys(spec.components.schemas[name]?.properties ?? {});
+
+          for (const outcome of ["placement", "bootOrder", "isWinner", "isFinalist", "isJuror"]) {
+            expect(properties).not.toContain(outcome);
+          }
+        }
       }),
   );
 
