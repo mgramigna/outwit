@@ -4,6 +4,7 @@ import {
   EpisodeId,
   FinalTribalCouncilId,
   JuryVoteId,
+  NonNegativeInt,
   PositiveInt,
   SeasonId,
 } from "@outwit/domain";
@@ -11,7 +12,7 @@ import { Context, Data, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { PersistenceError, persistenceError } from "../persistence.ts";
 import { AppearanceSummary, EpisodeSummary, SeasonSummary } from "../summaries.ts";
-import { FinalTribalCouncilDetail, JuryVoteDetail } from "./api.ts";
+import { FinalTribalCouncilDetail, FinalTribalCouncilFinalist, JuryVoteDetail } from "./api.ts";
 
 export type FinalTribalCouncilLookup = Data.TaggedEnum<{
   SeasonNotFound: {};
@@ -45,6 +46,25 @@ const SeasonFinalTribalCouncilRow = Schema.Struct({
   winnerCastawayId: Schema.NullOr(CastawayId),
   winnerBilledName: Schema.NullOr(Schema.String),
 });
+
+const FinalistRow = Schema.Struct({
+  appearanceId: AppearanceId,
+  castawayId: CastawayId,
+  billedName: Schema.String,
+  juryVotesReceived: NonNegativeInt,
+});
+
+interface FinalistRow extends Schema.Schema.Type<typeof FinalistRow> {}
+
+const toFinalist = (row: FinalistRow): FinalTribalCouncilFinalist =>
+  FinalTribalCouncilFinalist.make({
+    appearance: AppearanceSummary.make({
+      id: row.appearanceId,
+      castawayId: row.castawayId,
+      billedName: row.billedName,
+    }),
+    juryVotesReceived: row.juryVotesReceived,
+  });
 
 const JuryVoteRow = Schema.Struct({
   id: JuryVoteId,
@@ -103,6 +123,31 @@ export const FinalTribalCouncilRepositoryLive = Layer.effect(
         `,
     });
 
+    // Backed by derived `appearance.is_finalist`, `appearance.placement` and `appearance.boot_order`
+    // (ADR 0004); `UNIQUE (season_id, boot_order)` breaks tied Placements totally. The `LEFT JOIN`
+    // retains zero-vote Finalists and filters `jury_vote` via `jury_vote_season`.
+    const listFinalists = SqlSchema.findAll({
+      Request: SeasonId,
+      Result: FinalistRow,
+      execute: (seasonId) =>
+        sql`
+          SELECT
+            a.id AS appearanceId,
+            a.castaway_id AS castawayId,
+            a.billed_name AS billedName,
+            COALESCE(jv.juryVotesReceived, 0) AS juryVotesReceived
+          FROM appearance a
+          LEFT JOIN (
+            SELECT finalist_id, COUNT(*) AS juryVotesReceived
+            FROM jury_vote
+            WHERE season_id = ${seasonId}
+            GROUP BY finalist_id
+          ) jv ON jv.finalist_id = a.id
+          WHERE a.season_id = ${seasonId} AND a.is_finalist = 1
+          ORDER BY a.placement ASC, a.boot_order DESC
+        `,
+    });
+
     const listJuryVotes = SqlSchema.findAll({
       Request: SeasonId,
       Result: JuryVoteRow,
@@ -127,8 +172,8 @@ export const FinalTribalCouncilRepositoryLive = Layer.effect(
     const findBySeasonId = Effect.fn("FinalTribalCouncilRepository.findBySeasonId")(function* (
       seasonId: SeasonId,
     ) {
-      const [seasonRow, juryVoteRows] = yield* Effect.all(
-        [findSeasonWithFtc(seasonId), listJuryVotes(seasonId)],
+      const [seasonRow, finalistRows, juryVoteRows] = yield* Effect.all(
+        [findSeasonWithFtc(seasonId), listFinalists(seasonId), listJuryVotes(seasonId)],
         { concurrency: "unbounded" },
       ).pipe(persistenceError("FinalTribalCouncilRepository.findBySeasonId"));
 
@@ -176,6 +221,7 @@ export const FinalTribalCouncilRepositoryLive = Layer.effect(
             castawayId: row.winnerCastawayId,
             billedName: row.winnerBilledName,
           }),
+          finalists: finalistRows.map(toFinalist),
           juryVotes: juryVoteRows.map(toJuryVoteDetail),
         }),
       });

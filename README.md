@@ -57,25 +57,25 @@ curl "https://outwit.dev/api/v1/appearances?exitKind=quit,medevac"
 
 All endpoints are `GET` (and `HEAD`) under `https://outwit.dev/api/v1`. Full request and response schemas are documented in the [interactive API reference](https://outwit.dev/api/docs) and [OpenAPI specification](https://outwit.dev/api/openapi.json).
 
-| Endpoint                                   | Filters                                                                              | Description                                                           |
-| ------------------------------------------ | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `GET /v1/seasons`                          | `number`, `title`                                                                    | List seasons                                                          |
-| `GET /v1/seasons/:id`                      |                                                                                      | Get a season                                                          |
-| `GET /v1/castaways`                        | `name`, `isReturnee`                                                                 | List castaways                                                        |
-| `GET /v1/castaways/:id`                    |                                                                                      | Get a castaway and their appearances                                  |
-| `GET /v1/castaways/:id/appearances`        |                                                                                      | List a castaway's appearances across seasons                          |
-| `GET /v1/appearances`                      | `season`, `isWinner`, `isFinalist`, `isJuror`, `isReturnee`, `placement`, `exitKind` | List appearances across every season                                  |
-| `GET /v1/seasons/:id/appearances`          | `isWinner`, `isFinalist`, `isJuror`, `isReturnee`, `placement`, `exitKind`           | List all castaway appearances in a season                             |
-| `GET /v1/appearances/:id`                  |                                                                                      | Get an appearance with placement, exit, and tribe memberships         |
-| `GET /v1/seasons/:id/episodes`             |                                                                                      | List a season's episodes                                              |
-| `GET /v1/episodes/:id`                     |                                                                                      | Get an episode with its tribal councils and exits                     |
-| `GET /v1/seasons/:id/tribes`               |                                                                                      | List a season's tribes                                                |
-| `GET /v1/tribes/:id`                       |                                                                                      | Get a tribe by ID                                                     |
-| `GET /v1/seasons/:id/phases`               |                                                                                      | List a season's tribe phases (original, swaps, merge) and memberships |
-| `GET /v1/tribal-councils`                  | `season`, `episode`, `voter`, `target`, `hasNullifiedVote`, `hasRevote`              | List tribal councils, votes, and exits across every season            |
-| `GET /v1/seasons/:id/tribal-councils`      | `episode`, `voter`, `target`, `hasNullifiedVote`, `hasRevote`                        | List a season's tribal councils, votes, and exits                     |
-| `GET /v1/tribal-councils/:id`              |                                                                                      | Get a tribal council by ID                                            |
-| `GET /v1/seasons/:id/final-tribal-council` |                                                                                      | Get a season's final tribal council, winner, and jury votes           |
+| Endpoint                                   | Filters                                                                              | Description                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `GET /v1/seasons`                          | `number`, `title`                                                                    | List seasons                                                           |
+| `GET /v1/seasons/:id`                      |                                                                                      | Get a season                                                           |
+| `GET /v1/castaways`                        | `name`, `isReturnee`                                                                 | List castaways                                                         |
+| `GET /v1/castaways/:id`                    |                                                                                      | Get a castaway and their appearances                                   |
+| `GET /v1/castaways/:id/appearances`        |                                                                                      | List a castaway's appearances across seasons                           |
+| `GET /v1/appearances`                      | `season`, `isWinner`, `isFinalist`, `isJuror`, `isReturnee`, `placement`, `exitKind` | List appearances across every season                                   |
+| `GET /v1/seasons/:id/appearances`          | `isWinner`, `isFinalist`, `isJuror`, `isReturnee`, `placement`, `exitKind`           | List all castaway appearances in a season                              |
+| `GET /v1/appearances/:id`                  |                                                                                      | Get an appearance with placement, exit, and tribe memberships          |
+| `GET /v1/seasons/:id/episodes`             |                                                                                      | List a season's episodes                                               |
+| `GET /v1/episodes/:id`                     |                                                                                      | Get an episode with its tribal councils and exits                      |
+| `GET /v1/seasons/:id/tribes`               |                                                                                      | List a season's tribes                                                 |
+| `GET /v1/tribes/:id`                       |                                                                                      | Get a tribe by ID                                                      |
+| `GET /v1/seasons/:id/phases`               |                                                                                      | List a season's tribe phases (original, swaps, merge) and memberships  |
+| `GET /v1/tribal-councils`                  | `season`, `episode`, `voter`, `target`, `hasNullifiedVote`, `hasRevote`              | List tribal councils, votes, and exits across every season             |
+| `GET /v1/seasons/:id/tribal-councils`      | `episode`, `voter`, `target`, `hasNullifiedVote`, `hasRevote`                        | List a season's tribal councils, votes, and exits                      |
+| `GET /v1/tribal-councils/:id`              |                                                                                      | Get a tribal council by ID                                             |
+| `GET /v1/seasons/:id/final-tribal-council` |                                                                                      | Get a season's final tribal council, winner, finalists, and jury votes |
 
 Every list also takes `limit`, `cursor` and `order` (see [Filtering and order](#filtering-and-order) and [Pagination](#pagination)). Wherever a path takes a Season's `:id`, it also takes the Season's number.
 
