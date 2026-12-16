@@ -69,6 +69,7 @@ All endpoints are `GET` (and `HEAD`) under `https://outwit.dev/api/v1`. Full req
 | `GET /v1/appearances/:id`                  |                                                                                      | Get an appearance with placement, exit, and tribe memberships          |
 | `GET /v1/seasons/:id/episodes`             |                                                                                      | List a season's episodes                                               |
 | `GET /v1/episodes/:id`                     |                                                                                      | Get an episode with its tribal councils and exits                      |
+| `GET /v1/episodes/:id/game-state`          |                                                                                      | Get who is in and out of the game after an episode, without spoilers   |
 | `GET /v1/seasons/:id/tribes`               |                                                                                      | List a season's tribes                                                 |
 | `GET /v1/tribes/:id`                       |                                                                                      | Get a tribe by ID                                                      |
 | `GET /v1/seasons/:id/phases`               |                                                                                      | List a season's tribe phases (original, swaps, merge) and memberships  |

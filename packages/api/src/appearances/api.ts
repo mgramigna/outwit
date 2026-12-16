@@ -1,13 +1,4 @@
-import {
-  Appearance,
-  AppearanceId,
-  ExitId,
-  ExitKind,
-  PositiveInt,
-  ReturnId,
-  ReturnKind,
-  TribeMembershipId,
-} from "@outwit/domain";
+import { Appearance, AppearanceId, ExitKind, PositiveInt, TribeMembershipId } from "@outwit/domain";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import {
@@ -26,34 +17,14 @@ import {
   NotFoundProblemSchema,
 } from "../http/problems.ts";
 import {
+  AppearanceExit,
+  AppearanceReturn,
   CastawaySummary,
   EpisodeSummary,
   PhaseSummary,
   SeasonSummary,
-  TribalCouncilSummary,
   TribeSummary,
 } from "../summaries.ts";
-
-export const AppearanceExit = Schema.Struct({
-  id: ExitId,
-  kind: ExitKind,
-  order: PositiveInt,
-  day: Schema.NullOr(PositiveInt),
-  episode: EpisodeSummary,
-  tribalCouncil: Schema.NullOr(TribalCouncilSummary),
-}).annotate({ identifier: "AppearanceExit" });
-
-export interface AppearanceExit extends Schema.Schema.Type<typeof AppearanceExit> {}
-
-export const AppearanceReturn = Schema.Struct({
-  id: ReturnId,
-  kind: ReturnKind,
-  order: PositiveInt,
-  day: Schema.NullOr(PositiveInt),
-  episode: EpisodeSummary,
-}).annotate({ identifier: "AppearanceReturn" });
-
-export interface AppearanceReturn extends Schema.Schema.Type<typeof AppearanceReturn> {}
 
 export const AppearanceTribeMembership = Schema.Struct({
   id: TribeMembershipId,

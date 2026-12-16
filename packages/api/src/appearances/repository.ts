@@ -27,6 +27,8 @@ import {
   SqliteBoolean,
 } from "../persistence.ts";
 import {
+  AppearanceExit,
+  AppearanceReturn,
   CastawaySummary,
   EpisodeSummary,
   PhaseSummary,
@@ -34,13 +36,7 @@ import {
   TribalCouncilSummary,
   TribeSummary,
 } from "../summaries.ts";
-import {
-  AppearanceDetail,
-  AppearanceExit,
-  AppearanceReturn,
-  AppearanceTribeMembership,
-  type AppearancesCursorKey,
-} from "./api.ts";
+import { AppearanceDetail, AppearanceTribeMembership, type AppearancesCursorKey } from "./api.ts";
 
 export interface AppearanceFilters {
   readonly isWinner?: boolean | undefined;

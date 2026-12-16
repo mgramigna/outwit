@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Result } from "effect";
 import {
   castawaysJsonSchema,
+  deriveSeasonGameStates,
   ExitKind,
   ReturnKind,
   seasonJsonSchema,
@@ -2546,6 +2547,74 @@ describe("validateDataset", () => {
       const result = validateDataset(fixture.toFiles());
 
       expect(Result.isSuccess(result)).toBe(true);
+    });
+
+    it("accepts a last-Episode Game State that holds exactly the Finalists", () => {
+      const fixture = createBaseDatasetFixture();
+      const result = validateDataset(fixture.toFiles());
+
+      expect(Result.isSuccess(result)).toBe(true);
+
+      if (Result.isFailure(result)) {
+        return;
+      }
+
+      const season1 = at(result.success.seasons, 0);
+      const lastGameState = deriveSeasonGameStates(season1).at(-1);
+
+      expect(lastGameState?.inGame.map((entry) => entry.appearanceId).toSorted()).toEqual(
+        [
+          at(fixture.season1.appearances, 0).id,
+          at(fixture.season1.appearances, 1).id,
+          at(fixture.season1.appearances, 2).id,
+        ].toSorted(),
+      );
+    });
+
+    it("reports a last-Episode Game State that disagrees with the Finalists", () => {
+      const fixture = createBaseDatasetFixture();
+      const zaraId = at(fixture.season1.appearances, 5).id;
+      const ep2 = at(fixture.season1.episodes, 1).id;
+      const ep3 = at(fixture.season1.episodes, 2).id;
+
+      // Zara loses a duel after her vote-out, then "returns": the validator's replay keeps her out
+      // after an Exit from Redemption Island, while a Game State replay puts her back in the game.
+      fixture.season1.exits = [
+        at(fixture.season1.exits, 0),
+        at(fixture.season1.exits, 1),
+        {
+          id: makeId("ext", 150),
+          appearanceId: zaraId,
+          order: 3,
+          kind: "duel",
+          episodeId: ep2,
+          day: null,
+          tribalCouncilId: null,
+        },
+        { ...at(fixture.season1.exits, 2), order: 5 },
+      ];
+
+      fixture.season1.returns = [
+        {
+          id: makeId("ret", 150),
+          appearanceId: zaraId,
+          order: 4,
+          kind: "duel",
+          episodeId: ep3,
+          day: null,
+        },
+      ];
+
+      const violations = expectViolations(fixture.toFiles());
+
+      expect(violations).toContainEqual(
+        expect.objectContaining({
+          path: "seasons/1.json › finalTribalCouncil",
+          message: expect.stringContaining(
+            `Game State at the end of the last Episode (4) must hold exactly the Finalists (in the game but not a Finalist: "${zaraId}")`,
+          ),
+        }),
+      );
     });
   });
 

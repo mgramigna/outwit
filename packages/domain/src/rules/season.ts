@@ -12,6 +12,7 @@ import type {
 import type { Exit, ExitKind, Return, TribalCouncil } from "../tribal-council.ts";
 import type { Phase, Tribe, TribeMembership } from "../tribes.ts";
 import type { DatasetViolation } from "../validate.ts";
+import { deriveSeasonGameStates } from "../game-state.ts";
 import {
   collectDuplicateViolations,
   formatViolationPath,
@@ -40,7 +41,7 @@ type TimelineEvent =
   | { readonly type: "exit"; readonly index: number; readonly exit: Exit }
   | { readonly type: "return"; readonly index: number; readonly entry: Return };
 
-type GameState = "in_game" | "after_game_exit" | "out";
+type AppearanceTimelineState = "in_game" | "after_game_exit" | "out";
 
 // Losing a duel or a return challenge only ever leaves RI/EoE; quitting can leave either (ADR 0006).
 const SIDE_ONLY_EXIT_KINDS: ReadonlySet<ExitKind> = new Set(["duel", "return_challenge"]);
@@ -85,7 +86,10 @@ function knownExitDay(exit: Exit, index: SeasonIndex): number | null {
   return index.councilById.get(exit.tribalCouncilId)?.day ?? null;
 }
 
-function nextGameState(state: GameState, event: TimelineEvent): GameState {
+function nextTimelineState(
+  state: AppearanceTimelineState,
+  event: TimelineEvent,
+): AppearanceTimelineState {
   if (event.type === "exit") {
     return state === "in_game" ? "after_game_exit" : "out";
   }
@@ -1066,7 +1070,7 @@ function validateTribeMemberships(
       continue;
     }
 
-    let state: GameState = "in_game";
+    let state: AppearanceTimelineState = "in_game";
     let lastGameExitEpisode: Episode | undefined;
 
     for (const event of timeline) {
@@ -1080,7 +1084,7 @@ function validateTribeMemberships(
         lastGameExitEpisode = eventEpisode;
       }
 
-      state = nextGameState(state, event);
+      state = nextTimelineState(state, event);
     }
 
     const returnsInStartEpisode =
@@ -1243,14 +1247,14 @@ function isInGameAtCouncil(
   }
 
   const firstCouncilExitOrder = index.firstExitOrderByCouncilId.get(council.id);
-  let state: GameState = "in_game";
+  let state: AppearanceTimelineState = "in_game";
 
   for (const event of timeline) {
     // Exits and Returns share one chronological order across the Season, so an event with a lower
     // order than this council's first Exit happened strictly before the council (ADR 0006).
     if (firstCouncilExitOrder !== undefined) {
       if (timelineEventOrder(event) < firstCouncilExitOrder) {
-        state = nextGameState(state, event);
+        state = nextTimelineState(state, event);
       }
 
       continue;
@@ -1263,7 +1267,7 @@ function isInGameAtCouncil(
     }
 
     if (eventEpisode.number < councilEpisode.number) {
-      state = nextGameState(state, event);
+      state = nextTimelineState(state, event);
       continue;
     }
 
@@ -1275,7 +1279,7 @@ function isInGameAtCouncil(
       const exitCouncil = index.councilById.get(event.exit.tribalCouncilId);
 
       if (exitCouncil !== undefined && exitCouncil.number < council.number) {
-        state = nextGameState(state, event);
+        state = nextTimelineState(state, event);
       }
     }
   }
@@ -1290,10 +1294,10 @@ function isInGameAtEnd(appearanceId: AppearanceId, index: SeasonIndex): boolean 
     return true;
   }
 
-  let state: GameState = "in_game";
+  let state: AppearanceTimelineState = "in_game";
 
   for (const event of timeline) {
-    state = nextGameState(state, event);
+    state = nextTimelineState(state, event);
   }
 
   return state === "in_game";
@@ -1678,7 +1682,7 @@ function validateExitsAndReturns(
   // Per-Appearance sequence: in the game -> Exit -> (Return -> in the game | Exit from RI/EoE -> out).
   // A Tribal Council's Exit must be an Exit from the game (ADR 0006).
   for (const [appearanceId, events] of index.timelineByAppearanceId) {
-    let state: GameState = "in_game";
+    let state: AppearanceTimelineState = "in_game";
 
     for (const event of events) {
       if (event.type === "exit") {
@@ -1735,6 +1739,64 @@ function validateExitsAndReturns(
       }
     }
   }
+}
+
+// The Game State at the end of the last Episode must hold exactly the Finalists: the derivation and the
+// validator replay the same Exits and Returns, so a mismatch means one of them has drifted.
+function validateFinalGameState(
+  entry: DecodedSeasonFile,
+  index: SeasonIndex,
+  finalistIds: ReadonlySet<AppearanceId>,
+  violations: Array<DatasetViolation>,
+): void {
+  const { path, season } = entry;
+
+  // The derivation skips an Exit or Return in an unknown Episode, which is reported elsewhere.
+  const hasUnknownEpisode = [...season.exits, ...season.returns].some(
+    (event) => !index.episodeById.has(event.episodeId),
+  );
+
+  if (hasUnknownEpisode) {
+    return;
+  }
+
+  const lastGameState = deriveSeasonGameStates(season).at(-1);
+
+  const lastEpisode = season.episodes.reduce<Episode | undefined>(
+    (latest, episode) =>
+      latest === undefined || episode.number > latest.number ? episode : latest,
+    undefined,
+  );
+
+  if (lastGameState === undefined || lastEpisode === undefined) {
+    return;
+  }
+
+  if (lastGameState.episodeId !== lastEpisode.id) {
+    return;
+  }
+
+  const inGameIds = new Set(lastGameState.inGame.map((item) => item.appearanceId));
+  const notFinalists = [...inGameIds].filter((appearanceId) => !finalistIds.has(appearanceId));
+  const notInGame = [...finalistIds].filter((appearanceId) => !inGameIds.has(appearanceId));
+
+  if (notFinalists.length === 0 && notInGame.length === 0) {
+    return;
+  }
+
+  const details = [
+    ...(notFinalists.length === 0
+      ? []
+      : [`in the game but not a Finalist: ${notFinalists.map((id) => `"${id}"`).join(", ")}`]),
+    ...(notInGame.length === 0
+      ? []
+      : [`a Finalist but not in the game: ${notInGame.map((id) => `"${id}"`).join(", ")}`]),
+  ];
+
+  violations.push({
+    path: formatViolationPath(path, "finalTribalCouncil"),
+    message: `The Game State at the end of the last Episode (${lastEpisode.number}) must hold exactly the Finalists (${details.join("; ")})`,
+  });
 }
 
 function validateFinalTribalCouncil(
@@ -1798,6 +1860,8 @@ function validateFinalTribalCouncil(
       finalistIds.add(appearance.id);
     }
   }
+
+  validateFinalGameState(entry, index, finalistIds, violations);
 
   if (index.appearanceById.has(ftc.winnerId) && !finalistIds.has(ftc.winnerId)) {
     violations.push({

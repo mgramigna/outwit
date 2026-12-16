@@ -64,6 +64,10 @@ _Avoid_: Merger, individual phase
 An Appearance belonging to one Tribe during one Phase. It can start after its Phase does, for a move within the Phase, a Return into a Phase already under way, or a late join (e.g. after sitting out the tribe division on Exile). An Appearance that leaves the game before any Tribe is formed (Season 10's unpicked castaways) has none. One voted out at Earn the Merge before joining the merged Tribe has none in the Merge.
 _Avoid_: Tribe assignment, affiliation, roster spot
 
+**Game State**:
+The state of a Season at the end of one Episode: which Appearances are in the game, and the Tribe each is on.
+_Avoid_: Snapshot, standings, roster, status
+
 ### Tribal Council and leaving the game
 
 **Tribal Council**:

@@ -3,7 +3,7 @@ import { deriveDataset, formatDatasetViolation, validateDataset } from "@outwit/
 import { Effect, Result, Schema } from "effect";
 import { AppearanceList } from "../src/appearances/api.ts";
 import { CastawayDetail } from "../src/castaways/api.ts";
-import { EpisodeDetail, EpisodeList } from "../src/episodes/api.ts";
+import { EpisodeDetail, EpisodeGameState, EpisodeList } from "../src/episodes/api.ts";
 import { SeasonDetail } from "../src/seasons/api.ts";
 import { seedSql } from "../src/seed.ts";
 import { TribalCouncilDetail } from "../src/tribal-councils/api.ts";
@@ -154,6 +154,54 @@ describe("Blood vs. Water as of Episode 2", () => {
       expect(body.data.map(({ number }) => number)).toEqual([1, 2]);
       const future = yield* get(web, `/api/v1/episodes/${episode(bloodVsWater, 3).id}`);
       expect(future.status).toBe(404);
+    }),
+  );
+
+  it.effect("serves the Game State of each aired Episode with no Final Tribal Council", () =>
+    Effect.gen(function* () {
+      for (const number of [1, 2]) {
+        const response = yield* get(
+          web,
+          `/api/v1/episodes/${episode(bloodVsWater, number).id}/game-state`,
+        );
+
+        expect(response.status).toBe(200);
+
+        const state = yield* Schema.decodeUnknownEffect(EpisodeGameState)(yield* json(response));
+
+        expect(state).toMatchObject({
+          episode: episode(bloodVsWater, number),
+          season: seasonSummary(season),
+          phase: { sequence: 1, kind: "original" },
+        });
+
+        // Laura B. was voted out and switched back in on Day 1, so she is in the game in both.
+        expect(
+          state.inGame.find(({ appearance }) => appearance.billedName === "Laura B."),
+        ).toMatchObject({ exits: [{ kind: "voted_out" }], returns: [{ kind: "switched" }] });
+
+        for (const { exits, returns } of [...state.inGame, ...state.outOfGame]) {
+          for (const event of [...exits, ...returns]) {
+            expect(event.episode.number).toBeLessThanOrEqual(number);
+          }
+        }
+
+        if (number === 2) {
+          expect(state.inGame).toHaveLength(16);
+          // By latest Exit order: Rupert's duel loss (6) falls after Marissa's vote-out (5).
+          expect(
+            state.outOfGame.map(({ appearance, exits }) => [
+              appearance.billedName,
+              exits.map(({ kind }) => kind),
+            ]),
+          ).toEqual([
+            ["Candice", ["voted_out"]],
+            ["Marissa", ["voted_out"]],
+            ["Rupert", ["switched", "duel"]],
+            ["Rachel", ["voted_out"]],
+          ]);
+        }
+      }
     }),
   );
 

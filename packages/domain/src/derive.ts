@@ -3,6 +3,7 @@ import { Appearance } from "./appearance.ts";
 import { Castaway } from "./castaway.ts";
 import type { Dataset } from "./dataset.ts";
 import { SeasonDataset } from "./dataset.ts";
+import { DerivedEpisodeGameState, deriveSeasonGameStates } from "./game-state.ts";
 import type { AppearanceId, CastawayId, PhaseId, TribeId } from "./ids.ts";
 import { PositiveInt } from "./primitives.ts";
 import { foldForSearch } from "./search.ts";
@@ -26,6 +27,10 @@ import { Tribe } from "./tribes.ts";
 // - isWinner: it is the Final Tribal Council's Winner.
 // - isJuror: it cast a Jury Vote (a tie-breaking Finalist included).
 // - isReturnee: the Castaway has an Appearance in a Season with a lower number.
+//
+// Season:
+// - episodeGameStates: the Game State at the end of each Episode, by Episode number (see
+//   `deriveSeasonGameStates`).
 //
 // Tribe:
 // - firstPhaseOrdinal: the lowest ordinal of a Phase in which the Tribe has a Tribe Membership.
@@ -67,6 +72,7 @@ export const DerivedSeasonDataset = SeasonDataset.pipe(
     searchTitle: Schema.NullOr(Schema.String),
     tribes: Schema.Array(DerivedTribe),
     appearances: Schema.Array(DerivedAppearance),
+    episodeGameStates: Schema.Array(DerivedEpisodeGameState),
   }),
 );
 
@@ -297,6 +303,7 @@ function deriveSeason(
     searchTitle: season.title === null ? null : foldForSearch(season.title),
     tribes,
     appearances,
+    episodeGameStates: deriveSeasonGameStates(season),
   };
 }
 
