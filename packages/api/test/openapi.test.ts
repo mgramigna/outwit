@@ -311,6 +311,39 @@ describe("GET /api/openapi.json", () => {
         }
       }),
   );
+
+  it.effect(
+    "documents FinalTribalCouncilDetail.finalists with zero-vote Finalists and FinalTribalCouncilFinalist",
+    () =>
+      Effect.gen(function* () {
+        const spec = yield* fetchOpenApiSpec;
+        const ftcDetail = spec.components.schemas["FinalTribalCouncilDetail"];
+        const finalist = spec.components.schemas["FinalTribalCouncilFinalist"];
+
+        expect(ftcDetail).toMatchObject({
+          required: expect.arrayContaining(["winner", "finalists", "juryVotes"]),
+          properties: {
+            finalists: {
+              type: "array",
+              items: { $ref: "#/components/schemas/FinalTribalCouncilFinalist" },
+              description: expect.stringContaining("zero-vote"),
+            },
+          },
+        });
+
+        expect(finalist).toMatchObject({
+          required: expect.arrayContaining(["appearance", "juryVotesReceived"]),
+          properties: {
+            appearance: { $ref: "#/components/schemas/AppearanceSummary" },
+            juryVotesReceived: {
+              type: "integer",
+              minimum: 0,
+              description: expect.any(String),
+            },
+          },
+        });
+      }),
+  );
 });
 
 describe("query parameters", () => {
