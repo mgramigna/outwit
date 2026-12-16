@@ -5,6 +5,7 @@ A read-only HTTP API for US _Survivor_ data — seasons, castaways, appearances,
 - **Base URL:** `https://outwit.dev/api`
 - **Interactive Docs:** [https://outwit.dev/api/docs](https://outwit.dev/api/docs)
 - **OpenAPI Spec:** [https://outwit.dev/api/openapi.json](https://outwit.dev/api/openapi.json)
+- **MCP Server:** `https://outwit.dev/api/mcp` (see [MCP server](#mcp-server))
 - **Authentication:** None required
 
 ## Quick Start
@@ -135,6 +136,73 @@ Errors use [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) (`
 ```
 
 Branch on `type` rather than `detail`. See the [Errors section in the docs](https://outwit.dev/api/docs#problem-not-found) for the full list of problem types (`400`, `404`, `405`, `429`, `500`).
+
+## MCP server
+
+Outwit also serves its data as [Model Context Protocol](https://modelcontextprotocol.io) tools, so an AI assistant can answer Survivor questions from the dataset instead of from memory.
+
+- **URL:** `https://outwit.dev/api/mcp` (Streamable HTTP, `POST` only)
+- **Protocol:** MCP `2026-07-28` only. Earlier versions keep a session on the server, which a Worker can't hold between requests, so a client that only speaks an earlier version fails to connect.
+- **Authentication:** None required
+
+### Connect
+
+Add it to your client as a remote (Streamable HTTP) server named `outwit`. Many clients read an `mcpServers` entry like this:
+
+```json
+{
+  "mcpServers": {
+    "outwit": {
+      "type": "http",
+      "url": "https://outwit.dev/api/mcp"
+    }
+  }
+}
+```
+
+Or add it from the command line:
+
+```bash
+# Claude Code
+claude mcp add --transport http outwit https://outwit.dev/api/mcp
+
+# pi
+pi mcp add outwit --url https://outwit.dev/api/mcp
+```
+
+Clients we've connected with:
+
+| Client      | Version tested | Works                                                                            |
+| ----------- | -------------- | -------------------------------------------------------------------------------- |
+| Claude Code | 2.1.347        | Yes                                                                              |
+| pi          | 1.10.0         | Yes                                                                              |
+| Codex CLI   | 0.177.3        | No: it opens with an earlier protocol's handshake and doesn't retry `2026-07-28` |
+
+Any other client works if it speaks MCP `2026-07-28`.
+
+### Tools
+
+Every tool is read-only.
+
+| Tool                 | Answers                                                                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `list_seasons`       | Every Season's number, title, location, dates, length and Winner                                                  |
+| `get_season`         | One Season in full: the cast by Placement and how each one left, the Tribes in each Phase, and the Jury Votes     |
+| `get_castaway`       | One Castaway across every Season they played: Placement, billed details, Tribes, and how they left                |
+| `get_votes`          | Who voted for whom at Tribal Councils, by Season, Episode, voter, target or a mix, with who left at each          |
+| `search_appearances` | Appearances across Seasons by outcome: Winners, Finalists, Jurors, Returnees, a Placement, or how they left       |
+| `rank_castaways`     | Who has the most of a stat (votes against, votes cast, Jury Votes, Seasons played, finals, wins), counted exactly |
+
+The tools differ from the HTTP API in a few ways:
+
+- Seasons are passed by number and Castaways by name (or part of one, ignoring case and accents), and results leave out IDs no other tool takes.
+- Results name people as that Season billed them.
+- An argument a tool doesn't have is an error, as an unknown query parameter is in the HTTP API.
+- `null` means unknown, not zero or none.
+
+The dataset has no challenge, reward or immunity results; no idols or advantages beyond the Votes an idol cancelled; no alliances, confessionals or ratings; and no non-US versions. The server tells the model so.
+
+Tool calls share the [rate limit](#rate-limits) with the HTTP API; listing the tools doesn't count. Past it, a call fails with JSON-RPC error `-32000`, whose message says how many seconds to wait.
 
 ## Report a data problem
 
