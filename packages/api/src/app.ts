@@ -16,6 +16,7 @@ import { RateLimitLive } from "./http/rate-limit.ts";
 import { McpRoutes } from "./mcp/server.ts";
 import { PhasesHandlers } from "./phases/handlers.ts";
 import { PhaseRepositoryLive } from "./phases/repository.ts";
+import { RankingsHandlers } from "./rankings/handlers.ts";
 import { RankingRepositoryLive } from "./rankings/repository.ts";
 import { SeasonsHandlers } from "./seasons/handlers.ts";
 import { SeasonRepositoryLive } from "./seasons/repository.ts";
@@ -35,6 +36,7 @@ const Handlers = Layer.mergeAll(
   TribesHandlers,
   PhasesHandlers,
   FinalTribalCouncilsHandlers,
+  RankingsHandlers,
 ).pipe(Layer.provide(RateLimitLive));
 
 export const ApiLiveNoDeps = Layer.mergeAll(

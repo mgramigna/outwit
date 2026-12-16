@@ -76,6 +76,7 @@ All endpoints are `GET` (and `HEAD`) under `https://outwit.dev/api/v1`. Full req
 | `GET /v1/seasons/:id/tribal-councils`      | `episode`, `voter`, `target`, `hasNullifiedVote`, `hasRevote`                        | List a season's tribal councils, votes, and exits                      |
 | `GET /v1/tribal-councils/:id`              |                                                                                      | Get a tribal council by ID                                             |
 | `GET /v1/seasons/:id/final-tribal-council` |                                                                                      | Get a season's final tribal council, winner, finalists, and jury votes |
+| `GET /v1/rankings`                         | `stat` (required), `scope`, `season`                                                 | Rank castaways or single appearances by a stat                         |
 
 Every list also takes `limit`, `cursor` and `order` (see [Filtering and order](#filtering-and-order) and [Pagination](#pagination)). Wherever a path takes a Season's `:id`, it also takes the Season's number.
 

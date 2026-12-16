@@ -5,12 +5,13 @@ import { EpisodesApi } from "./episodes/api.ts";
 import { FinalTribalCouncilsApi } from "./final-tribal-councils/api.ts";
 import { RATE_LIMIT, RateLimit } from "./http/rate-limit.ts";
 import { PhasesApi } from "./phases/api.ts";
+import { RankingsApi } from "./rankings/api.ts";
 import { SeasonsApi } from "./seasons/api.ts";
 import { TribalCouncilsApi } from "./tribal-councils/api.ts";
 import { TribesApi } from "./tribes/api.ts";
 
 const API_DESCRIPTION = [
-  "Read-only HTTP API for US _Survivor_ data: seasons, castaways, appearances, episodes, tribes, phases, tribal councils, and final tribal councils.",
+  "Read-only HTTP API for US _Survivor_ data: seasons, castaways, appearances, episodes, tribes, phases, tribal councils, final tribal councils, and rankings.",
   "",
   "## Season numbers",
   "",
@@ -70,6 +71,7 @@ export const OutwitApi = HttpApi.make("outwit")
   .add(TribesApi)
   .add(PhasesApi)
   .add(FinalTribalCouncilsApi)
+  .add(RankingsApi)
   .middleware(RateLimit)
   .prefix("/api")
   .annotate(HttpApi.QueryParseOptions, { errors: "all", onExcessProperty: "error" })
